@@ -1,0 +1,16 @@
+{
+  "name": "Investor RNG",
+  "short_name": "Investor RNG",
+  "description": "Playable 3D prototype of a Roblox-style RNG tycoon set in New York.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#0098E8",
+  "theme_color": "#0098E8",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
