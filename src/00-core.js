@@ -122,7 +122,7 @@ const ABIL = { 13: ['Free deal', '5% chance that a deal makes the next one ready
 const SETS = ['Tech', 'Finance', 'Energy', 'Real estate', 'Leisure'];
 const TDONE = 11; // tutorial finished
 // sample players for the prototype: name, IPOs, deals, rarest tier, earned, playtime (s)
-const BOTS = [['CoinKid_09', 2, 48210, 7, 3.1e8, 52e3], ['ToTheMoon', 6, 120400, 8, 2.2e9, 98e3], ['hamsterfan77', 0, 9050, 6, 4.1e6, 8e3], ['BrooklynBoss', 3, 33300, 7, 9.9e7, 31e3], ['xXInvestorXx', 4, 75800, 7, 6.4e8, 64e3], ['Lil_Broker', 1, 2100, 5, 3.2e5, 2e3], ['WallStWendy', 10, 210000, 9, 1.4e10, 160e3]];
+const BOTS = [['CoinKid_09', 2, 48210, 7, 3.1e8, 52e3, 11], ['ToTheMoon', 6, 120400, 8, 2.2e9, 98e3, 19], ['hamsterfan77', 0, 9050, 6, 4.1e6, 8e3, 4], ['BrooklynBoss', 3, 33300, 7, 9.9e7, 31e3, 14], ['xXInvestorXx', 4, 75800, 7, 6.4e8, 64e3, 16], ['Lil_Broker', 1, 2100, 5, 3.2e5, 2e3, 2], ['WallStWendy', 10, 210000, 9, 1.4e10, 160e3, 33]];
 const SIGNS = ['Brooklyn · Garage', 'Brooklyn · Pizzeria Office', 'Brooklyn · Loft', 'Midtown · Office Floor', 'Midtown · Green Tower', 'Midtown · Art Deco', 'Midtown · Glass Tower', 'Midtown · Neon Tower', 'Midtown · Twist Tower', 'Midtown · Black Tower', 'Wall Street · HQ'];
 const BNAMES = ['GARAGE INC.', 'OFFICE', 'THE LOFT', 'OFFICES', 'GREEN CO.', 'DECO HOUSE', 'GLASS TOWER', 'NEON TOWER', 'TWIST TOWER', 'BLACK TOWER', 'HQ'];
 const district = ipo => ipo >= 10 ? 2 : ipo >= 3 ? 1 : 0; // 0 Brooklyn, 1 Midtown, 2 Wall Street

@@ -17,6 +17,7 @@ Open the GitHub Pages link of this repository. On iPhone, open it in Safari, cop
 | Turn the camera | Drag with the mouse, wheel to zoom | Drag with one finger, pinch to zoom |
 | Invest | F | Invest button |
 | Use what is nearby (subway, bell, Hugo, shop) | E | Prompt button |
+| Rival Tower: hit and block when the ring closes, ALL IN | Space, E | Tap anywhere, ALL IN button |
 | Emotes (wave, dance, robot, cheer, thumbs up, sit, power, money) | G, then 1 to 8 | Smiley button |
 
 ## Code
@@ -24,6 +25,10 @@ Open the GitHub Pages link of this repository. On iPhone, open it in Safari, cop
 The game is split into modules in `src/` (data, state, graphics, animation clips, avatars, animator, world, people, player, effects, UI, main loop). `python3 build.py` joins them into `game.js`, which `index.html` loads. It also gives every build a version (`version.json`): an open game checks it every few minutes and loads a newer build by itself.
 
 Add `?debug` to the address for test helpers in the browser console (`window.__ir`).
+
+## Rival Tower
+
+The second part of the game: your 5 rarest investors against one big rival per floor, 20 floors and then endless ones with better loot the higher you climb. Auto-Invest makes no deals while you are inside. Rules, rivals and loot are in `src/67-tower.js`, the arena, the moves and the fight are in `src/68-battle.js`.
 
 ## Characters and animations
 

@@ -93,8 +93,8 @@ function buildBoards() {
 }
 // rarest worker you own: rarity first, then mutation (value = tier × 10 + mutation)
 function rarest() { let best = null, v = 0; Object.keys(st.inv).forEach(k => { const { u, m } = parseK(k), x = u.t * 10 + m; if (x > v) { v = x; best = { u, m } } }); return { v, best } }
-function rankRows(k) { const r = rarest(); const me = ['You', st.deals, r.v, st.earned, st.play, r.best]; const rows = [me].concat(BOTS.map(b => [b[0], b[2], b[3] * 10, b[4], b[5]])); const ix = { deals: 1, rare: 2, rich: 3, time: 4 }[k]; rows.sort((a, b) => b[ix] - a[ix]); return { rows, ix } }
-function rankVal(r, ix) { if (ix === 2) { if (r[5]) return r[5].u.name + (r[5].m ? ' (' + MUT[r[5].m].n + ')' : ''); return r[2] ? TIERS[Math.floor(r[2] / 10)].n : 'None' } return ix === 1 ? fmt(r[1]) : ix === 3 ? '$' + fmt(r[3]) : Math.floor(r[4] / 3600) + ' h ' + Math.floor(r[4] % 3600 / 60) + ' m' }
+function rankRows(k) { const r = rarest(); const me = ['You', st.deals, r.v, st.earned, st.play, r.best, st.tower.f]; const rows = [me].concat(BOTS.map(b => [b[0], b[2], b[3] * 10, b[4], b[5], null, b[6]])); const ix = { deals: 1, rare: 2, rich: 3, time: 4, floor: 6 }[k]; rows.sort((a, b) => b[ix] - a[ix]); return { rows, ix } }
+function rankVal(r, ix) { if (ix === 2) { if (r[5]) return r[5].u.name + (r[5].m ? ' (' + MUT[r[5].m].n + ')' : ''); return r[2] ? TIERS[Math.floor(r[2] / 10)].n : 'None' } return ix === 6 ? (r[6] ? 'Floor ' + r[6] : 'None') : ix === 1 ? fmt(r[1]) : ix === 3 ? '$' + fmt(r[3]) : Math.floor(r[4] / 3600) + ' h ' + Math.floor(r[4] % 3600 / 60) + ' m' }
 function drawBoards() {
   boards.forEach(b => {
     const g = b.c.getContext('2d'); const gr = g.createLinearGradient(0, 0, 0, 460); gr.addColorStop(0, '#9AE8FF'); gr.addColorStop(.12, '#0896D4'); gr.addColorStop(.121, '#F2FBFF'); gr.addColorStop(1, '#DDF3FF'); g.fillStyle = gr; g.fillRect(0, 0, 512, 460);

@@ -78,8 +78,9 @@ function step(dt) {
   if (banT > 0) { banT -= dt; if (banT <= 0) $('#ban').classList.remove('on') }
   questsToday();
   if (ok3d) {
+    if (BT.on && BT.ph !== 'shut' && BT.ph !== 'leave') { updBattle(dt); acc += dt; saveT += dt; if (acc > .12) { acc = 0; tickHud() } if (saveT > 3) { saveT = 0; save() } return } // the city waits while you are in the tower
     movePlayer(dt); updWorld(dt); for (let i = anims.length - 1; i >= 0; i--) { const a = anims[i]; if (!a) continue; a.t += dt; try { if (a.f(a.t, dt) === false) anims.splice(i, 1) } catch (e) { const j = anims.indexOf(a); if (j >= 0) anims.splice(j, 1); oops('animation', e) } } updCam(dt);
-    if (WF) WF.update(dt); waitTick(dt); updPull(dt); boardT += dt; if (boardT > 6) { boardT = 0; drawBoards(); updCrowns() }
+    if (WF) WF.update(dt); waitTick(dt); updPull(dt); updBattle(dt); boardT += dt; if (boardT > 6) { boardT = 0; drawBoards(); updCrowns() }
   }
   acc += dt; if (acc > .12) { acc = 0; tickHud() }
   saveT += dt; if (saveT > 3) { saveT = 0; checkAch(); save(); if (verNew) verLoad() }
@@ -114,7 +115,8 @@ function noteErr(t) { errLast = String(t).slice(0, 600); try { localStorage.setI
 function oops(where, e) {
   errN++; const t = VER + ' ' + where + ': ' + (e && e.message || e) + ' ' + String(e && e.stack || '').split('\n').slice(0, 5).join(' < ').replace(/https?:\/\/[^ )]*\//g, ''); if (t.slice(0, 200) !== errLast.slice(0, 200)) { console.error(e); noteErr(t) }
   if (PU.on) { try { pullEnd(true) } catch (x) { PU.on = false; PU.ph = ''; PU.pre = []; PU.others = []; PU.can = [] } PU.q.length = 0; $('#pull').hidden = true; app.classList.remove('pulling', 'pullbig', 'timestop', 'glitch') }
-  if (cine) { cine = null; app.classList.remove('cine', 'riding'); $('#ride').hidden = true; view.scene = view.cam = null; if (player && player.parent !== S) S.add(player); pShadow.visible = true; if (pTag) pTag.visible = true; if (bldG) bldG.scale.y = 1 } busy = false
+  if (BT.on) { BT.on = false; BT.ph = ''; $('#bt').hidden = true; btEl('D').classList.remove('shut') }
+  if (cine) { cine = null; app.classList.remove('cine', 'riding', 'fighting'); $('#ride').hidden = true; view.scene = view.cam = null; if (player && player.parent !== S) S.add(player); pShadow.visible = true; if (pTag) pTag.visible = true; if (bldG) bldG.scale.y = 1 } busy = false
 }
 try { const at = localStorage.getItem(CRUMB); errLast = localStorage.getItem(ERRK) || ''; if (at) { noteErr('Stopped at: ' + at); localStorage.removeItem(CRUMB) } } catch (e) { }
 let loopN = 0; const kick = () => { const id = ++loopN; const go = t => { if (id !== loopN) return; try { loop(t) } catch (e) { oops('frame', e) } requestAnimationFrame(go) }; requestAnimationFrame(go) };

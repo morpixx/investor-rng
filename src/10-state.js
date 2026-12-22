@@ -10,10 +10,10 @@ const fresh = () => ({
   charms: { owned: {}, eq: [] }, decor: {}, ach: {}, title: '', aura: '', xtitles: [],
   stats: { dfound: 0, rainbow: 0, merges: 0 },
   boost: { coffee: 0, energy: 0, potion: 0, umbrella: 0, star: 0, crash: 0, rush: 0, sl2: 0, sl5: 0, ny: 0 },
-  gp: {}, starter: false, newsHist: [],
+  gp: {}, starter: false, newsHist: [], tower: { f: 0, w: 0, seen: false },
   tut: 0, tutEpic: false, taught: {}, autoOn: true, autoSell: {},
   daily: { day: 0, last: '' }, q: { date: '', list: [], prog: {}, got: [], bonus: false, earn0: 0 },
-  set: { mus: .4, sfx: .8, anim: 6, skip: false, autoPlace: true, zones: false, time: 'auto', preview: 0, gfx: 'high', gfxTop: 'high' },
+  set: { mus: .4, sfx: .8, anim: 5, animv: 2, skip: false, autoPlace: true, zones: false, time: 'auto', preview: 0, gfx: 'high', gfxTop: 'high' },
   last: Date.now(), tod: .32, pos: null
 });
 let st = fresh();
@@ -26,12 +26,12 @@ function tidy(d) {
     const o = {}; Object.keys(v).slice(0, 4000).forEach(k => { if (/^[\w|:. -]{1,60}$/.test(k) && k !== '__proto__') o[k] = walk(v[k], n + 1) }); return o };
   const o = walk(d, 0), kind = v => Array.isArray(v) ? 'list' : v === null ? 'null' : typeof v;
   Object.keys(f).forEach(k => { if (k in o && f[k] !== null && kind(o[k]) !== kind(f[k])) delete o[k] });
-  ['up', 'sup', 'items', 'cl', 'boost', 'daily', 'q', 'set', 'stats', 'charms', 'gp'].forEach(k => { if (o[k]) Object.keys(f[k]).forEach(j => { if (j in o[k] && kind(o[k][j]) !== kind(f[k][j])) delete o[k][j] }) });
+  ['up', 'sup', 'items', 'cl', 'boost', 'daily', 'q', 'set', 'stats', 'charms', 'gp', 'tower'].forEach(k => { if (o[k]) Object.keys(f[k]).forEach(j => { if (j in o[k] && kind(o[k][j]) !== kind(f[k][j])) delete o[k][j] }) });
   const okKey = k => { const [a, b, c] = String(k).split('|'); return !!UNITS[+a] && !!MUT[+b] && +c >= 0 && +c <= 3 };
   if (o.inv) Object.keys(o.inv).forEach(k => { if (!okKey(k) || !(o.inv[k] > 0)) delete o.inv[k]; else o.inv[k] = Math.floor(o.inv[k]) });
   if (o.desks) o.desks = o.desks.filter(okKey); if (o.feed) o.feed = o.feed.filter(e => Array.isArray(e) && (TIERS[e[0]] || /^#[0-9a-f]{6}$/i.test(e[0])) && typeof e[1] === 'string');
   if (o.up) UPG.forEach(u => { if (u.id in o.up) o.up[u.id] = clamp(Math.floor(o.up[u.id]), 0, u.id === 'desks' ? 999 : u.max) }); if (o.sup) SUPG.forEach(u => { if (u.id in o.sup) o.sup[u.id] = clamp(Math.floor(o.sup[u.id]), 0, u.max) });
-  ['cash', 'earned', 'deals', 'ipo', 'shares', 'tut'].forEach(k => { if (k in o) o[k] = Math.max(0, o[k]) }); if (o.ipo) o.ipo = Math.floor(o.ipo); if (o.last > Date.now()) o.last = Date.now();
+  ['cash', 'earned', 'deals', 'ipo', 'shares', 'tut'].forEach(k => { if (k in o) o[k] = Math.max(0, o[k]) }); if (o.ipo) o.ipo = Math.floor(o.ipo); if (o.tower) ['f', 'w'].forEach(k => { if (k in o.tower) o.tower[k] = clamp(Math.floor(o.tower[k]), 0, 1e5) }); if (o.last > Date.now()) o.last = Date.now();
   if (o.pos && !(Array.isArray(o.pos) && o.pos.length === 3 && o.pos.every(v => typeof v === 'number' && Math.abs(v) < 500))) o.pos = null;
   return o;
 }
@@ -41,11 +41,12 @@ const readSave = k => { try { return tidy(JSON.parse(localStorage.getItem(k) || 
 function load(data) {
   const d = tidy(data) || readSave(KEY) || readSave(BAK); if (!d) return; hadSave = true;
   const f = fresh(); st = Object.assign(f, d);
-  ['up', 'sup', 'items', 'cl', 'boost', 'daily', 'q', 'set', 'stats', 'charms', 'gp'].forEach(k => st[k] = Object.assign(fresh()[k], d[k] || {}));
+  ['up', 'sup', 'items', 'cl', 'boost', 'daily', 'q', 'set', 'stats', 'charms', 'gp', 'tower'].forEach(k => st[k] = Object.assign(fresh()[k], d[k] || {}));
   st.up.desks = Math.min(st.up.desks, UPG.find(u => u.id === 'desks').max); // only now: the room for desks depends on the loaded IPO
   if (d.mapv !== 2) { st.mapv = 2; st.pos = null } // the map changed: start at your office
   if (!d.tv) { st.tv = 2; st.tut = d.tut >= 6 ? TDONE : Math.min(d.tut || 0, 2) } // saves from the first prototype
   if (d.bal !== 2) { st.bal = 2; moreDesks = floorsFor(st.ipo) > 0; st.goal0 = st.ipo || st.earned > 1e6 ? 5e8 * Math.pow(12, st.ipo) : 0 } // harder from the next office on
+  if (d.set && d.set.animv !== 2) { st.set.animv = 2; if (st.set.anim === 6) st.set.anim = 5 } // Legendary now has its animation in Auto-Invest too
   if (typeof d.set?.sound === 'boolean' && !d.set.sound) { st.set.mus = 0; st.set.sfx = 0 }
   try { localStorage.setItem(BAK, JSON.stringify(st)) } catch (e) { } // second copy, used when the first one is damaged
 }

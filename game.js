@@ -122,7 +122,7 @@ const ABIL = { 13: ['Free deal', '5% chance that a deal makes the next one ready
 const SETS = ['Tech', 'Finance', 'Energy', 'Real estate', 'Leisure'];
 const TDONE = 11; // tutorial finished
 // sample players for the prototype: name, IPOs, deals, rarest tier, earned, playtime (s)
-const BOTS = [['CoinKid_09', 2, 48210, 7, 3.1e8, 52e3], ['ToTheMoon', 6, 120400, 8, 2.2e9, 98e3], ['hamsterfan77', 0, 9050, 6, 4.1e6, 8e3], ['BrooklynBoss', 3, 33300, 7, 9.9e7, 31e3], ['xXInvestorXx', 4, 75800, 7, 6.4e8, 64e3], ['Lil_Broker', 1, 2100, 5, 3.2e5, 2e3], ['WallStWendy', 10, 210000, 9, 1.4e10, 160e3]];
+const BOTS = [['CoinKid_09', 2, 48210, 7, 3.1e8, 52e3, 11], ['ToTheMoon', 6, 120400, 8, 2.2e9, 98e3, 19], ['hamsterfan77', 0, 9050, 6, 4.1e6, 8e3, 4], ['BrooklynBoss', 3, 33300, 7, 9.9e7, 31e3, 14], ['xXInvestorXx', 4, 75800, 7, 6.4e8, 64e3, 16], ['Lil_Broker', 1, 2100, 5, 3.2e5, 2e3, 2], ['WallStWendy', 10, 210000, 9, 1.4e10, 160e3, 33]];
 const SIGNS = ['Brooklyn · Garage', 'Brooklyn · Pizzeria Office', 'Brooklyn · Loft', 'Midtown · Office Floor', 'Midtown · Green Tower', 'Midtown · Art Deco', 'Midtown · Glass Tower', 'Midtown · Neon Tower', 'Midtown · Twist Tower', 'Midtown · Black Tower', 'Wall Street · HQ'];
 const BNAMES = ['GARAGE INC.', 'OFFICE', 'THE LOFT', 'OFFICES', 'GREEN CO.', 'DECO HOUSE', 'GLASS TOWER', 'NEON TOWER', 'TWIST TOWER', 'BLACK TOWER', 'HQ'];
 const district = ipo => ipo >= 10 ? 2 : ipo >= 3 ? 1 : 0; // 0 Brooklyn, 1 Midtown, 2 Wall Street
@@ -139,10 +139,10 @@ const fresh = () => ({
   charms: { owned: {}, eq: [] }, decor: {}, ach: {}, title: '', aura: '', xtitles: [],
   stats: { dfound: 0, rainbow: 0, merges: 0 },
   boost: { coffee: 0, energy: 0, potion: 0, umbrella: 0, star: 0, crash: 0, rush: 0, sl2: 0, sl5: 0, ny: 0 },
-  gp: {}, starter: false, newsHist: [],
+  gp: {}, starter: false, newsHist: [], tower: { f: 0, w: 0, seen: false },
   tut: 0, tutEpic: false, taught: {}, autoOn: true, autoSell: {},
   daily: { day: 0, last: '' }, q: { date: '', list: [], prog: {}, got: [], bonus: false, earn0: 0 },
-  set: { mus: .4, sfx: .8, anim: 6, skip: false, autoPlace: true, zones: false, time: 'auto', preview: 0, gfx: 'high', gfxTop: 'high' },
+  set: { mus: .4, sfx: .8, anim: 5, animv: 2, skip: false, autoPlace: true, zones: false, time: 'auto', preview: 0, gfx: 'high', gfxTop: 'high' },
   last: Date.now(), tod: .32, pos: null
 });
 let st = fresh();
@@ -155,12 +155,12 @@ function tidy(d) {
     const o = {}; Object.keys(v).slice(0, 4000).forEach(k => { if (/^[\w|:. -]{1,60}$/.test(k) && k !== '__proto__') o[k] = walk(v[k], n + 1) }); return o };
   const o = walk(d, 0), kind = v => Array.isArray(v) ? 'list' : v === null ? 'null' : typeof v;
   Object.keys(f).forEach(k => { if (k in o && f[k] !== null && kind(o[k]) !== kind(f[k])) delete o[k] });
-  ['up', 'sup', 'items', 'cl', 'boost', 'daily', 'q', 'set', 'stats', 'charms', 'gp'].forEach(k => { if (o[k]) Object.keys(f[k]).forEach(j => { if (j in o[k] && kind(o[k][j]) !== kind(f[k][j])) delete o[k][j] }) });
+  ['up', 'sup', 'items', 'cl', 'boost', 'daily', 'q', 'set', 'stats', 'charms', 'gp', 'tower'].forEach(k => { if (o[k]) Object.keys(f[k]).forEach(j => { if (j in o[k] && kind(o[k][j]) !== kind(f[k][j])) delete o[k][j] }) });
   const okKey = k => { const [a, b, c] = String(k).split('|'); return !!UNITS[+a] && !!MUT[+b] && +c >= 0 && +c <= 3 };
   if (o.inv) Object.keys(o.inv).forEach(k => { if (!okKey(k) || !(o.inv[k] > 0)) delete o.inv[k]; else o.inv[k] = Math.floor(o.inv[k]) });
   if (o.desks) o.desks = o.desks.filter(okKey); if (o.feed) o.feed = o.feed.filter(e => Array.isArray(e) && (TIERS[e[0]] || /^#[0-9a-f]{6}$/i.test(e[0])) && typeof e[1] === 'string');
   if (o.up) UPG.forEach(u => { if (u.id in o.up) o.up[u.id] = clamp(Math.floor(o.up[u.id]), 0, u.id === 'desks' ? 999 : u.max) }); if (o.sup) SUPG.forEach(u => { if (u.id in o.sup) o.sup[u.id] = clamp(Math.floor(o.sup[u.id]), 0, u.max) });
-  ['cash', 'earned', 'deals', 'ipo', 'shares', 'tut'].forEach(k => { if (k in o) o[k] = Math.max(0, o[k]) }); if (o.ipo) o.ipo = Math.floor(o.ipo); if (o.last > Date.now()) o.last = Date.now();
+  ['cash', 'earned', 'deals', 'ipo', 'shares', 'tut'].forEach(k => { if (k in o) o[k] = Math.max(0, o[k]) }); if (o.ipo) o.ipo = Math.floor(o.ipo); if (o.tower) ['f', 'w'].forEach(k => { if (k in o.tower) o.tower[k] = clamp(Math.floor(o.tower[k]), 0, 1e5) }); if (o.last > Date.now()) o.last = Date.now();
   if (o.pos && !(Array.isArray(o.pos) && o.pos.length === 3 && o.pos.every(v => typeof v === 'number' && Math.abs(v) < 500))) o.pos = null;
   return o;
 }
@@ -170,11 +170,12 @@ const readSave = k => { try { return tidy(JSON.parse(localStorage.getItem(k) || 
 function load(data) {
   const d = tidy(data) || readSave(KEY) || readSave(BAK); if (!d) return; hadSave = true;
   const f = fresh(); st = Object.assign(f, d);
-  ['up', 'sup', 'items', 'cl', 'boost', 'daily', 'q', 'set', 'stats', 'charms', 'gp'].forEach(k => st[k] = Object.assign(fresh()[k], d[k] || {}));
+  ['up', 'sup', 'items', 'cl', 'boost', 'daily', 'q', 'set', 'stats', 'charms', 'gp', 'tower'].forEach(k => st[k] = Object.assign(fresh()[k], d[k] || {}));
   st.up.desks = Math.min(st.up.desks, UPG.find(u => u.id === 'desks').max); // only now: the room for desks depends on the loaded IPO
   if (d.mapv !== 2) { st.mapv = 2; st.pos = null } // the map changed: start at your office
   if (!d.tv) { st.tv = 2; st.tut = d.tut >= 6 ? TDONE : Math.min(d.tut || 0, 2) } // saves from the first prototype
   if (d.bal !== 2) { st.bal = 2; moreDesks = floorsFor(st.ipo) > 0; st.goal0 = st.ipo || st.earned > 1e6 ? 5e8 * Math.pow(12, st.ipo) : 0 } // harder from the next office on
+  if (d.set && d.set.animv !== 2) { st.set.animv = 2; if (st.set.anim === 6) st.set.anim = 5 } // Legendary now has its animation in Auto-Invest too
   if (typeof d.set?.sound === 'boolean' && !d.set.sound) { st.set.mus = 0; st.set.sfx = 0 }
   try { localStorage.setItem(BAK, JSON.stringify(st)) } catch (e) { } // second copy, used when the first one is damaged
 }
@@ -1162,8 +1163,8 @@ function buildBoards() {
 }
 // rarest worker you own: rarity first, then mutation (value = tier × 10 + mutation)
 function rarest() { let best = null, v = 0; Object.keys(st.inv).forEach(k => { const { u, m } = parseK(k), x = u.t * 10 + m; if (x > v) { v = x; best = { u, m } } }); return { v, best } }
-function rankRows(k) { const r = rarest(); const me = ['You', st.deals, r.v, st.earned, st.play, r.best]; const rows = [me].concat(BOTS.map(b => [b[0], b[2], b[3] * 10, b[4], b[5]])); const ix = { deals: 1, rare: 2, rich: 3, time: 4 }[k]; rows.sort((a, b) => b[ix] - a[ix]); return { rows, ix } }
-function rankVal(r, ix) { if (ix === 2) { if (r[5]) return r[5].u.name + (r[5].m ? ' (' + MUT[r[5].m].n + ')' : ''); return r[2] ? TIERS[Math.floor(r[2] / 10)].n : 'None' } return ix === 1 ? fmt(r[1]) : ix === 3 ? '$' + fmt(r[3]) : Math.floor(r[4] / 3600) + ' h ' + Math.floor(r[4] % 3600 / 60) + ' m' }
+function rankRows(k) { const r = rarest(); const me = ['You', st.deals, r.v, st.earned, st.play, r.best, st.tower.f]; const rows = [me].concat(BOTS.map(b => [b[0], b[2], b[3] * 10, b[4], b[5], null, b[6]])); const ix = { deals: 1, rare: 2, rich: 3, time: 4, floor: 6 }[k]; rows.sort((a, b) => b[ix] - a[ix]); return { rows, ix } }
+function rankVal(r, ix) { if (ix === 2) { if (r[5]) return r[5].u.name + (r[5].m ? ' (' + MUT[r[5].m].n + ')' : ''); return r[2] ? TIERS[Math.floor(r[2] / 10)].n : 'None' } return ix === 6 ? (r[6] ? 'Floor ' + r[6] : 'None') : ix === 1 ? fmt(r[1]) : ix === 3 ? '$' + fmt(r[3]) : Math.floor(r[4] / 3600) + ' h ' + Math.floor(r[4] % 3600 / 60) + ' m' }
 function drawBoards() {
   boards.forEach(b => {
     const g = b.c.getContext('2d'); const gr = g.createLinearGradient(0, 0, 0, 460); gr.addColorStop(0, '#9AE8FF'); gr.addColorStop(.12, '#0896D4'); gr.addColorStop(.121, '#F2FBFF'); gr.addColorStop(1, '#DDF3FF'); g.fillStyle = gr; g.fillRect(0, 0, 512, 460);
@@ -2499,10 +2500,11 @@ const pullWord = (txt, c, fin) => { const w = $('#pword'); w.textContent = txt; 
 const PWC = ['#fff', '#D7E0EA', '#5BE37A', '#6CB8FF', '#C58BFF', '#FFC933', '#FF6B8E', '#FFD24A', '#FFE680', '#A694FF', '#E6EEF8', '#FF6BE6'];
 // is the pull shown on the stage, or only next to the table?
 function pullWanted(r, manual) { if (!ok3d || st.set.skip) return false; if (manual) return !cur; return pullWorthy(r) && pullFree() }
-// deals of the team (Auto-Invest): new workers from Epic up, everything really rare, and repeats now and then
+// deals of the team (Auto-Invest): new workers from Epic up and everything from Legendary up. When Legendary has become
+// common for you (better than 1 in 150) it plays the short version, at most every 40 seconds
 function pullWorthy(r) {
   if (!ok3d || st.set.skip || st.tut < TDONE) return false; const { u, isNew } = r.best, t = u.t, a = st.set.anim;
-  return (isNew && t >= Math.min(a, 4) && t >= 4 && a <= 7) || (t >= a && (isNew || t >= 8 || (t >= 6 && clock - PU.last > 25) || (t >= 4 && chanceOf(t) < 1 / 400 && clock - PU.last > 60)))
+  return (isNew && t >= Math.min(a, 4) && t >= 4 && a <= 7) || (t >= a && (isNew || t >= 8 || (t >= 6 && clock - PU.last > 25) || (t >= 5 && clock - PU.last > (chanceOf(t) < 1 / 150 ? 8 : 40)) || (t >= 4 && chanceOf(t) < 1 / 400 && clock - PU.last > 60)))
 }
 const pullFree = () => !cur && !cine && !PU.on && !les && !busy && !app.classList.contains('riding') && !app.classList.contains('fighting');
 // something is in the way (a window, another reveal, the subway): rare drops wait and are shown as soon as the screen is free
@@ -2781,11 +2783,12 @@ function fillFaces(root) {
   FACEQ.length = 0; if (!ok3d) return;
   root.querySelectorAll('canvas.pf').forEach(c => { const f = FACE.get(c.dataset.p); if (f) c.getContext('2d').drawImage(f, 0, 0); else FACEQ.push(c) });
 }
+const rivalFace = i => `<canvas class="pf" width="132" height="132" data-p="r${i}" aria-hidden="true"></canvas>`;
 function faceShot(key) {
-  const [id, m, off] = key.split('|'), u = UNITS.find(q => String(q.id) === id); if (!u) return null;
+  const [id, m, off] = key.split('|'), rv = key[0] === 'r' ? +key.slice(1) : -1, u = rv < 0 ? UNITS.find(q => String(q.id) === id) : null; if (!u && !RIVALS[rv]) return null;
   if (!FS3) { if (!RS) buildPull(); FS3 = new T.Scene(); RS.children.filter(o => o.isLight).forEach(l => { const q = l.clone(); FS3.add(q); if (q.target) FS3.add(q.target) }); FS3.environment = RS.environment; FS3.fog = RS.fog; FCAM = new T.PerspectiveCamera(30, 1, .1, 30); FCAM.position.set(-1, 2.8, 4.1); FCAM.lookAt(0, 2.36, 0); FS3.background = new T.Color() }
-  const av = workerAvatar(keyOf(u.id, +m, 0)); av.g.position.set(0, 0, 0); av.g.scale.setScalar(1); av.mood = 'happy'; av.moodT = 2; animAvatar(av, .016, 'idle', 0, 0); FS3.add(av.g);
-  FS3.background.set(off ? '#A9BDD0' : TIERS[u.t].c); if (!off) FS3.background.lerp(new T.Color('#ffffff'), .28); if (off) silhouette(av, true);
+  const av = u ? workerAvatar(keyOf(u.id, +m, 0)) : rivalAvatar(rv); av.g.position.set(0, 0, 0); av.g.scale.setScalar(1); av.mood = u ? 'happy' : 'focus'; av.moodT = 2; animAvatar(av, .016, 'idle', 0, 0); FS3.add(av.g);
+  FS3.background.set(off ? '#A9BDD0' : u ? TIERS[u.t].c : TSEC[RIVALS[rv][1]]); if (!off) FS3.background.lerp(new T.Color('#ffffff'), .28); if (off) silhouette(av, true);
   const pr = R.getPixelRatio(), s = FPX / pr, c = document.createElement('canvas'), cw = R.domElement.width, ch = R.domElement.height, tm = R.toneMappingExposure; c.width = c.height = 132;
   R.setRenderTarget(null); R.setViewport(0, 0, s, s); R.setScissor(0, 0, s, s); R.setScissorTest(true); R.render(FS3, FCAM); c.getContext('2d').drawImage(R.domElement, 0, ch - FPX, FPX, FPX, 0, 0, 132, 132); R.toneMappingExposure = tm;
   R.setScissorTest(false); R.setViewport(0, 0, cw / pr, ch / pr); FS3.remove(av.g); if (off) silhouette(av, false); dropAvatar(av); return c;
@@ -2793,6 +2796,325 @@ function faceShot(key) {
 function facesTick() {
   if (!FACEQ.length) cardsTick(); while (FACEQ.length) { const c = FACEQ.shift(); if (!c.isConnected) continue; const k = c.dataset.p; let f = FACE.get(k), made = false; if (!f) { f = faceShot(k); made = true; if (!f) continue; FACE.set(k, f) } c.getContext('2d').drawImage(f, 0, 0); if (made) return }
 }
+
+/* ================= RIVAL TOWER: rules =================
+   A skyscraper full of rich rivals, one big investor per floor. Your 5 rarest investors play against them for their
+   capital. Win = one floor up, the loot gets better. Floor 20 is the last named rival, after that the tower never ends
+   and every rival is a little stronger. The fight itself is in 68-battle.js, no numbers are decided there. */
+const TOP = 20, TSEC = { Tech: '#22B8E8', Finance: '#2EBD4F', 'Real estate': '#E8872E', Leisure: '#FF5C93', Energy: '#F2B600', All: '#C54CFF' };
+const BEATS = { Tech: 'Finance', Finance: 'Real estate', 'Real estate': 'Leisure', Leisure: 'Energy', Energy: 'Tech' }; // key is strong against value
+const SKILL = { Tech: 'Hacks: the next attack is weaker', Finance: 'Perfect hits hit harder', 'Real estate': 'Builds a shield', Leisure: 'Heals the team', Energy: 'Fills ALL IN faster', All: 'Strong against everyone' };
+// name, sector, look and clothes (same fields as WLOOK in 30-avatar.js), what they say when you walk in
+const RIVALS = [
+  ['Penny Pincher', 'Finance', { look: 'glasses', fit: 'suit', hair: 'side', hairc: 7, shirt: '#6B7480', tie: '#8A5A2B' }, 'You want MY pennies?'],
+  ['Landlord Larry', 'Real estate', { look: 'tophat', fit: 'suit', hair: 'short', hairc: 7, shirt: '#5B3A2A', tie: '#FFB000' }, 'Your rent just went up.'],
+  ['Spam Caller Sam', 'Tech', { look: 'headset', fit: 'hoodie', hair: 'spiky', hairc: 3, shirt: '#2E5E8C' }, 'We tried to reach you!'],
+  ['Captain Overdraft', 'Leisure', { look: 'captain', fit: 'suit', hair: 'curly', hairc: 7, shirt: '#1F3A5F', tie: '#E8432F', pants: '#FFFFFF' }, 'My yacht is on credit.'],
+  ['The Loan Shark', 'Finance', { look: 'shark', fit: 'suit', shirt: '#23262E', tie: '#E8432F', pants: '#23262E' }, 'Interest is 900 percent.'],
+  ['Gas Pump Gus', 'Energy', { look: 'hardhat', fit: 'overall', hair: 'buzz', hairc: 5, shirt: '#C0392B', pants: '#39414F' }, 'Prices only go up!'],
+  ['Pop-up King', 'Tech', { look: 'crown', fit: 'hoodie', hair: 'bob', hairc: 9, shirt: '#8A2BD8' }, 'Click here to lose!'],
+  ['Timeshare Tina', 'Leisure', { look: 'human', girl: 1, fit: 'suit', hair: 'long', hairc: 4, shirt: '#E0457B', tie: '#FFFFFF' }, 'Only 90 easy payments!'],
+  ['Brick Baroness', 'Real estate', { look: 'human', girl: 1, fit: 'suit', hair: 'bun', hairc: 6, shirt: '#9A3B26', tie: '#FFC928' }, 'I own this street.'],
+  ['The Big Bear', 'Finance', { look: 'bear', fit: 'suit', shirt: '#4A1520', tie: '#FFC928', pants: '#2B1015' }, 'The market is falling.'],
+  ['Flip the Coin Guy', 'Tech', { look: 'shades', fit: 'tee', hair: 'short', hairc: 4, shirt: '#0EA5E0', pants: '#22252E' }, 'To the moon, bro!'],
+  ['Windfall Wilma', 'Energy', { look: 'human', girl: 1, fit: 'vest', hair: 'pony', hairc: 6, shirt: '#3E8E4E', pants: '#46536E' }, 'You feel that breeze?'],
+  ['Casino Cat', 'Leisure', { look: 'cat', fit: 'suit', shirt: '#7A0F22', tie: '#FFC928', pants: '#23262E' }, 'The house always wins.'],
+  ['Skyscraper Sid', 'Real estate', { look: 'golem', fit: 'suit', shirt: '#4E5866', tie: '#E8872E' }, 'I am the building.'],
+  ['Robo Trader 9000', 'Tech', { look: 'robot', fit: 'suit', shirt: '#1B2740', tie: '#22D3FF', pants: '#1B2740' }, 'PROFIT. PROFIT. PROFIT.'],
+  ['Baron Blackout', 'Energy', { look: 'vampire', fit: 'suit', hair: 'side', hairc: 5, shirt: '#20242C', tie: '#C0262E', pants: '#20242C' }, 'Lights out for you.'],
+  ['Island Collector', 'Leisure', { look: 'whale', fit: 'suit', shirt: '#17608A', tie: '#FFD24A', pants: '#F4F6F8' }, 'I buy one per week.'],
+  ['Count Compound', 'Finance', { look: 'wizard', fit: 'suit', hair: 'long', hairc: 7, shirt: '#3A1FC0', tie: '#FFFFFF' }, 'I grow every second.'],
+  ['The Auditor', 'Energy', { look: 'penguin', fit: 'suit', shirt: '#0F1218', tie: '#FFFFFF', pants: '#0F1218' }, 'Show me your papers.'],
+  ['The Chairman', 'Finance', { look: 'crown', fit: 'suit', hair: 'long', hairc: 7, shirt: '#D9A400', tie: '#7A1030', pants: '#7A1030' }, 'So you made it to the top.']
+];
+const bigFloor = f => f % 5 === 0;
+function rivalAt(f) { const i = (f - 1) % TOP, r = RIVALS[i], n = Math.floor((f - 1) / TOP); return { f, i, name: r[0] + (n ? ' ' + ['II', 'III', 'IV', 'V'][Math.min(n, 4) - 1] : ''), sec: r[1], look: r[2], say: n ? 'Not you again!' : r[3], big: bigFloor(f), pw: rivalPower(f) } }
+// up to floor 20 every rival is 30 % stronger than the one below, in the endless part 6 %
+function rivalPower(f) { return 40 * Math.pow(1.3, Math.min(f, TOP) - 1) * Math.pow(1.06, Math.max(0, f - TOP)) * (bigFloor(f) ? 1.12 : 1) }
+const TPOW = t => 10 * Math.pow(1.9, t - 1), MPOW = [1, 1.25, 1.6, 2.2];
+const power = k => { const { u, m, s } = parseK(k); return TPOW(u.t) * MPOW[m] * Math.pow(1.35, s) };
+// the 5 rarest investors, every one a different person
+function towerTeam() {
+  const best = {}; Object.keys(st.inv).forEach(k => { if (!(st.inv[k] > 0)) return; const id = parseK(k).u.id; if (!best[id] || power(k) > power(best[id])) best[id] = k });
+  return Object.values(best).sort((a, b) => parseK(b).u.t - parseK(a).u.t || power(b) - power(a) || parseK(b).u.inc - parseK(a).u.inc).slice(0, 5)
+}
+const secMul = (a, b) => a === 'All' || BEATS[a] === b ? 1.5 : 1;
+// what the team is worth against this rival, with the sector bonus
+const teamPower = (keys, sec) => keys.reduce((s, k) => s + power(k) * (sec ? secMul(parseK(k).u.sec, sec) : 1), 0);
+function chance(keys, r) { const q = teamPower(keys, r.sec) / r.pw; return q > 1.7 ? ['Easy', '#2EBD4F'] : q > 1.05 ? ['Good odds', '#62CB2B'] : q > .72 ? ['Hard, use your timing', '#F29A00'] : q > .5 ? ['Very hard', '#E8432F'] : ['Too strong for now', '#C0262E'] }
+/* loot: money grows with the floor (minutes of your income), items get rarer the higher you are. No clovers here: those only come from workers at desks */
+const TL_LOW = ['lucky', 'coffee', 'tax', 'energy'], TL_MID = ['potion', 'insider', 'umbrella', 'energy'], TL_HI = ['paint', 'star', 'potion'];
+function towerLoot(f) {
+  const items = {}, add = (k, n) => { items[k] = (items[k] || 0) + n }, p = (a, q) => a[(f * 7 + q * 3) % a.length];
+  if (f === 5) add('paint', 1); else if (f === 10) { add('dust', 1); add('potion', 2) } else if (f === 15) { add('dust', 2); add('star', 1) } else if (f === TOP) add('rainbow', 1);
+  else if (f > TOP) { if (f % 25 === 0) add('rainbow', 1); else if (bigFloor(f)) { add('dust', 1); add('star', 1) } else { add(p(TL_HI, 0), 1); add(p(TL_MID, 1), 1) } }
+  else if (f < 5) add(p(TL_LOW, 0), 2); else if (f < 10) { add(p(TL_MID, 0), 1); add(p(TL_LOW, 1), 2) } else if (f < 15) add(p(TL_MID, 0), 3); else { add(p(TL_HI, 0), 1); add(p(TL_MID, 1), 2) }
+  return { items, min: 3 + Math.min(f, 40) * .5 }
+}
+// farming: the last beaten rival can be fought again as often as you like. One item for sure, better ones by luck
+const RLOOT = [['paint', 10, .05], ['star', 12, .05], ['dust', 15, .02], ['rainbow', TOP, .004]];
+function reLoot(f) { const items = {}, l = f < 8 ? TL_LOW : Math.random() < .5 ? TL_LOW : TL_MID; items[l[Math.floor(Math.random() * l.length)]] = 1; RLOOT.forEach(([k, from, p]) => { if (f >= from && Math.random() < p) items[k] = (items[k] || 0) + 1 }); return { items, min: .4 + Math.min(f, 40) * .015 } }
+function giveLoot(l) { grant(l.items); const g = Math.max(100, baseIncome() * 60 * l.min); st.cash += g; st.earned += g; return g }
+const lootHTML = (l, cash) => `<span class="lt"><i class="coin">$</i>${cash ? '+$' + fmt(cash) : '$' + fmt(Math.max(100, baseIncome() * 60 * l.min))}</span>` + Object.keys(l.items).map(k => `<span class="lt" title="${ITEMS[k][0]}">${icon(k)}${l.items[k]}× ${ITEMS[k][0]}</span>`).join('');
+const secTag = (s, on) => `<b class="sec${on ? ' on' : ''}" style="--sc:${TSEC[s]}">${s}</b>`;
+function towerHTML() {
+  const f = st.tower.f + 1, r = rivalAt(f), team = towerTeam(), odds_ = chance(team, r), L = towerLoot(f), weak = Object.keys(BEATS).find(k => BEATS[k] === r.sec), P0 = teamPower(team, r.sec);
+  let h = `<div class="tw"><div class="twr" style="--sc:${TSEC[r.sec]}"><div class="pw">${rivalFace(r.i)}</div><div><small>${f > TOP ? 'Endless, floor ' + f : 'Floor ' + f + ' of ' + TOP}${r.big ? ', big rival' : ''}</small><h3>${esc(r.name)}</h3>${secTag(r.sec)}<small>Weak against ${weak}</small></div></div>
+  <div class="twv"><div class="vs"><span><small>Your 5</small><b>${fmt(P0 * 10)}</b></span><i>vs</i><span><small>Rival</small><b>${fmt(r.pw * 10)}</b></span></div><span class="odd" style="background:${odds_[1]}">${odds_[0]}</span><button class="btn lime" data-act="fight" ${team.length ? '' : 'disabled'}>Go to floor ${f}</button></div></div>
+  <div class="tw5">${team.map(k => { const { u, m, s } = parseK(k), str = secMul(u.sec, r.sec) > 1; return `<div class="${str ? 'str' : ''}" style="--rc:${TIERS[u.t].c}"><div class="pw">${faceHTML(u.id, m)}</div><b>${esc(u.name)}${s ? ' ' + '★'.repeat(s) : ''}</b>${secTag(u.sec, str)}${str ? '<em>STRONG</em>' : ''}</div>` }).join('')}</div>
+  <div class="row"><div class="grow"><h3>Loot for floor ${f}</h3><div class="lts">${lootHTML(L)}</div></div></div>`;
+  h += `<p class="note">Your 5 rarest investors take part on their own. Tap when the ring closes: harder hits, better blocks. You never lose a worker. Auto-Invest waits while you are in the tower.</p>`;
+  h += '<div class="row"><div class="grow"><h3>Coming up</h3><div class="ups">' + [1, 2, 3, 4, 5].map(i => { const q = rivalAt(f + i), l = Object.keys(towerLoot(f + i).items); return `<div class="${q.big ? 'big' : ''}"><small>${f + i}</small>${l.map(icon).join('')}<span>${esc(q.name)}</span></div>` }).join('') + '</div></div></div>';
+  if (st.tower.f) { const c = RLOOT.filter(x => st.tower.f >= x[1]); h += `<div class="row"><div class="grow"><h3>Farm floor ${st.tower.f}: ${esc(rivalAt(st.tower.f).name)}</h3><small>1 item every win${c.length ? ', sometimes ' + c.map(x => ITEMS[x[0]][0]).join(', ') : '. Better items from floor 10 on'}</small></div><button class="btn aqua" data-act="rematch">Fight again</button></div>` }
+  return h + `<div class="row"><div class="grow"><h3>Leaderboards</h3><small>Deals, rarest worker, richest, playtime, highest floor</small></div><button class="btn gold" data-act="goranks">Open</button></div>`
+}
+
+/* ================= RIVAL TOWER: the fight =================
+   Five investors against one big rival, for the rival's capital. Your people attack one after the other, you tap when
+   the ring closes. When the rival winds up, the same tap blocks. Good taps fill ALL IN: all five at once.
+   Own scene and camera (like the subway). Feel rules (hit stop, telegraphs, one readable strike): docs/vfx/03-impact-and-battle.md */
+const BT = { on: false, ph: '', t: 0 }, BA = {}; let BS = null, BC = null, BF = null, BSH = null;
+const GUARD = { [UT]: [.16, -.3, 0], [HD]: [-.06, .26, 0], [LUA]: [-.95, 0, .16], [LLA]: [-1.45, 0, 0], [RUA]: [-.35, 0, -.3], [RLA]: [-1.95, 0, 0], [LUL]: [-.5, .12, .07], [LLL]: [.72, 0, 0], [LF]: [-.22, 0, 0], [RUL]: [.16, -.2, -.1], [RLL]: [.5, 0, 0], [RF]: [-.5, 0, 0] };
+const gd = o => Object.assign({}, GUARD, o);
+bake('guard', 1.05, 24, true, 0, (p, u) => { const s = Math.sin(u * TAU); poseKeys(p, 0, [[0, 0, gd({ [UT]: [.16 + s * .035, -.3, 0], [LUA]: [-.95 + s * .06, 0, .16], [RUA]: [-.35 + s * .06, 0, -.3], [LLL]: [.72 + s * .08, 0, 0], [RLL]: [.5 + s * .08, 0, 0] })], [1, 0, GUARD]]) });
+bake('swing', .95, 40, false, 0, (p, u) => poseKeys(p, u, [
+  [0, 0, GUARD], [.3, 0, gd({ [UT]: [.12, -.95, .05], [HD]: [-.05, .7, 0], [RUA]: [.75, 0, -1.15], [RLA]: [-1.15, 0, 0], [LUA]: [-1.2, 0, .1], [LLA]: [-.7, 0, 0], [LUL]: [-.35, .2, .08], [LLL]: [.85, 0, 0], [RLL]: [.95, 0, 0] })],
+  [.42, 0, gd({ [UT]: [.12, -1.02, .05], [HD]: [-.05, .75, 0], [RUA]: [.85, 0, -1.2], [RLA]: [-1.2, 0, 0], [LUA]: [-1.25, 0, .1], [LLA]: [-.6, 0, 0], [LUL]: [-.4, .2, .08], [LLL]: [.9, 0, 0], [RLL]: [1, 0, 0] })],
+  [.5, 0, gd({ [UT]: [.34, .72, 0], [HD]: [-.18, -.5, 0], [RUA]: [-1.6, 0, .2], [RLA]: [-.08, 0, 0], [LUA]: [.6, 0, .5], [LLA]: [-1.1, 0, 0], [LUL]: [-1, .05, .05], [LLL]: [1, 0, 0], [RUL]: [.55, -.1, -.08], [RLL]: [.3, 0, 0], [RF]: [.2, 0, 0] })],
+  [.7, 0, gd({ [UT]: [.36, 1.05, 0], [HD]: [-.18, -.7, 0], [RUA]: [-1.35, 0, .75], [RLA]: [-.25, 0, 0], [LUA]: [.7, 0, .55], [LLA]: [-1.1, 0, 0], [LUL]: [-1, .05, .05], [LLL]: [1, 0, 0], [RUL]: [.55, -.1, -.08], [RLL]: [.3, 0, 0], [RF]: [.2, 0, 0] })], [1, 0, GUARD]]));
+const UPA = { [LUA]: [-2.95, 0, .1], [RUA]: [-2.95, 0, -.1], [LLA]: [-.55, 0, 0], [RLA]: [-.55, 0, 0] }, DNA = { [UT]: [.78, 0, 0], [HD]: [-.45, 0, 0], [LUA]: [-.72, 0, .05], [RUA]: [-.72, 0, -.05], [LLA]: [-.1, 0, 0], [RLA]: [-.1, 0, 0], [LUL]: [-1.15, .16, .12], [RUL]: [-1.15, -.16, -.12], [LLL]: [1.65, 0, 0], [RLL]: [1.65, 0, 0], [LF]: [-.5, 0, 0], [RF]: [-.5, 0, 0] };
+bake('slam', 1, 42, false, 0, (p, u) => poseKeys(p, u, [
+  [0, 0, GUARD], [.22, 0, Object.assign({ [UT]: [-.3, 0, 0], [HD]: [-.1, 0, 0], [LUL]: [-.9, .1, .1], [RUL]: [-.5, -.1, -.1], [LLL]: [1.4, 0, 0], [RLL]: [1.2, 0, 0], [LF]: [.3, 0, 0], [RF]: [.3, 0, 0] }, UPA)],
+  [.42, 0, Object.assign({ [UT]: [-.42, 0, 0], [HD]: [.05, 0, 0], [LUL]: [-.9, .1, .1], [RUL]: [-.5, -.1, -.1], [LLL]: [1.4, 0, 0], [RLL]: [1.2, 0, 0], [LF]: [.3, 0, 0], [RF]: [.3, 0, 0] }, UPA)],
+  [.5, 0, DNA], [.74, 0, DNA], [1, 0, GUARD]]));
+bake('cast', 1, 42, false, 0, (p, u) => poseKeys(p, u, [
+  [0, 0, GUARD], [.3, 0, gd({ [UT]: [.1, -.75, 0], [HD]: [-.05, .55, 0], [RUA]: [.6, 0, -.25], [RLA]: [-1.45, 0, 0], [LUA]: [-.45, 0, -.45], [LLA]: [-1.5, 0, 0], [RLL]: [.95, 0, 0], [LLL]: [.9, 0, 0] })], [.43, 0, gd({ [UT]: [.1, -.85, 0], [HD]: [-.05, .6, 0], [RUA]: [.7, 0, -.25], [RLA]: [-1.5, 0, 0], [LUA]: [-.4, 0, -.5], [LLA]: [-1.5, 0, 0], [RLL]: [1, 0, 0], [LLL]: [.95, 0, 0] })],
+  [.5, 0, gd({ [UT]: [.26, .05, 0], [HD]: [-.2, 0, 0], [RUA]: [-1.5, 0, .1], [RLA]: [-.05, 0, 0], [LUA]: [-1.5, 0, -.1], [LLA]: [-.05, 0, 0], [LUL]: [-.95, .05, .05], [LLL]: [1, 0, 0], [RUL]: [.5, -.1, -.08], [RLL]: [.25, 0, 0], [RF]: [.2, 0, 0] })],
+  [.74, 0, gd({ [UT]: [.16, .02, 0], [HD]: [-.15, 0, 0], [RUA]: [-1.6, 0, .1], [RLA]: [-.15, 0, 0], [LUA]: [-1.6, 0, -.1], [LLA]: [-.15, 0, 0], [LUL]: [-.9, .05, .05], [LLL]: [.95, 0, 0], [RUL]: [.45, -.1, -.08], [RLL]: [.25, 0, 0], [RF]: [.2, 0, 0] })], [1, 0, GUARD]]));
+bake('ouch', .55, 22, false, 0, (p, u) => poseKeys(p, u, [[0, 0, GUARD], [.2, 0, { [UT]: [-.5, .22, 0], [HD]: [-.4, 0, .1], [LUA]: [-1, 0, .95], [RUA]: [-1, 0, -.95], [LLA]: [-.6, 0, 0], [RLA]: [-.6, 0, 0], [LUL]: [-.55, .1, .08], [RUL]: [.1, -.1, -.1], [LLL]: [.6, 0, 0], [RLL]: [.4, 0, 0], [RF]: [-.4, 0, 0] }], [.45, 0, { [UT]: [-.4, .18, 0], [HD]: [-.3, 0, .08], [LUA]: [-.8, 0, .8], [RUA]: [-.8, 0, -.8], [LLA]: [-.7, 0, 0], [RLA]: [-.7, 0, 0], [LUL]: [-.5, .1, .08], [RUL]: [.1, -.1, -.1], [LLL]: [.6, 0, 0], [RLL]: [.4, 0, 0], [RF]: [-.4, 0, 0] }], [1, 0, GUARD]]));
+const CROSS = gd({ [UT]: [.3, 0, 0], [HD]: [.05, 0, 0], [LUA]: [-1.3, 0, -.45], [LLA]: [-1.35, 0, -.5], [RUA]: [-1.3, 0, .45], [RLA]: [-1.35, 0, .5], [LUL]: [-.8, .1, .1], [LLL]: [1.15, 0, 0], [RUL]: [-.35, -.1, -.1], [RLL]: [1.1, 0, 0], [LF]: [-.35, 0, 0], [RF]: [-.7, 0, 0] });
+bake('blockp', .8, 26, false, 0, (p, u) => poseKeys(p, u, [[0, 0, GUARD], [.14, 0, CROSS], [.66, 0, CROSS], [1, 0, GUARD]]));
+bake('ko', 1.5, 48, false, 0, (p, u) => poseKeys(p, u, [
+  [0, 0, GUARD], [.14, .02, { [UT]: [-.5, 0, 0], [HD]: [-.5, 0, 0], [LUA]: [-1.5, 0, 1], [RUA]: [-1.5, 0, -1] }], [.42, -.22, { [LT]: [-.85, 0, 0], [UT]: [-.25, 0, 0], [HD]: [-.2, 0, 0], [LUA]: [-2.2, 0, .9], [RUA]: [-2.2, 0, -.9], [LUL]: [-.7, .1, .15], [RUL]: [-.35, -.1, -.15], [LLL]: [.7, 0, 0], [RLL]: [.4, 0, 0] }],
+  [.6, -.74, { [LT]: [-1.52, 0, 0], [HD]: [-.1, 0, 0], [LUA]: [-2.5, 0, .9], [RUA]: [-2.5, 0, -.9], [LUL]: [-.75, .1, .2], [RUL]: [-.55, -.1, -.2], [LLL]: [.5, 0, 0], [RLL]: [.2, 0, 0] }], [.72, -.64, { [LT]: [-1.45, 0, 0], [UT]: [.1, 0, 0], [HD]: [.2, 0, 0], [LUA]: [-1.2, 0, 1.1], [RUA]: [-1.2, 0, -1.1], [LUL]: [-.35, .1, .2], [RUL]: [-.25, -.1, -.2], [LLL]: [.4, 0, 0], [RLL]: [.2, 0, 0] }],
+  [.85, -.76, { [LT]: [-1.55, 0, 0], [LUA]: [-.2, 0, 1.35], [RUA]: [-.2, 0, -1.35], [LLA]: [-.2, 0, 0], [RLA]: [-.2, 0, 0], [LUL]: [-.02, .1, .22], [RUL]: [-.02, -.1, -.22], [LLL]: [.05, 0, 0], [RLL]: [.05, 0, 0] }], [1, -.76, { [LT]: [-1.55, 0, 0], [LUA]: [-.2, 0, 1.35], [RUA]: [-.2, 0, -1.35], [LLA]: [-.2, 0, 0], [RLA]: [-.2, 0, 0], [LUL]: [-.02, .1, .22], [RUL]: [-.02, -.1, -.22], [LLL]: [.05, 0, 0], [RLL]: [.05, 0, 0] }]]), false);
+const BOSSY = { [UT]: [-.07, 0, 0], [HD]: [.12, 0, 0], [LUA]: [-.72, 0, -.3], [LLA]: [-1.35, 0, -.95], [RUA]: [-.62, 0, .3], [RLA]: [-1.3, 0, .95], [LUL]: [-.04, .16, .12], [RUL]: [-.04, -.16, -.12], [LLL]: [.05, 0, 0], [RLL]: [.05, 0, 0] }; // arms crossed, waiting for you
+bake('bossy', 2.4, 30, true, 0, (p, u) => { const s = Math.sin(u * TAU); poseKeys(p, 0, [[0, 0, Object.assign({}, BOSSY, { [UT]: [-.07 + s * .025, 0, 0], [HD]: [.12 - s * .03, Math.sin(u * TAU + 1) * .1, 0] })], [1, 0, BOSSY]]) });
+// the rival: a long, clear wind-up (hit at 62 %), once with both fists, once as a throw
+const RUP = { [UT]: [-.38, 0, 0], [HD]: [.12, 0, 0], [LUA]: [-2.85, 0, .35], [RUA]: [-2.85, 0, -.35], [LLA]: [-.8, 0, 0], [RLA]: [-.8, 0, 0], [LUL]: [-.15, .2, .16], [RUL]: [-.15, -.2, -.16], [LLL]: [.3, 0, 0], [RLL]: [.3, 0, 0], [LF]: [-.15, 0, 0], [RF]: [-.15, 0, 0] };
+bake('rslam', 1.6, 60, false, 0, (p, u) => poseKeys(p, u, [[0, 0, GUARD], [.16, 0, DNA], [.4, 0, RUP], [.55, 0, Object.assign({}, RUP, { [UT]: [-.48, 0, 0] })], [.62, 0, DNA], [.8, 0, DNA], [1, 0, GUARD]]));
+bake('rthrow', 1.6, 60, false, 0, (p, u) => poseKeys(p, u, [[0, 0, GUARD], [.38, 0, gd({ [UT]: [-.3, -.8, 0], [HD]: [0, .65, 0], [RUA]: [-2.6, 0, -.7], [RLA]: [-1.2, 0, 0], [LUA]: [-1.4, 0, .1], [LLA]: [-.3, 0, 0], [LUL]: [-.75, .1, .06], [LLL]: [.8, 0, 0] })], [.5, 0, gd({ [UT]: [-.36, -.9, 0], [HD]: [0, .7, 0], [RUA]: [-2.7, 0, -.75], [RLA]: [-1.3, 0, 0], [LUA]: [-1.45, 0, .1], [LLA]: [-.3, 0, 0], [LUL]: [-.8, .1, .06], [LLL]: [.85, 0, 0] })], [.58, 0, gd({ [UT]: [.45, .7, 0], [HD]: [-.3, -.5, 0], [RUA]: [-1.3, 0, .2], [RLA]: [-.1, 0, 0], [LUA]: [.5, 0, .5], [LUL]: [-.95, .05, .05], [LLL]: [.95, 0, 0], [RUL]: [.5, -.1, -.1], [RLL]: [.3, 0, 0] })], [.78, 0, gd({ [UT]: [.5, .85, 0], [HD]: [-.3, -.6, 0], [RUA]: [-.8, 0, .4], [RLA]: [-.3, 0, 0], [LUA]: [.5, 0, .5], [LUL]: [-.95, .05, .05], [LLL]: [.95, 0, 0], [RUL]: [.5, -.1, -.1], [RLL]: [.3, 0, 0] })], [1, 0, GUARD]]));
+
+/* ---------- the arena: one floor of the tower, new light and view every 5 floors ---------- */
+const ZONES = [ // sky top, sky bottom, sun colour, sun power, sky light, ground light, sky light power, glow of the city windows, accent
+  ['#1F74D2', '#BFE2FF', 0xFFEFD2, 3, 0xE4F2FF, 0x8C8070, 1.35, .1, '#E0B040'], ['#35408F', '#FFA868', 0xFFB878, 2.7, 0xFFDCC0, 0x6E5F78, 1.35, .75, '#FF9A3C'],
+  ['#040922', '#2C4688', 0xB4CAFF, 2.4, 0xC4D3FF, 0x545074, 1.75, 1.5, '#38BDF8'], ['#3A1A52', '#FFC46E', 0xFFCB8A, 2.8, 0xFFE4CC, 0x74566A, 1.4, .9, '#F5C542'], ['#03020D', '#4A1E8E', 0xD6B8FF, 2.2, 0xD8CCFF, 0x5A5080, 2, 1.7, '#C54CFF']];
+const zoneOf = f => f > TOP ? 4 : Math.floor((f - 1) / 5);
+function buildArena() {
+  BS = new T.Scene(); BC = new T.PerspectiveCamera(40, 1, .1, 400); BF = new Vfx(BS, 6); BSH = new Shake(); BS.environment = null;
+  BA.hemi = new T.HemisphereLight(0xffffff, 0x888888, 1.5); BA.sun = new T.DirectionalLight(0xffffff, 2.6); BA.sun.position.set(-5, 11, -7); const c = BA.sun.shadow.camera; c.left = -12; c.right = 12; c.top = 10; c.bottom = -8; c.near = 1; c.far = 34; BA.sun.shadow.mapSize.set(1024, 1024); BA.sun.shadow.bias = -.0012; BA.sun.shadow.normalBias = .03;
+  BA.fill = new T.DirectionalLight(0xFFF3E2, 1.25); BA.fill.position.set(-7, 6, 10); BA.glow = new T.PointLight(0xff3020, 0, 14, 1.6); BA.glow.position.set(2.6, 3, 1.6); BS.add(BA.hemi, BA.sun, BA.sun.target, BA.fill, BA.glow);
+  BA.sky = new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, fog: false, uniforms: { a: { value: new T.Color() }, b: { value: new T.Color() }, s: { value: 0 } }, vertexShader: 'varying vec3 v;void main(){v=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader: `uniform vec3 a,b;uniform float s;varying vec3 v;float h(vec2 p){return fract(sin(dot(p,vec2(12.9,78.2)))*43758.5);}
+void main(){float y=clamp(v.y*1.7+.12,0.,1.);vec3 c=mix(b,a,pow(y,.7));vec2 q=vec2(atan(v.z,v.x)*38.,v.y*60.);float r=h(floor(q));c+=step(.985,r)*smoothstep(.35,.0,length(fract(q)-.5))*s*smoothstep(.05,.35,v.y);gl_FragColor=vec4(c,1.);
+#include <tonemapping_fragment>
+#include <colorspace_fragment>
+}` }); const sk = new T.Mesh(new T.SphereGeometry(180, 32, 20), BA.sky); sk.renderOrder = -9; BS.add(sk);
+  // floor: big polished stone slabs with a brass ring where the rival stands
+  const ft = ctex(1024, 1024, g => { for (let r = 0; r < 8; r++) for (let q = 0; q < 8; q++) { g.fillStyle = shade((r + q) % 2 ? '#4C5464' : '#454C5C', (Math.random() - .5) * .07); g.fillRect(q * 128, r * 128, 128, 128); g.save(); g.beginPath(); g.rect(q * 128, r * 128, 128, 128); g.clip(); for (let i = 0; i < 3; i++) { g.strokeStyle = `rgba(220,228,245,${rnd(.03, .1)})`; g.lineWidth = rnd(.6, 2.4); g.beginPath(); let x = q * 128 + rnd(0, 128), y = r * 128 + rnd(0, 128); g.moveTo(x, y); for (let k = 0; k < 5; k++) { x += rnd(-40, 40); y += rnd(-40, 40); g.lineTo(x, y) } g.stroke() } g.restore(); g.fillStyle = 'rgba(0,0,0,.4)'; g.fillRect(q * 128, r * 128, 128, 2); g.fillRect(q * 128, r * 128, 2, 128); g.fillStyle = 'rgba(255,255,255,.07)'; g.fillRect(q * 128, r * 128 + 2, 128, 2) } }); ft.repeat.set(2.4, 2);
+  const fm = new T.MeshStandardMaterial({ map: ft, roughness: .32, metalness: .12, envMap: envTex, envMapIntensity: .55 }); const fl = new T.Mesh(new T.PlaneGeometry(40, 32), fm); fl.rotation.x = -Math.PI / 2; fl.position.set(2, 0, 0); fl.receiveShadow = true; BS.add(fl);
+  const brass = mat(0xD8A83C, { metalness: .85, roughness: .28 }), dark = mat(0x232938, { roughness: .45, metalness: .3 }), wall = mat(0x39415A, { roughness: .75 }), wood = mat(0x5A3423, { roughness: .45 }), leather = mat(0x1C2029, { roughness: .5 }), leaf = mat(0x2F8F4A, { roughness: .8 }), gold = mat(0xF2B92E, { metalness: .9, roughness: .26 });
+  BA.acc = new T.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 1.5, roughness: .4 }); BA.lamp = new T.MeshStandardMaterial({ color: 0xffffff, emissive: 0xFFF1DA, emissiveIntensity: 1.35 });
+  const ring = (r0, r1, x, z, m) => { const q = new T.Mesh(new T.RingGeometry(r0, r1, 56), m); q.rotation.x = -Math.PI / 2; q.position.set(x, .012, z); q.receiveShadow = true; BS.add(q) }; ring(2.7, 2.88, 3.6, 0, brass); ring(3.05, 3.1, 3.6, 0, brass);
+  const B = new Batch(); // window walls behind and at the side, desk, statues
+  for (let x = -14; x <= 14; x += 4) B.box(.34, 9, .5, dark, x, 0, -8.2, { sharp: true }); [0, 4.4, 8.6].forEach(y => B.box(30, y ? .22 : .5, .42, dark, 0, y, -8.2, { sharp: true })); for (let z = -8; z <= 8; z += 4) B.box(.5, 9, .34, dark, 14, 0, z, { sharp: true }); [0, 4.4, 8.6].forEach(y => B.box(.42, y ? .22 : .5, 17, dark, 14, y, 0, { sharp: true }));
+  B.box(31, .5, 19, wall, 0, 9, 0, { sharp: true }); [-8, -2, 4, 10].forEach(x => { B.box(.5, .14, 15, BA.lamp, x, 8.88, 0, { sharp: true }) }); B.box(30, .06, .1, BA.acc, 0, .52, -7.95, { sharp: true }); B.box(.1, .06, 16, BA.acc, 13.75, .52, 0, { sharp: true });
+  B.box(1.7, 1.25, 5, wood, 10.4, 0, 0); B.box(2, .16, 5.4, leather, 10.4, 1.25, 0); B.box(.1, .7, 4.4, brass, 9.52, .3, 0, { sharp: true }); B.box(.4, 3.2, 2.2, leather, 12.7, .6, 0, { r: .18 }); B.box(1.4, .35, 2.1, leather, 12.1, 1, 0, { r: .14 }); [-1.1, 1.1].forEach(z => B.box(1.3, .22, .24, leather, 12.1, 1.75, z, { r: .08 }));
+  [-6, 6].forEach(z => { B.add(geoCyl(.55, .7, 1.3, 20), dark, 11.6, .65, z); B.add(geoCyl(.75, .75, .12, 20), brass, 11.6, 1.34, z) }); [0, 1, 2, 3, 4, 5].forEach(i => { const lv = i > 2 ? i > 4 ? 2 : 1 : 0, n = lv ? lv === 2 ? 0 : i - 3.5 : i - 1; B.box(.78, .26, .36, gold, 8.2, lv * .27, -5.7 + n * .42, { r: .05 }) });
+  [[-8.5, -6.6], [7.2, -7], [-1.5, -7.1]].forEach(([x, z]) => { B.add(geoCyl(.55, .42, 1, 16), brass, x, .5, z); for (let i = 0; i < 9; i++) { const a = i * 2.4, r = .25 + (i % 3) * .22; B.add(new T.SphereGeometry(.42, 8, 6), leaf, x + Math.cos(a) * r, 1.35 + i * .16, z + Math.sin(a) * r, a, 1, .8, 1) } }); B.done(BS);
+  const gl = new T.MeshStandardMaterial({ color: 0xBFE2FF, transparent: true, opacity: .1, roughness: .05, metalness: .2, envMap: envTex, envMapIntensity: .7, depthWrite: false }); [[30, 0, -8.15, 0], [17, 13.95, 0, -Math.PI / 2]].forEach(([w, x, z, r]) => { const q = new T.Mesh(new T.PlaneGeometry(w, 9), gl); q.position.set(x, 4.5, z); q.rotation.y = r; q.renderOrder = 2; BS.add(q) });
+  // golden bull and bear busts on the two pedestals
+  [[-6, 1], [6, 0]].forEach(([z, bull]) => { const g = new T.Group(); g.position.set(11.6, 1.4, z); g.rotation.y = -Math.PI / 2; BS.add(g); part(.8, .8, .8, gold, 0, .1, 0, g, { r: .2 }); part(.46, .34, .3, gold, 0, .2, .5, g, { r: .1 }); [-1, 1].forEach(k => bull ? (part(.42, .14, .14, brass, k * .55, .75, .05, g), part(.14, .36, .14, brass, k * .74, .78, .05, g)) : mesh(new T.SphereGeometry(.17, 12, 8), gold, k * .34, .96, 0, g)) });
+  // the city outside: towers get lower the higher you climb
+  const wt = ctex(256, 256, g => { g.fillStyle = '#5B6A86'; g.fillRect(0, 0, 256, 256); for (let r = 0; r < 16; r++) for (let q = 0; q < 12; q++) { g.fillStyle = shade('#8FA9CC', (Math.random() - .5) * .35); g.fillRect(q * 21.3 + 4, r * 16 + 4, 13, 9) } }), et = ctex(256, 256, g => { g.fillStyle = '#000'; g.fillRect(0, 0, 256, 256); for (let r = 0; r < 16; r++) for (let q = 0; q < 12; q++) if (Math.random() < .42) { g.fillStyle = pick(['#FFD79A', '#FFE9C4', '#BFE0FF', '#FFC46B']); g.fillRect(q * 21.3 + 4, r * 16 + 4, 13, 9) } });
+  BA.tow = new T.MeshStandardMaterial({ map: wt, emissiveMap: et, emissive: 0xffffff, emissiveIntensity: 0, roughness: .5 }); const C = new Batch(), city = BA.city = new T.Group(); let sd = 7; const rn = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 74; i++) { const side = i % 5 < 3, d = 26 + rn() * 95, w = 7 + rn() * 9, h = 34 + rn() * 46, x = side ? -70 + rn() * 170 : 14 + d, z = side ? -8 - d : -80 + rn() * 130, g = new T.BoxGeometry(w, h, w), uv = g.attributes.uv; for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) * w / 9, uv.getY(k) * h / 12); C.add(g, BA.tow, x, h / 2 - 44, z) } C.done(city, false); city.children.forEach(m => { m.receiveShadow = false }); BS.add(city);
+  // the screen on the wall shows the rival's share price, it falls with every hit
+  BA.cc = document.createElement('canvas'); BA.cc.width = 640; BA.cc.height = 300; BA.ct = new T.CanvasTexture(BA.cc); BA.ct.colorSpace = T.SRGBColorSpace; const sm = new T.MeshBasicMaterial({ map: BA.ct, toneMapped: false }); part(6.7, 3.4, .3, dark, 1.2, 2.55, -7.6, BS, { r: .1 }); const sc = new T.Mesh(new T.PlaneGeometry(6.35, 2.98), sm); sc.position.set(1.2, 4.25, -7.43); BS.add(sc);
+  // things that fly: a coin as big as a table for the rival, a glowing ball for Energy
+  BA.coin = new T.Group(); const cn = mesh(geoCyl(.95, .95, .26, 28), gold, 0, 0, 0, BA.coin), cr = mesh(new T.TorusGeometry(.9, .1, 8, 28), brass, 0, .13, 0, BA.coin); cr.rotation.x = Math.PI / 2; cn.castShadow = true; BA.coin.visible = false; BS.add(BA.coin);
+  BA.shd = new T.Mesh(new T.SphereGeometry(1, 24, 16, 0, Math.PI * 2, 0, Math.PI / 2), new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, uniforms: { o: { value: 0 } }, vertexShader: 'varying vec3 n,e;varying float y;void main(){vec4 p=modelViewMatrix*vec4(position,1.);n=normalize(normalMatrix*normal);e=normalize(-p.xyz);y=position.y;gl_Position=projectionMatrix*p;}', fragmentShader: 'uniform float o;varying vec3 n,e;varying float y;void main(){float f=pow(1.-abs(dot(normalize(n),normalize(e))),2.6);float g=smoothstep(.93,1.,fract(y*7.))*.25;gl_FragColor=vec4(vec3(.35,.8,1.)*(f+g*.5+.03)*o,1.);}' })); BA.shd.scale.set(4.6, 3.7, 5.4); BA.shd.position.set(-3.6, 0, 0); BA.shd.visible = false; BS.add(BA.shd);
+  // two guards of the rival at the desk
+  BA.folk = [[8.4, -3.9, -1.35], [8.4, 4.6, -1.75]].map(([x, z, r], i) => { const a = makeAvatar({ key: 'guard' + i, look: 'shades', fit: 'suit', hair: i ? 'buzz' : 'side', hairc: HAIRC[5], skin: SKINS[i ? 3 : 1], shirt: '#1B1F2A', pants: '#1B1F2A', tie: '#1B1F2A' }); a.g.position.set(x, 0, z); a.g.rotation.y = r; BS.add(a.g); const b = blobShadow(.8); b.position.set(x, .02, z); BS.add(b); return a })
+}
+function arenaLook(f) {
+  const [a, b, sc, sp, hs, hg, hp, wg, ac] = ZONES[zoneOf(f)]; BA.sky.uniforms.a.value.set(a); BA.sky.uniforms.b.value.set(b); BA.sky.uniforms.s.value = wg > .6 ? 1 : 0; BA.sun.color.set(sc); BA.hemi.color.set(hs); BA.hemi.groundColor.set(hg); BA.L = [sp, hp, 1.25]; BA.tow.emissiveIntensity = wg; BA.tow.color.set(wg > 1 ? 0x59657F : 0xffffff); BA.acc.color.set(ac); BA.acc.emissive.set(ac); BA.city.position.y = -Math.min(f, 30) * 1.15; BA.sun.castShadow = !lowGfx
+}
+function btChart(v) {
+  const L = BT.price; if (v !== undefined) L.push(v); const g = BA.cc.getContext('2d'), W = 640, H = 300; g.fillStyle = '#070B16'; g.fillRect(0, 0, W, H); g.strokeStyle = 'rgba(120,160,220,.16)'; g.lineWidth = 2; for (let y = 90; y < H; y += 48) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke() }
+  g.font = '900 34px Overpass, Arial'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.textAlign = 'left'; g.fillText(BT.r.name.toUpperCase(), 22, 40, 400); const p = Math.round(L[L.length - 1] * 100); g.textAlign = 'right'; g.fillStyle = p < 50 ? '#FF4A5E' : '#37E07A'; g.fillText(p + '%', W - 22, 40);
+  const n = Math.max(14, L.length), w = (W - 40) / n; for (let i = 1; i < L.length; i++) { const y0 = 84 + (1 - L[i - 1]) * 190, y1 = 84 + (1 - L[i]) * 190, dn = L[i] < L[i - 1]; g.fillStyle = dn ? '#FF4A5E' : '#37E07A'; g.fillRect(20 + i * w + w * .42, Math.min(y0, y1) - 9, w * .16, Math.abs(y1 - y0) + 18); g.fillRect(20 + i * w + w * .12, Math.min(y0, y1), w * .76, Math.max(6, Math.abs(y1 - y0))) } BA.ct.needsUpdate = true
+}
+function rivalAvatar(i) { const r = RIVALS[i], o = r[2]; return makeAvatar(Object.assign({ key: 'r' + i, skin: SKINS[(i * 5 + 1) % 6], fit: 'suit', hair: 'side' }, o, { hairc: HAIRC[o.hairc === undefined ? i % 10 : o.hairc] })) }
+
+/* ---------- start and end ---------- */
+const HOME = [[-2.7, 0], [-3.5, 2.15], [-3.5, -2.15], [-4.9, 3.6], [-4.9, -3.6]], RX = 3.6, OHIT = .72, OLEN = 1.14, RHIT = .99;
+const btEl = id => $('#bt' + id), btSay = (t, c) => { const e = btEl('C'); e.className = c || ''; e.innerHTML = t; void e.offsetWidth; e.classList.add('on'); BT.sayT = 1.1 }, btCap = v => '$' + fmt(Math.max(0, v) * 1000);
+function btOpen(f) {
+  if (cine || PU.on || BT.on || !ok3d) return; const keys = towerTeam(); if (!keys.length) { toast('Hire a worker first', 'pink'); return } closePanel(); hideLoot(); $('#hugo').hidden = true; stopAct(pAv); P.vx = P.vz = 0;
+  cine = { cp: new T.Vector3(), lp: new T.Vector3(), cut: false, drift: 0, hold: true, battle: true }; app.classList.add('cine', 'fighting'); $('#bt').hidden = false; Object.assign(BT, { on: true, from: Math.max(0, f - 1), keys, tap: 0 }); btShut(f)
+}
+function btShut(f) { btEl('R').hidden = true; $('#bt').classList.remove('done'); BT.f = f; btPh('shut'); btEl('D').classList.add('shut'); btEl('Dn').textContent = BT.from || 'L'; SFX.clunk(1) }
+function btPh(p) { BT.ph = p; BT.t = 0; BT.did = {} }
+const btOnce = (k, at, f) => { if (BT.t >= at && !BT.did[k]) { BT.did[k] = 1; f() } };
+function btClear() { if (BT.team) BT.team.forEach(m => { BS.remove(m.av.g, m.sh); dropAvatar(m.av); m.sh.geometry.dispose(); m.sh.material.dispose() }); if (BT.riv) { BS.remove(BT.riv.av.g, BT.riv.sh); dropAvatar(BT.riv.av); BT.riv.sh.geometry.dispose(); BT.riv.sh.material.dispose() } BT.team = BT.riv = null; if (BF) BF.clear() }
+function btSetup() {
+  if (!BS) buildArena(); btClear(); const r = BT.r = rivalAt(BT.f); arenaLook(BT.f);
+  BT.team = BT.keys.map((k, i) => { const { u } = parseK(k), av = workerAvatar(k), sh = blobShadow(.8); BS.add(av.g, sh); const m = { k, u, av, sh, hx: HOME[i][0], hz: HOME[i][1], pw: power(k), sec: u.sec, x: HOME[i][0], y: 0, z: HOME[i][1], ry: Math.PI / 2, a: null, kn: 0 }; av.g.rotation.y = m.ry; return m });
+  const sc = r.big ? 2.2 : 1.85, av = rivalAvatar(r.i), sh = blobShadow(1.5); av.g.scale.setScalar(sc); BS.add(av.g, sh); BT.riv = { av, sh, sc, x: RX, y: 0, kn: 0, vk: 0, h: 3 * sc }; av.g.rotation.y = -Math.PI / 2; av.g.position.set(RX, 0, 0);
+  const sum = BT.team.reduce((s, m) => s + m.pw, 0); Object.assign(BT, { sum, hp: sum * 4, hpM: sum * 4, rp: r.pw * (r.big ? 7.4 : 6.6), rpM: r.pw * (r.big ? 7.4 : 6.6), sup: 0, sh: 0, ord: 0, rn: 0, hs: 0, slow: 1, dim: 0, kick: 0, price: [1], tapAt: -9, grade: 0, want: false, combo: 0, best: 0, hits: 0, sayT: 0, cx: 0, lite: null });
+  BT.cp = null; btChart(); btEl('N').textContent = r.name; btEl('S').style.setProperty('--sc', TSEC[r.sec]); btEl('Sec').innerHTML = secTag(r.sec, true); btEl('F').textContent = (BT.f > TOP ? 'Endless ' : 'Floor ') + BT.f; btBars(true); btEl('H').textContent = ''; btEl('O').className = ''; btEl('G').className = ''; btEl('Gt').textContent = '…';
+  view.scene = BS; view.cam = BC; btCam(1); updBattle0(.016); try { drawFrame(); keepShaders() } catch (e) { oops('battle picture', e) }
+}
+function btLeave() { if (!BT.on || BT.ph === 'leave') return; btEl('R').hidden = true; btPh('leave'); btEl('D').classList.add('shut'); btEl('Dn').textContent = 'L'; SFX.clunk(0) }
+function btEnd() {
+  btClear(); view.scene = view.cam = null; cine = null; BT.on = false; BT.ph = ''; app.classList.remove('cine', 'fighting'); applySky(); drawAll(); save(); setTimeout(() => { btEl('D').classList.remove('shut') }, 30); setTimeout(() => { if (!BT.on) $('#bt').hidden = true }, 520)
+}
+
+/* ---------- taps ---------- */
+function btTap() {
+  if (!BT.on) return; const own = BT.ph === 'own', rv = BT.ph === 'riv'; if (BT.ph === 'intro' && BT.t > .35) { BT.t = Math.max(BT.t, BT.introT - .3); return } if (!own && !rv) return;
+  if (BT.grade) return; const d = BT.t - (own ? OHIT : BT.rhit); if (d < -.44 || d > .14) return; const a = Math.abs(d); BT.grade = a < .075 ? 3 : a < .17 ? 2 : 1; btEl('G').classList.add('hit'); setTimeout(() => btEl('G').classList.remove('hit'), 120);
+  if (own && d > 0 && BT.did.hit && BT.grade > 1) btStrike(BT.cur, true) // a tap just after the hit still counts, the rest of the damage follows at once
+  if (BT.grade === 1) { btWord(d < 0 ? 'EARLY' : 'LATE', '#B7C4D6'); BT.combo = 0; SFX.no() }
+}
+function btAll() { if (BT.on && BT.sup >= 1 && !BT.want && BT.ph !== 'win' && BT.ph !== 'lose') { BT.want = true; SFX.lvl(); btEl('S').classList.add('go') } }
+/* ---------- numbers and bars ---------- */
+const bV = new T.Vector3();
+function btAt(x, y, z) { bV.set(x, y, z).project(BC); return [(bV.x * .5 + .5) * app.clientWidth, (.5 - bV.y * .5) * app.clientHeight] }
+function btNum(t, x, y, z, c, big) { const [a, b] = btAt(x, y, z), d = document.createElement('b'); d.textContent = t; d.style.cssText = `left:${Math.round(clamp(a + rnd(-14, 14), 40, app.clientWidth - 40))}px;top:${Math.round(Math.max(92 * parseFloat(app.style.getPropertyValue('--k') || 1), b))}px;color:${c}`; if (big) d.className = 'big'; const p = btEl('P'); p.appendChild(d); while (p.children.length > 9) p.firstChild.remove(); setTimeout(() => d.remove(), 950) }
+function btWord(t, c) { btSay(`<b style="color:${c}">${t}</b>`, 'w') }
+function btBars(now) {
+  const q = (id, v) => { const e = btEl(id), s = 'scaleX(' + clamp(v, 0, 1).toFixed(3) + ')'; if (e.style.transform !== s) e.style.transform = s }; q('A', BT.hp / BT.hpM); q('B', BT.rp / BT.rpM); if (now) { q('A2', 1); q('B2', 1) } else { q('A2', BT.hp / BT.hpM); q('B2', BT.rp / BT.rpM) } q('E', BT.sup); const a = btCap(BT.hp), b = btCap(BT.rp); if (btEl('An').textContent !== a) btEl('An').textContent = a; if (btEl('Bn').textContent !== b) btEl('Bn').textContent = b; const s = btEl('S'), on = BT.sup >= 1; if (s.classList.contains('on') !== on) s.classList.toggle('on', on)
+}
+/* ---------- hits ---------- */
+const KIND = { Finance: 'swing', 'Real estate': 'slam', Tech: 'cast', Energy: 'cast', Leisure: 'spin', All: 'slam' };
+const btChest = () => new T.Vector3(BT.riv.x - .75 * BT.riv.sc, BT.riv.h * .52, .5);
+function btStop(t) { BT.hs = Math.max(BT.hs, RM ? 0 : t) }
+// one of your people hits. extra: the tap came just after the hit, add only what the tap is worth
+function btStrike(m, extra) {
+  const g = BT.grade, q = [.8, .8, 1.25, 1.6][g] * (g === 3 && m.sec === 'Finance' ? 1.2 : 1), str = secMul(m.sec, BT.r.sec), dmg = m.pw * str * (extra ? q - .8 : q) * rnd(.96, 1.04), p = btChest(), c = TSEC[m.sec], P_ = extra ? .5 : [.6, .6, .85, 1.15][g] + (str > 1 ? .12 : 0);
+  if (!extra) {
+    if (m.sec === 'Finance') { BF.slash(p, '#FFE27A', 2.1 * P_, rnd(-.9, -.3)); BF.cubes(p, '#FFC928', 10, P_) } if (m.sec === 'Leisure') BF.slash(p, '#FF9CC2', 2.2 * P_, rnd(.3, .9));
+    if (m.sec === 'Tech') { const h = new T.Vector3(m.x + 1, 2, m.z); BF.bolt(h, p, '#7CE8FF', .9); BF.bolt(h, p, '#FFFFFF', .5, { d: .04 }) } if (m.sec === 'Real estate' || m.sec === 'All') { BF.ring(new T.Vector3(p.x, .06, .4), c, 4.2, { o: 2, l: .5 }); BF.smoke(new T.Vector3(p.x, .3, .8), 0xB7A894, 6, 1.1); BF.cubes(p, '#C96A3A', 12, 1) }
+  }
+  BF.hit(p, c, P_, { ground: 0, c2: m.sec === 'Finance' ? '#FFC928' : c }); btHurt(dmg, P_, str > 1, g === 3); if (extra) return;
+  if (m.sec === 'Leisure') { const h = Math.min(BT.hpM - BT.hp, BT.hpM * (g > 1 ? .035 : .02)); if (h > 0) { BT.hp += h; BT.team.forEach(o => BF.rise(new T.Vector3(o.x, .3, o.z), '#6CF08A', 4, .6)); btNum('+' + btCap(h), -4, 3.4, 0, '#7CF59A') } }
+  if (m.sec === 'Tech') BT.sh = Math.min(.5, BT.sh + (g > 1 ? .25 : .12)); if (m.sec === 'Real estate') BT.sh = Math.min(.5, BT.sh + (g > 1 ? .28 : .14));
+  if (g > 1) { BT.sup = Math.min(1, BT.sup + (g === 3 ? .16 : .1) + (m.sec === 'Energy' ? .07 : 0)); BT.combo++; BT.best = Math.max(BT.best, BT.combo); BT.hits++ } if (g === 3) btWord('PERFECT' + (BT.combo > 2 ? ' ×' + BT.combo : ''), '#FFE14A'); else if (g === 2) btWord('GOOD', '#8CF06A')
+}
+function btHurt(dmg, P_, str, crit) {
+  const R_ = BT.riv, p = btChest(); BT.rp = Math.max(0, BT.rp - dmg); R_.vk += 5.5 * P_; R_.av.squash = Math.max(R_.av.squash, .1 + .1 * P_); if (BT.ph !== 'riv') playAct(R_.av, 'ouch', { full: true, sp: 1.15, fade: .06 }); R_.av.mood = 'wow'; R_.av.moodT = .6;
+  btNum('-' + btCap(dmg), p.x + .4, R_.h * .86, 0, str ? '#FFD24A' : '#FFFFFF', crit || P_ > 1.2); btStop(P_ > 1.4 ? .16 : P_ > 1 ? .1 : .05); BSH.add(.2 + .28 * P_); BT.kick = Math.max(BT.kick, .5 * P_); btChart(BT.rp / BT.rpM);
+  noise(.12, 700 + 500 * P_, .3, 'lowpass'); tone(170, .16, 'square', .07, 0, 60); tone(90, .22, 'sine', .3 * Math.min(1.2, P_), 0, 38); if (crit) { tone(1320, .3, 'triangle', .08, .02); tone(1980, .35, 'sine', .05, .06) } if (str && !BT.did.str) { BT.did.str = 1; btNum('STRONG', p.x - .3, R_.h * 1.02, 0, '#FFD24A') }
+  if (BT.rp <= 0 && BT.ph !== 'win') btWin()
+}
+function btGuard(dmg, big) {
+  const g = BT.grade, sv = BT.sh, k = g === 3 ? .12 : g === 2 ? .42 : 1, d = dmg * k * (1 - sv); BT.sh = 0; BA.shd.userData.t = sv > 0 || g > 1 ? .5 : 0; const c = g === 3 ? '#7CE8FF' : g === 2 ? '#8CB8FF' : '#FF4A3C', mid = new T.Vector3(-2.2, 1.7, .3);
+  BF.hit(mid, c, g > 1 ? .9 : big ? 1.6 : 1.15, { ground: 0 }); if (g < 2) BF.smoke(new T.Vector3(-3, .3, .5), 0x9A8F88, 7, 1.3); BT.hp = Math.max(0, BT.hp - d); BSH.add(g > 1 ? .28 : big ? .85 : .6); btStop(g === 3 ? .12 : g === 2 ? .05 : .1); BT.kick = .5;
+  BT.team.forEach((m, i) => { m.kn = g === 3 ? .15 : g === 2 ? .5 : big ? 2 : 1.2; if (g > 1) playAct(m.av, 'blockp', { full: true, from: .1, sp: 1, fade: .04 }); else playAct(m.av, 'ouch', { full: true, sp: .85, fade: .05 }); m.av.squash = .16; m.av.mood = g > 1 ? 'focus' : 'sad'; m.av.moodT = .9 });
+  if (g > 1) { tone(g === 3 ? 1046 : 660, .25, 'triangle', .12); noise(.08, 3600, .25, 'highpass'); BT.combo++; BT.best = Math.max(BT.best, BT.combo); BT.hits++; BT.sup = Math.min(1, BT.sup + (g === 3 ? .14 : .08)) } else { noise(.35, 420, .4, 'lowpass'); tone(80, .4, 'sine', .4, 0, 30); BT.combo = 0 }
+  if (d > 0) btNum('-' + btCap(d), -3.2, 3.6, .5, '#FF7A6B', k === 1); if (g === 3) { btWord('PERFECT BLOCK', '#7CE8FF'); BT.lite = .16 } else if (g === 2) btWord('BLOCKED', '#A9CCFF'); else if (sv > 0) btWord('SHIELD', '#7CD8FF');
+  if (BT.hp <= 0) btLose()
+}
+function btWin() {
+  BT.face = app.clientHeight > app.clientWidth ? .5 : .75; const f = BT.f, R_ = BT.riv, p = btChest(); btPh('win'); btEl('O').className = ''; btStop(.17); BT.slow = .24; BSH.add(1); BT.kick = 1.3; BF.hit(p, '#FFD24A', 2, { ground: 0 }); BF.ring(p, '#FFFFFF', 7, { l: .6 }); for (let i = 0; i < 3; i++) BF.cubes(p, ['#FFC928', '#FFE27A', '#37E07A'][i], 14, 1.5, { d: i * .05 }); playAct(R_.av, 'ko', { full: true, fade: .08 }); R_.ko = true; BA.coin.visible = false; SFX.boom(); $('#flash').classList.contains('on') || fadeFlash();
+  const first = f > st.tower.f, l = first ? towerLoot(f) : reLoot(f); BT.loot = l; BT.first = first; if (first) { st.tower.f = f; st.tower.w++ } else st.tower.w++; btEl('H').textContent = ''; BT.cash = giveLoot(l); checkAch(); save()
+}
+function btLose() { btPh('lose'); btEl('H').textContent = ''; btEl('O').className = ''; BT.slow = .5; BA.coin.visible = false; SFX.dark(); BT.team.forEach(m => { playAct(m.av, 'ko', { full: true, sp: 1.1, fade: .1 }); m.ko = true; m.av.mood = 'sad'; m.av.moodT = 9 }) }
+function btResult(win) {
+  const r = BT.r, e = btEl('R'), left = Math.round(BT.rp / BT.rpM * 100), weak = Object.keys(BEATS).find(k => BEATS[k] === r.sec), nx = BT.f + 1;
+  e.innerHTML = win ? `<h2>${BT.first ? (BT.f === TOP ? 'Top of the tower!' : 'Floor ' + BT.f + ' cleared') : 'Floor ' + BT.f + ' beaten again'}</h2><p>${esc(r.name)} is broke.${BT.best > 2 ? ' Best combo ×' + BT.best + '.' : ''}</p><div class="lts">${lootHTML(BT.loot, BT.cash)}</div><div class="rb"><button class="btn g" data-b="out">Leave</button>${BT.first ? `<button class="btn lime" data-b="next">Up to floor ${nx}</button>` : '<button class="btn lime" data-b="again">Fight again</button>'}</div>`
+    : `<h2 class="no">${esc(r.name)} wins</h2><p>${left}% of the capital was left. ${BT.hits < 6 ? 'Tap when the ring closes: it hits up to twice as hard and blocks damage.' : `${weak} workers are strong here. Rarer workers, stars and Gold, Diamond or Rainbow make your 5 stronger.`}</p><div class="rb"><button class="btn g" data-b="out">Leave</button>${st.tower.f && BT.f > st.tower.f ? `<button class="btn aqua" data-b="farm">Farm floor ${st.tower.f}</button>` : ''}<button class="btn lime" data-b="again">Try again</button></div>`;
+  e.hidden = false; $('#bt').classList.add('done'); if (win) { SFX.fan(); setTimeout(() => SFX.coin(), 350) }
+}
+
+/* ---------- every frame ---------- */
+function btRing(k, col, x, y, z) { // the closing ring: on the target and around the button
+  const e = btEl('O'), b = btEl('Gr'); if (k === null) { if (e.className) { e.className = ''; b.style.opacity = 0 } return } const [a, c] = btAt(x, y, z), s = 1 + 1.7 * clamp(1 - k, 0, 1); if (e.className !== 'on ' + col) { e.className = 'on ' + col; b.style.opacity = 1; btEl('G').className = col } e.style.transform = `translate(${a.toFixed(1)}px,${c.toFixed(1)}px)`; e.firstChild.style.transform = `scale(${s.toFixed(3)})`; b.style.transform = `scale(${(1 + .75 * clamp(1 - k, 0, 1)).toFixed(3)})`
+}
+function btMove(m, i, dt) { // where one of your people is, from their own attack clock
+  const a = m.a; let x = m.hx, z = m.hz, y = 0, mode = 'idle', sp = 0, spin = 0; m.kn = Math.max(0, m.kn - dt * 5); x -= m.kn * .5;
+  if (a) {
+    a.t += dt; const t = a.t, tx = BT.riv.x - 1.15 * BT.riv.sc - .45, tz = m.hz * .18 + .25, k = a.kind;
+    if (k === 'cast') { const q = smooth(t / .3) * (1 - smooth((t - .9) / .3)); x += 1 * q } else {
+      const jump = k === 'slam', p = clamp((t - (jump ? .2 : 0)) / (jump ? .46 : .42), 0, 1), b = clamp((t - .94) / .36, 0, 1), q = (jump ? p : ease01(p)) * (1 - ease01(b)); x = lerp(m.hx, tx, q); z = lerp(m.hz, tz, q); if (jump) y = Math.sin(p * Math.PI) * 2.9; if (b > 0) y = Math.sin(b * Math.PI) * 1.1; if (!jump && p > 0 && p < 1) { mode = 'walk'; sp = 9.5 } if (k === 'spin') spin = smooth((t - .4) / .42) * TAU
+    }
+    if (t >= 1.32) m.a = null
+  }
+  m.x = x; m.y = y; m.z = z; const g = m.av.g; g.position.set(x, y, z); if (BT.ph === 'win' && BT.t > .7) m.ry = lerp(m.ry, BT.face, 1 - Math.exp(-dt * 5)); g.rotation.y = m.ry - spin + (m.hz * .06); if (!m.ko) { if (!m.a && !m.av.A.act && BT.ph !== 'win' && BT.ph !== 'intro') playAct(m.av, 'guard', { full: true, loop: 1e9, sp: 1 + i * .05, fade: .2 }) } else if (m.av.A.act && m.av.A.act.name === 'ko' && m.av.A.act.t > 1.45) m.av.A.act.sp = 0;
+  animAvatar(m.av, dt, mode, sp, 0); m.sh.position.set(x, .02, z); m.sh.material.opacity = clamp(1 - y * .22, .25, 1) * (lowGfx ? 1 : .55)
+}
+function updBattle0(dt) { // everything that moves in the scene
+  BT.team.forEach((m, i) => btMove(m, i, dt)); const R_ = BT.riv, av = R_.av, a = av.A.act; R_.vk -= R_.kn * 60 * dt; R_.vk *= Math.exp(-9 * dt); R_.kn = clamp(R_.kn + R_.vk * dt, -.4, 1.4); R_.x = RX + R_.kn; av.g.position.set(R_.x, R_.y, 0);
+  if (R_.ko) { if (a && a.name === 'ko' && a.t > 1.45) a.sp = 0 } else if (!a && BT.ph !== 'intro' && BT.ph !== 'lose') playAct(av, 'guard', { full: true, loop: 1e9, sp: .8, fade: .25 }); animAvatar(av, dt, 'idle', 0, 0); R_.sh.position.set(R_.x, .021, 0); R_.sh.material.opacity = lowGfx ? 1 : .55;
+  BA.folk.forEach(f => animAvatar(f, dt, 'idle', 0, 0)); const s = BA.shd, u = s.userData; if (u.t > 0) { u.t -= dt; s.visible = true; s.material.uniforms.o.value = 1.7 * clamp(u.t / .5, 0, 1); s.scale.set(4.6 + (.5 - u.t), 3.7 + (.5 - u.t), 5.4 + (.5 - u.t)) } else s.visible = BT.sh > 0 && BT.ph !== 'win' && BT.ph !== 'lose', s.visible && (s.material.uniforms.o.value = .34 + Math.sin(clock * 5) * .08);
+  const d = 1 - BT.dim * .55; BA.sun.intensity = BA.L[0] * d; BA.hemi.intensity = BA.L[1] * d; BA.fill.intensity = BA.L[2] * d; BF.update(dt)
+}
+const bP = new T.Vector3(), bL = new T.Vector3(), bA = new T.Vector3();
+function btCam(k) {
+  const por = app.clientHeight > app.clientWidth, R_ = BT.riv, big = BT.r.big ? 1 : 0; let f = por ? 56 : 40; if (por) { bP.set(-13.6, 7.4, 4.2); bL.set(1.6, 2.5 + big * .3, -.1) } else { bP.set(-7.6 - big * .5, 4.4, 10 + big * .7); bL.set(.55, 2.35 + big * .35, -.4) }
+  if (BT.ph === 'intro') { const t = BT.t, p = ease01(clamp((t - BT.introT + .95) / .95, 0, 1)), e = clamp(t / (BT.introT - .6), 0, 1); bA.set(R_.x - (por ? 5.6 : 4.4) + e * .5, .9 + e * .35, por ? 1.6 : 2.7 - e * .6); bP.lerpVectors(bA, bP, p); bA.set(R_.x, R_.h * .62, 0); bL.lerpVectors(bA, bL, p); k = 1 }
+  else if (BT.ph === 'win') { const e = ease01(clamp(BT.t / .5, 0, 1)); bA.set(R_.x - 5.4, 2.4, por ? 3 : 6.4); bP.lerp(bA, e * .62); bA.set(R_.x + .6, 1.3, 0); bL.lerp(bA, e * .7); if (BT.t > .75) { const q = ease01(clamp((BT.t - .75) / .8, 0, 1)); if (por) bA.set(-.4, 3.6, 9.6); else bA.set(1.6, 2.5, 8.6); bP.lerp(bA, q); if (por) bA.set(-3.7, .4, 0); else bA.set(-.9, 1.7, -.4); bL.lerp(bA, q) } }
+  else { const c = BT.cx; bP.x += c * .9; bP.z -= Math.abs(c) * .5; bL.x += c * 1.1; if (BT.dim) { bP.lerp(bL, .12 * BT.dim) } }
+  if (!BT.cp) { BT.cp = bP.clone(); BT.cl = bL.clone(); BT.fv = f } BT.cp.lerp(bP, k); BT.cl.lerp(bL, k); BT.fv = lerp(BT.fv, f - BT.kick * 5, Math.min(1, k * 2.5)); BC.position.copy(BT.cp); BC.lookAt(BT.cl); if (Math.abs(BC.fov - BT.fv) > .01) { BC.fov = BT.fv; BC.updateProjectionMatrix() }
+}
+function updBattle(dt0) {
+  if (!BT.on) return; const ph = BT.ph;
+  if (ph === 'shut') { BT.t += dt0; if (BT.t > .5) { btSetup(); btPh('count') } return }
+  if (ph === 'count') { BT.t += dt0; const n = Math.round(lerp(BT.from, BT.f, ease01(clamp(BT.t / .65, 0, 1)))); if (String(n || 'L') !== btEl('Dn').textContent) { btEl('Dn').textContent = n || 'L'; SFX.tick(n) } if (BT.t > .8) { BT.introT = BT.from === BT.f ? 1.2 : 2.5; BT.from = BT.f; btPh('intro'); btEl('D').classList.remove('shut'); SFX.ding() } return }
+  if (ph === 'leave') { BT.t += dt0; if (BT.t > .5) btEnd(); return }
+  let dt = dt0; if (BT.hs > 0) { BT.hs -= dt0; dt = dt0 * .05 } else dt = dt0 * BT.slow; BT.t += dt; const t = BT.t, R_ = BT.riv; BT.kick = Math.max(0, BT.kick - dt0 * 3.2); if (BT.sayT > 0) { BT.sayT -= dt0; if (BT.sayT <= 0) btEl('C').classList.remove('on') }
+  let cx = 0, dim = 0;
+  if (ph === 'intro') {
+    btOnce('n', .1, () => { btEl('C').className = ''; btEl('C').innerHTML = `<small>${BT.f > TOP ? 'Endless, floor ' : 'Floor '}${BT.f}</small><b>${esc(BT.r.name)}</b><i>${esc(BT.r.say)}</i>`; btEl('C').className = 'n on'; BT.sayT = BT.introT - .5; playAct(R_.av, BT.r.big ? 'power' : 'bossy', { full: true, loop: BT.introT - .5, fade: .3 }); if (BT.introT > 2) { SFX.gong(0); R_.av.mood = 'talk'; R_.av.moodT = 1.3 } });
+    if (BT.introT > 2) btOnce('st', .55, () => { BSH.add(BT.r.big ? .7 : .35); BF.ring(new T.Vector3(R_.x, .06, 0), TSEC[BT.r.sec], 5, { o: 2, l: .6 }); BF.smoke(new T.Vector3(R_.x - .5, .2, .8), 0xA9AEBB, 6, 1.4); noise(.4, 300, .4, 'lowpass') });
+    btOnce('c', BT.introT - .8, () => BT.team.forEach((m, i) => { if (i % 2 === 0) playAct(m.av, 'power', { full: true, loop: .7, fade: .15 }) })); if (t >= BT.introT) { btSay('<b>GO!</b>', 'w'); SFX.bell(); btNext() }
+  }
+  if (ph === 'own') {
+    const m = BT.cur; cx = .75; btOnce('s', 0, () => { const kd = KIND[m.sec]; m.a = { t: 0, kind: kd } }); const cl = { swing: ['swing', .475], slam: ['slam', .5], cast: ['cast', .5], spin: ['swing', .475] }[KIND[m.sec]]; btOnce('p', OHIT - cl[1], () => playAct(m.av, cl[0], { full: true, fade: .08 }));
+    if (KIND[m.sec] === 'cast') btOnce('ch', .16, () => BF.charge(new T.Vector3(m.x + 1.3, 1.9, m.z), TSEC[m.sec], .45, 14, 1.6)); if (m.sec === 'Energy') btOnce('orb', OHIT - .17, () => { const a = new T.Vector3(m.x + 1.6, 2, m.z); BF.add({ k: FK.glow, p: a, to: btChest(), c: '#FFD24A', s0: 1.1, s1: .8, l: .17, fo: .95, b: 1.6 }); BF.add({ k: FK.core, p: a, to: btChest(), c: '#FFF3C0', s0: .6, s1: .5, l: .17, add: 0, fo: .95 }) });
+    if (t < OHIT + .05) { const p = btChest(); btRing(clamp((t - .06) / (OHIT - .06), 0, 1), 'own', p.x + .5, R_.h * .55, .2) } else btRing(null); btOnce('hit', OHIT, () => { btStrike(m); }); if (BT.ph === 'own' && t >= OLEN) btNext()
+  }
+  if (ph === 'riv') {
+    const big = BT.bigA, H = BT.rhit; cx = -.55; dim = big ? smooth(t / .4) * (1 - smooth((t - H) / .25)) * .75 : 0; const thr = BT.rk === 1;
+    btOnce('s', 0, () => { const sp = RHIT / H; playAct(R_.av, thr ? 'rthrow' : 'rslam', { full: true, sp, fade: .12 }); R_.av.mood = 'focus'; R_.av.moodT = H; if (big) { btSay('<b style="color:#FF5A48">BIG ATTACK</b>', 'w'); SFX.riser() } else tone(150, .5, 'sawtooth', .05, 0, 320); BF.charge(new T.Vector3(R_.x - .5, R_.h * .95, .3), '#FF4A3C', H * .8, big ? 26 : 14, big ? 3.4 : 2.3) }); BA.glow.intensity = 40 * smooth(t / (H * .8)) * (1 - smooth((t - H) / .15)) * (big ? 1.7 : 1);
+    if (thr) { const q = clamp((t - H + .24) / .24, 0, 1), c = BA.coin; c.visible = t > H - .66 && t < H; if (q <= 0) c.position.set(R_.x + .3, R_.h * 1.12, .7); else c.position.set(lerp(R_.x + .3, -2.4, q), lerp(R_.h * 1.12, 1.7, q) + Math.sin(q * Math.PI) * .6, lerp(.7, .3, q)); c.rotation.set(t * 9, 0, t * 5); c.scale.setScalar(clamp((t - H + .66) / .2, .01, 1) * (big ? 1.7 : 1.1)) }
+    else { R_.y = Math.sin(clamp((t - H + .42) / .42, 0, 1) * Math.PI) * (big ? 1.6 : .8); btOnce('w', H - .03, () => { for (let i = 0; i < 4; i++) BF.ring(new T.Vector3(R_.x - 1.4 - i * 1.25, .07, .2), i % 2 ? '#FFB08A' : '#FF5A48', 3 + i * .5, { o: 2, l: .36, d: i * .035 }); BF.smoke(new T.Vector3(R_.x - 1.5, .2, .6), 0xA39A94, 8, 1.4) }) }
+    if (t < H + .05) btRing(clamp((t - H + .95) / .95, 0, 1), 'blk', -3.3, 1.9, .3); else btRing(null); btOnce('hit', H + .065, () => { btGuard(BT.r.pw * .52 * (1 + .13 * (BT.rn - 1)) * (big ? 1.7 : 1) * rnd(.96, 1.04), big) }); if (BT.lite) btOnce('ctr', H + .2, () => { const w = BT.lite; BT.lite = null; const p = btChest(); BF.bolt(new T.Vector3(-2, 1.8, .3), p, '#7CE8FF', 1); BF.hit(p, '#7CE8FF', .7); btHurt(BT.sum * w * 1.6, .7) }); if (BT.ph === 'riv' && t >= H + .55) { R_.y = 0; BA.glow.intensity = 0; btNext() }
+  }
+  if (ph === 'sup') {
+    dim = smooth(t / .25) * (1 - smooth((t - 1.75) / .3)); cx = .6; btOnce('s', 0, () => { btSay('<b style="color:#FFD24A">ALL IN!</b>', 'w hu'); SFX.riser(); BT.team.forEach(m => { playAct(m.av, 'power', { full: true, loop: .5, fade: .1 }); BF.charge(new T.Vector3(m.x, 1.8, m.z), TSEC[m.sec], .5, 9, 1.8) }) });
+    BT.team.forEach((m, i) => { const at = .55 + i * .13; btOnce('j' + i, at, () => { m.a = { t: .2, kind: 'slam' }; playAct(m.av, 'slam', { full: true, from: .2, fade: .06 }) }); btOnce('h' + i, at + .46, () => { const p = btChest(), c = TSEC[m.sec], last = i === BT.team.length - 1, d = m.pw * secMul(m.sec, BT.r.sec) * 1.7; p.x += rnd(-.4, .4); p.y += rnd(-.9, .9); BF.hit(p, c, last ? 2 : .85, { ground: 0 }); BF.slash(p, c, last ? 3.6 : 2, rnd(-1.5, 1.5)); if (BT.ph === 'sup') btHurt(d, last ? 1.9 : .75, false, last) }) }); if (BT.ph === 'sup' && t >= .55 + BT.team.length * .13 + 1.05) btNext()
+  }
+  if (ph === 'win') {
+    if (t > .32) BT.slow = 1; btOnce('d', .62, () => { BSH.add(.6); BF.smoke(new T.Vector3(R_.x + 1, .2, .6), 0xA9AEBB, 10, 1.8); BF.ring(new T.Vector3(R_.x + 1, .06, 0), '#FFFFFF', 6, { o: 2, l: .6 }); noise(.4, 260, .5, 'lowpass') }); btOnce('ch', .7, () => { BT.team.forEach((m, i) => { m.a = null; stopAct(m.av); playAct(m.av, ['cheer', 'raise', 'cheer', 'dance', 'cheer'][i], { full: true, loop: 60, fade: .2 }); m.av.mood = 'happy'; m.av.moodT = 60 }) });
+    for (let i = 0; i < 5; i++) btOnce('co' + i, .8 + i * .22, () => BF.cubes(new T.Vector3(rnd(-6, -1), 6.5, rnd(-2, 2)), pick(['#FFC928', '#FF5C93', '#37E07A', '#38BDF8']), 14, 1, { g: 5, l: 1.7 })); btOnce('r', 1.75, () => btResult(true))
+  }
+  if (ph === 'lose') { if (t > .4) BT.slow = 1; btOnce('l', .5, () => { stopAct(R_.av); playAct(R_.av, 'cheer', { full: true, loop: 3.4, fade: .2 }); R_.av.mood = 'happy'; R_.av.moodT = 6; R_.y = 0; BA.glow.intensity = 0 }); btOnce('r', 1.7, () => btResult(false)) }
+  if (BT.ph === 'win' || BT.ph === 'lose') { btRing(null); BA.glow.intensity = 0; if (BT.ph === 'win') R_.y = Math.max(0, R_.y - dt * 6) }
+  BT.cx = lerp(BT.cx, cx, 1 - Math.exp(-dt0 * 4)); BT.dim = lerp(BT.dim, dim, 1 - Math.exp(-dt0 * 12)); updBattle0(dt); btCam(1 - Math.exp(-dt0 * 7)); BSH.apply(BC, dt0, 1.1); btBars()
+}
+// who is next: three of yours, the rival, two of yours, the rival. Every third attack of the rival is a big one
+function btNext() {
+  btRing(null); BT.grade = 0; if (BT.want) { BT.want = false; BT.sup = 0; btEl('S').classList.remove('go'); btPh('sup'); btEl('G').className = ''; btEl('Gt').textContent = '…'; return } const n = BT.team.length, seq = []; for (let i = 0; i < n; i++) { seq.push(i); if (i === Math.min(2, n - 1) || (i === n - 1 && n > 3)) seq.push(-1) } const q = seq[BT.ord++ % seq.length], hint = !st.tower.seen;
+  if (q >= 0) { BT.cur = BT.team[q]; btPh('own'); btEl('Gt').textContent = 'HIT'; btEl('G').className = 'own'; if (hint) btEl('H').textContent = 'Tap when the ring closes!' }
+  else { BT.rn++; BT.bigA = BT.rn % 3 === 0; BT.rk = BT.rn % 2 ? 0 : 1; BT.rhit = BT.bigA ? 1.35 : RHIT; btPh('riv'); btEl('Gt').textContent = 'BLOCK'; btEl('G').className = 'blk'; if (hint) btEl('H').textContent = 'Now tap to BLOCK!' }
+  if (hint && BT.rn > 2) { st.tower.seen = true; btEl('H').textContent = '' }
+}
+$('#bt').addEventListener('pointerdown', e => { const b = e.target.closest('button'); if (b && b.id !== 'btG') return; e.preventDefault(); btTap() });
+$('#bt').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.id === 'btS') btAll(); if (b.id === 'btX') { SFX.click(); btLeave() } const a = b.dataset.b; if (!a || BT.ph === 'shut') return; SFX.click(); if (a === 'out') btLeave(); if (a === 'next') { BT.from = BT.f; BT.keys = towerTeam(); btShut(BT.f + 1) } if (a === 'again') { BT.from = BT.f; BT.keys = towerTeam(); btShut(BT.f) } if (a === 'farm') { BT.from = BT.f; btShut(st.tower.f) } });
+addEventListener('keydown', e => { if (!BT.on || e.repeat) return; if (e.code === 'Space' || e.code === 'Enter') { if (e.target.closest && e.target.closest('#btR')) return; e.preventDefault(); btTap() } if (e.code === 'KeyE') btAll(); if (e.code === 'Escape') btLeave() });
 
 /* ================= HUD ================= */
 function toast(msg, cls) { const d = document.createElement('div'); d.className = 'toast ' + (cls || 'g'); d.textContent = msg; const t = $('#toasts'); t.appendChild(d); while (t.children.length > 2) t.firstChild.remove(); setTimeout(() => d.remove(), 2800) }
@@ -2838,6 +3160,7 @@ function tickHud() {
   let aff = 0; UPG.forEach(u => { if (st.up[u.id] < u.max && st.cash >= cost(u)) aff++ }); SUPG.forEach(u => { if (st.sup[u.id] < u.max && st.shares >= scost(u)) aff++ }); const bu = $('#bdu'); bu.hidden = !aff; bu.textContent = aff;
   let it = 0; Object.values(st.items).forEach(v => it += v); const bi = $('#bdi'); bi.hidden = !it; bi.textContent = it;
   let mg = 0; Object.keys(st.inv).forEach(k => { if (st.inv[k] >= 3 && parseK(k).s < 3 && !st.locks[k]) mg++ }); const bw = $('#bdw'); bw.hidden = !mg; bw.textContent = mg;
+  const tt = towerTeam(), nx = rivalAt(st.tower.f + 1); $('#bdt').hidden = !(tt.length && teamPower(tt, nx.sec) > nx.pw * 1.05); // strong enough for the next rival
   $('#dd').hidden = st.daily.last === today(); const qd = st.q.list.filter((i, j) => !st.q.got[j] && qVal(i) >= QPOOL[i][2]).length; $('#qd').hidden = !qd; $('#qs').textContent = st.q.got.filter(Boolean).length + '/3';
   $('#nt').textContent = news ? fmtT(news.left) : st.tut < TDONE ? '' : fmtT(newsT); $('#go').classList.toggle('cool', cool > 0);
   if (ok3d) bellRing.visible = st.cash >= rq;
@@ -2859,7 +3182,7 @@ const TUT = [
   { t: () => st.armed ? 'Now INVEST with ×100 luck!' : 'A lucky clover for you! Tap it.', at: () => st.armed ? '#go' : '#clovers .cl' },
   { t: () => cur === 'workers' ? 'Tap PLACE BEST, quick!' : 'BREAKING: Tech ×2 just for you! Open your TEAM.', at: () => cur === 'workers' ? '#wb [data-act=best]' : '[data-open=workers]' },
   { t: 'Workers at their desks sometimes find a clover. Rarer worker = better chance!', next: 'Cool' },
-  { seq: [['Daily gift: free stuff every day.', '[data-open=daily]'], ['Quests: 3 new ones every day.', '[data-open=quests]'], ['Ranks: beat everyone on the server!', '[data-open=ranks]'], ["You're ready, boss! Here's a lucky Horseshoe.", null]] }];
+  { seq: [['Daily gift: free stuff every day.', '[data-open=daily]'], ['Quests: 3 new ones every day.', '[data-open=quests]'], ['Battle: beat rich rivals in the tower for loot!', '[data-open=tower]'], ["You're ready, boss! Here's a lucky Horseshoe.", null]] }];
 let tsub = 0, spotSel = '';
 function tutGo(n) {
   if (n === 5 && st.best >= 4) n = 6; st.tut = n; tsub = 0; if (cur && TUT[n] && (TUT[n].next || TUT[n].seq)) closePanel();
@@ -2919,7 +3242,7 @@ const UICON = { auto: UI_('<path d="M4 12a8 8 0 0 1 14-5l2 2"/><path d="M20 4v5h
 let cur = null, tab = { ranks: 'deals', up: 'cash', idx: 'all', it: 'items' }, resetArm = false, awayHtml = '';
 const IPHONE = /iPhone|iPod/.test(navigator.userAgent), FRAMED = window.top !== window.self, STANDALONE = navigator.standalone === true || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
 const SHARE = '<svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px"><path d="M12 15V3M8 6.5L12 3l4 3.5M7 10H5v11h14V10h-2"/></svg>';
-const TITLES = { ipodone: 'IPO complete', subway: 'Subway', elevator: 'Elevator', workers: 'Your team', upgrades: 'Upgrades', items: 'Items and charms', index: 'Index', ranks: 'Leaderboards', shop: 'Shop', daily: 'Daily reward', quests: 'Daily quests', settings: 'Settings', odds: 'Luck and odds', market: "Hugo's Hot Dogs & Deals", ipo: 'IPO bell', away: 'Welcome back', fs: 'Full screen', move: 'Your progress' };
+const TITLES = { ipodone: 'IPO complete', subway: 'Subway', elevator: 'Elevator', workers: 'Your team', upgrades: 'Upgrades', items: 'Items and charms', index: 'Index', ranks: 'Leaderboards', tower: 'Rival Tower', shop: 'Shop', daily: 'Daily reward', quests: 'Daily quests', settings: 'Settings', odds: 'Luck and odds', market: "Hugo's Hot Dogs & Deals", ipo: 'IPO bell', away: 'Welcome back', fs: 'Full screen', move: 'Your progress' };
 function openPanel(id) { if (cine || PU.on) return; hideLoot(); cur = id; app.classList.add('panel'); $('#layer').hidden = false; $('#wt').textContent = TITLES[id]; $('.win').dataset.w = id; const ic = document.querySelector(`#hud [data-open=${id}] svg.i`); $('#wi').innerHTML = ic ? ic.outerHTML : ''; render(id); tickHud(); SFX.click(); if (!TOUCH) setTimeout(() => $('#wx').focus(), 0) }
 function closePanel() { cur = null; mergeNote = ''; app.classList.remove('panel'); $('#layer').hidden = true; resetArm = false; cv.focus() }
 $('#wx').addEventListener('click', closePanel); $('#scrim').addEventListener('click', closePanel);
@@ -2957,9 +3280,10 @@ function render(id) {
     if (tab.idx === 'season') h += `<p class="note">Seasonal workers are only in briefcases during their month and come back every year. They give no luck bonus, so missing one costs you nothing.</p><div class="grid">` + UNITS.filter(u => u.season).map(u => `<div class="ix${st.idx[u.id] ? '' : ' no'}" style="--rc:${TIERS[u.t].c}"><div class="pw">${faceHTML(u.id, 0, !st.idx[u.id])}</div><b>${st.idx[u.id] ? esc(u.name) : '????'}</b><small>${TIERS[u.t].n} · ${['', 'January', 'February', 'March', 'April', 'May', 'June', 'July and August', 'August', 'September', 'October', 'November', 'December'][u.season]}${inSeason(u) ? ' · in briefcases now' : ''}</small></div>`).join('') + '</div>';
     if (tab.idx === 'ach') h += `<p class="note">Pick a title to show above your head. Auras from Immortal, Megacorp Boss and Complete glow around you.</p>` + st.xtitles.map(t => `<div class="row"><div class="grow"><h3>${esc(t)}</h3><small>Shop title</small></div><button class="btn ${st.title === t ? 'lime' : 'g'}" data-act="title" data-t="${esc(t)}">${st.title === t ? 'Shown' : 'Show title'}</button></div>`).join('') + ACH.map(a => { const got = st.ach[a[0]], au = AURAS[a[0]]; return `<div class="row"${got ? '' : ' style="opacity:.6"'}><div class="grow"><h3>${a[1]}</h3><small>${a[2]} · Reward: ${a[5]}</small></div>${got ? `<div class="acts">${au ? `<button class="btn ${st.aura === a[0] ? 'lime' : 'g'}" data-act="aura" data-t="${a[0]}">${st.aura === a[0] ? 'Aura on' : 'Show aura'}</button>` : ''}<button class="btn ${st.title === a[1] ? 'lime' : 'g'}" data-act="title" data-t="${esc(a[1])}">${st.title === a[1] ? 'Shown' : 'Show title'}</button></div>` : '<span class="note">Locked</span>'}</div>` }).join('')
   }
+  if (id === 'tower') h = towerHTML();
   if (id === 'ranks') {
     const { rows, ix } = rankRows(tab.ranks);
-    h = tabsH('ranks', [['deals', 'Most deals'], ['rare', 'Rarest worker'], ['rich', 'Richest'], ['time', 'Playtime']]) + `<p class="note">Server board${tab.ranks === 'rare' ? ', sorted by rarity, then mutation' : ''}. Other names are sample players in this prototype; the global top 100 (all time and weekly) needs Roblox servers.</p>` +
+    h = tabsH('ranks', [['deals', 'Most deals'], ['rare', 'Rarest worker'], ['rich', 'Richest'], ['time', 'Playtime'], ['floor', 'Tower']]) + `<p class="note">Server board${tab.ranks === 'rare' ? ', sorted by rarity, then mutation' : ''}. Other names are sample players in this prototype; the global top 100 (all time and weekly) needs Roblox servers.</p>` +
       rows.map((r, i) => `<div class="row"${r[0] === 'You' ? ' style="box-shadow:0 0 0 2.5px var(--aqua)"' : ''}><b class="f" style="width:28px;font-size:20px">${i + 1}</b><div class="grow"><h3>${esc(r[0])}</h3></div><b class="f" style="font-size:17px">${rankVal(r, ix)}</b></div>`).join('')
   }
   if (id === 'shop') { const cardS = p => { const on = p[4] === 'pass' ? !!st.gp[p[0]] : p[4] === 'once' ? st.starter : false; return `<div class="card sh${on ? ' own' : ''}"><div class="ch"><div><h3>${esc(p[1])}</h3><small>${esc(p[2])}</small></div><span class="rbx">${p[3]} R$</span></div><button class="btn ${on ? 'lime' : 'pink'}" data-act="buyr" data-id="${p[0]}" ${p[4] === 'once' && on ? 'disabled' : ''}>${on ? (p[4] === 'pass' ? 'Owned · tap to remove' : 'Owned') : 'Test it free'}</button></div>` };
@@ -2981,7 +3305,7 @@ function render(id) {
   <div class="row"><div class="grow"><h3>Show Roblox reserved zones</h3><small>Where Roblox puts its own menu on phones</small></div><button class="btn aqua" data-act="set" data-k="zones">${st.set.zones ? 'On' : 'Off'}</button></div>
   ${H3('Prototype tools')}
   <div class="row"><div class="grow"><h3>Next deal rarity</h3><small>To preview every animation</small></div>${sel('spv', [[0, 'By the odds']].concat(TIERS.slice(1).map((t, i) => [i + 1, t.n])), st.set.preview)}</div>
-  <div class="row"><div class="grow"><h3>Add things</h3></div><div class="acts"><button class="btn lime" data-act="cheat" data-v="m">+$1M</button><button class="btn lime" data-act="cheat" data-v="c">+3 clovers</button><button class="btn lime" data-act="cheat" data-v="i">+1 of each item</button></div></div>
+  <div class="row"><div class="grow"><h3>Add things</h3></div><div class="acts"><button class="btn lime" data-act="cheat" data-v="m">+$1M</button><button class="btn lime" data-act="cheat" data-v="c">+3 green clovers</button><button class="btn gold" data-act="cheat" data-v="co">+3 golden clovers</button><button class="btn aqua" data-act="cheat" data-v="cd">+1 diamond clover</button><button class="btn lime" data-act="cheat" data-v="i">+1 of each item</button></div></div>
   <div class="row"><div class="grow"><h3>Add things</h3></div><div class="acts"><button class="btn lime" data-act="cheat" data-v="ipo">Money for the next IPO</button></div></div>
   <div class="row"><div class="grow"><h3>Start an event now</h3></div><div class="acts"><button class="btn gold" data-act="cheat" data-v="rush">Wall Street Rush</button><button class="btn gold" data-act="cheat" data-v="crash">Big crash</button><button class="btn gold" data-act="cheat" data-v="tax">Tax inspector</button><button class="btn gold" data-act="cheat" data-v="news">Market news</button><button class="btn gold" data-act="cheat" data-v="ny">New Year ball drop (20 s)</button></div></div>
   <div class="row"><div class="grow"><h3>Your progress</h3><small>${saveBad ? 'This browser blocks saving. Copy your code.' : 'Saved on this device. Move it to another phone or into the iPhone icon with a code'}</small></div><button class="btn aqua" data-act="gomove">Save code</button></div>
@@ -3047,12 +3371,12 @@ $('#wb').addEventListener('click', e => {
   if (a === 'qbonus') { st.q.bonus = true; st.cl.g++; SFX.clover(); drawAll(); render('quests') }
   if (a === 'set') { st.set[b.dataset.k] = !st.set[b.dataset.k]; drawStatic(); render('settings') }
   if (a === 'asell') { const t = +b.dataset.t; st.autoSell[t] = !st.autoSell[t]; render('settings') }
-  if (a === 'cheat') { const v = b.dataset.v; if (v === 'm') st.cash += 1e6; if (v === 'c') st.cl.g += 3; if (v === 'i') Object.keys(st.items).forEach(k => st.items[k]++); if (v === 'rush') st.boost.rush = 180; if (v === 'crash') crashT = 0; if (v === 'tax') taxT = 0; if (v === 'news') { if (news) news.left = 0; newsT = 0; if (st.tut < TDONE) { toast('Market news starts after the tutorial'); } } if (v === 'ipo') st.cash = Math.max(st.cash, ipoReq()); if (v === 'ny') { nyTest = 20; drawStage() } SFX.coin(); drawAll(); if (['crash', 'tax', 'news', 'rush', 'ny'].includes(v)) closePanel() }
+  if (a === 'cheat') { const v = b.dataset.v; if (v === 'm') st.cash += 1e6; if (v === 'c') st.cl.g += 3; if (v === 'co') st.cl.o += 3; if (v === 'cd') st.cl.d += 1; if (v === 'i') Object.keys(st.items).forEach(k => st.items[k]++); if (v === 'rush') st.boost.rush = 180; if (v === 'crash') crashT = 0; if (v === 'tax') taxT = 0; if (v === 'news') { if (news) news.left = 0; newsT = 0; if (st.tut < TDONE) { toast('Market news starts after the tutorial'); } } if (v === 'ipo') st.cash = Math.max(st.cash, ipoReq()); if (v === 'ny') { nyTest = 20; drawStage() } SFX.coin(); drawAll(); if (['crash', 'tax', 'news', 'rush', 'ny'].includes(v)) closePanel() }
   if (a === 'reset') { if (!resetArm) { resetArm = true; render('settings'); return } resetArm = false; noSave = true; try { localStorage.removeItem(KEY); localStorage.removeItem(BAK) } catch (err) { } location.reload() }
   if (a === 'ver') { b.disabled = true; verCheck(true) }
   if (a === 'gomove') openPanel('move'); if (a === 'copycode') copyCode(); if (a === 'pastecode') { const f = $('#cin'); navigator.clipboard?.readText ? navigator.clipboard.readText().then(t => { f.value = t.slice(0, 400000); loadCode(false) }, () => f.focus()) : f.focus() } if (a === 'loadcode') loadCode(true)
   if (a === 'buym') { const o = market[+b.dataset.i], c = +b.dataset.cost; if (st.cash < c || o.sold) return; st.cash -= c; o.sold = true; if (o.id === 'cg') st.cl.g++; else if (o.id.startsWith('c:')) st.charms.owned[o.id.slice(2)] = true; else if (o.id.startsWith('d:')) { st.decor[o.id.slice(2)] = true; buildDecor() } else st.items[o.id]++; SFX.coin(); drawAll(); render('market') }
-  if (a === 'ipo') doIPO(); if (a === 'close') closePanel(); if (a === 'goitems') openPanel('items'); if (a === 'goups') { tab.up = 'cash'; openPanel('upgrades') } if (a === 'ride') rideSubway(b.dataset.id); if (a === 'floor') rideElevator(+b.dataset.f); if (a === 'seefloor') { teleport({ x: toW(myPlot, 5, ELEV.z)[0], z: toW(myPlot, 5, ELEV.z)[1], face: 0 }, true); rideElevator(floorsFor(st.ipo)) } if (a === 'goshares') { tab.up = 'shares'; openPanel('upgrades') }
+  if (a === 'fight') btOpen(st.tower.f + 1); if (a === 'rematch') btOpen(st.tower.f); if (a === 'goranks') openPanel('ranks'); if (a === 'ipo') doIPO(); if (a === 'close') closePanel(); if (a === 'goitems') openPanel('items'); if (a === 'goups') { tab.up = 'cash'; openPanel('upgrades') } if (a === 'ride') rideSubway(b.dataset.id); if (a === 'floor') rideElevator(+b.dataset.f); if (a === 'seefloor') { teleport({ x: toW(myPlot, 5, ELEV.z)[0], z: toW(myPlot, 5, ELEV.z)[1], face: 0 }, true); rideElevator(floorsFor(st.ipo)) } if (a === 'goshares') { tab.up = 'shares'; openPanel('upgrades') }
   if (a === 'aura') { st.aura = st.aura === b.dataset.t ? '' : b.dataset.t; updAura(); render('index') }
   if (a === 'buyr') testBuy(b.dataset.id);
 });
@@ -3154,8 +3478,9 @@ function step(dt) {
   if (banT > 0) { banT -= dt; if (banT <= 0) $('#ban').classList.remove('on') }
   questsToday();
   if (ok3d) {
+    if (BT.on && BT.ph !== 'shut' && BT.ph !== 'leave') { updBattle(dt); acc += dt; saveT += dt; if (acc > .12) { acc = 0; tickHud() } if (saveT > 3) { saveT = 0; save() } return } // the city waits while you are in the tower
     movePlayer(dt); updWorld(dt); for (let i = anims.length - 1; i >= 0; i--) { const a = anims[i]; if (!a) continue; a.t += dt; try { if (a.f(a.t, dt) === false) anims.splice(i, 1) } catch (e) { const j = anims.indexOf(a); if (j >= 0) anims.splice(j, 1); oops('animation', e) } } updCam(dt);
-    if (WF) WF.update(dt); waitTick(dt); updPull(dt); boardT += dt; if (boardT > 6) { boardT = 0; drawBoards(); updCrowns() }
+    if (WF) WF.update(dt); waitTick(dt); updPull(dt); updBattle(dt); boardT += dt; if (boardT > 6) { boardT = 0; drawBoards(); updCrowns() }
   }
   acc += dt; if (acc > .12) { acc = 0; tickHud() }
   saveT += dt; if (saveT > 3) { saveT = 0; checkAch(); save(); if (verNew) verLoad() }
@@ -3190,7 +3515,8 @@ function noteErr(t) { errLast = String(t).slice(0, 600); try { localStorage.setI
 function oops(where, e) {
   errN++; const t = VER + ' ' + where + ': ' + (e && e.message || e) + ' ' + String(e && e.stack || '').split('\n').slice(0, 5).join(' < ').replace(/https?:\/\/[^ )]*\//g, ''); if (t.slice(0, 200) !== errLast.slice(0, 200)) { console.error(e); noteErr(t) }
   if (PU.on) { try { pullEnd(true) } catch (x) { PU.on = false; PU.ph = ''; PU.pre = []; PU.others = []; PU.can = [] } PU.q.length = 0; $('#pull').hidden = true; app.classList.remove('pulling', 'pullbig', 'timestop', 'glitch') }
-  if (cine) { cine = null; app.classList.remove('cine', 'riding'); $('#ride').hidden = true; view.scene = view.cam = null; if (player && player.parent !== S) S.add(player); pShadow.visible = true; if (pTag) pTag.visible = true; if (bldG) bldG.scale.y = 1 } busy = false
+  if (BT.on) { BT.on = false; BT.ph = ''; $('#bt').hidden = true; btEl('D').classList.remove('shut') }
+  if (cine) { cine = null; app.classList.remove('cine', 'riding', 'fighting'); $('#ride').hidden = true; view.scene = view.cam = null; if (player && player.parent !== S) S.add(player); pShadow.visible = true; if (pTag) pTag.visible = true; if (bldG) bldG.scale.y = 1 } busy = false
 }
 try { const at = localStorage.getItem(CRUMB); errLast = localStorage.getItem(ERRK) || ''; if (at) { noteErr('Stopped at: ' + at); localStorage.removeItem(CRUMB) } } catch (e) { }
 let loopN = 0; const kick = () => { const id = ++loopN; const go = t => { if (id !== loopN) return; try { loop(t) } catch (e) { oops('frame', e) } requestAnimationFrame(go) }; requestAnimationFrame(go) };

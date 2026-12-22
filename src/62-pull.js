@@ -78,10 +78,11 @@ const pullWord = (txt, c, fin) => { const w = $('#pword'); w.textContent = txt; 
 const PWC = ['#fff', '#D7E0EA', '#5BE37A', '#6CB8FF', '#C58BFF', '#FFC933', '#FF6B8E', '#FFD24A', '#FFE680', '#A694FF', '#E6EEF8', '#FF6BE6'];
 // is the pull shown on the stage, or only next to the table?
 function pullWanted(r, manual) { if (!ok3d || st.set.skip) return false; if (manual) return !cur; return pullWorthy(r) && pullFree() }
-// deals of the team (Auto-Invest): new workers from Epic up, everything really rare, and repeats now and then
+// deals of the team (Auto-Invest): new workers from Epic up and everything from Legendary up. When Legendary has become
+// common for you (better than 1 in 150) it plays the short version, at most every 40 seconds
 function pullWorthy(r) {
   if (!ok3d || st.set.skip || st.tut < TDONE) return false; const { u, isNew } = r.best, t = u.t, a = st.set.anim;
-  return (isNew && t >= Math.min(a, 4) && t >= 4 && a <= 7) || (t >= a && (isNew || t >= 8 || (t >= 6 && clock - PU.last > 25) || (t >= 4 && chanceOf(t) < 1 / 400 && clock - PU.last > 60)))
+  return (isNew && t >= Math.min(a, 4) && t >= 4 && a <= 7) || (t >= a && (isNew || t >= 8 || (t >= 6 && clock - PU.last > 25) || (t >= 5 && clock - PU.last > (chanceOf(t) < 1 / 150 ? 8 : 40)) || (t >= 4 && chanceOf(t) < 1 / 400 && clock - PU.last > 60)))
 }
 const pullFree = () => !cur && !cine && !PU.on && !les && !busy && !app.classList.contains('riding') && !app.classList.contains('fighting');
 // something is in the way (a window, another reveal, the subway): rare drops wait and are shown as soon as the screen is free
