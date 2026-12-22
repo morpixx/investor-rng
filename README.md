@@ -48,6 +48,14 @@ Tabs in the Team window (`src/69-hr.js`, `src/69-pass.js`).
 - **Holding** (from IPO 10): a deeper restart, income ×3 and luck +50% forever, in the IPO window.
 - **One hour in the game** on one day: a free Diamond clover, in the Quests window.
 
+## Big reveals
+
+From Secret up the screen goes completely black and hides the rarity, the dark cracks and shatters, and every worker has a scene of their own (`src/63-*.js`). Try it: Settings → Prototype tools → Next deal rarity.
+
+## Mythical clover
+
+The fourth and rarest clover is red: ×1,000,000 luck for one deal, and the first worker is always Secret or better. Workers at desks almost never find one; 10 Diamond clovers make one in the Workshop.
+
 ## Coach bus
 
 Every 10 minutes there is a 5 % chance that the coach bus stops in front of your office for 5 minutes (the first visit is certain). It brings three of seven coaches, who raise your income forever (+10 % to +100 %), and rare goods such as clovers. A coach you cannot pay yet can be held, the price then stays the same until your next IPO. Hired coaches stand in your lobby. Everything is in `src/69-coach.js`. To see the bus right away: Settings, Prototype tools, Coach bus.

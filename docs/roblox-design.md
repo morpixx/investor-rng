@@ -65,9 +65,16 @@ Jede Etage ist das Büro ihres Besitzers. Wenn der Aufzug aufgeht, soll man scho
 - Bis Episch: kurz und schnell am Koffer.
 - Legendär: Kamera fährt an den Koffer, Licht in der Farbe der Seltenheit.
 - Ab Mythisch: Bildschirm wird schwarz, Beben, dunkle Gestalt, dann erscheint die Figur langsam zusammen mit der Seltenheit.
-- Ab Geheim: eigene Szene je Seltenheit, ab Kosmisch sieht der ganze Server eine Meldung.
+- Ab Geheim: Der Strom fällt aus, alles schwarz, die Seltenheit bleibt geheim. Risse im Dunkeln, dann zerspringt es, und **jeder Mitarbeiter hat seine eigene Szene** (im Prototyp in `src/63-*.js`). Ab Kosmisch sieht der ganze Server eine Meldung.
+- Mythischer Klee: Der Koffer kommt in roten Blitzen herunter.
 - Nie hängen bleiben: Tippen beschleunigt immer, nach fester Zeit geht es von selbst weiter.
 - Welche Effekte wie gebaut werden: [vfx/04-roblox.md](vfx/04-roblox.md).
+
+## 4b. Menüs: bunt und plastisch
+
+- Kein weißer Hintergrund hinter Items. Jedes Fenster hat eine kräftige Farbe (Team blau, Upgrades grün, Items orange, Index lila, Turm rot, Shop pink, Aufgaben türkis, Börsengang gelb), jede Karte darin eine eigene.
+- Karten und Knöpfe: weißer Rand, Verlauf, dicke dunklere Unterkante. So wirken sie flach und trotzdem 3D.
+- Item-Bilder sind kleine 3D-Modelle, fast von vorn aufgenommen, glänzend, mit dunkler Kontur. Sie ragen etwas über ihr Feld hinaus. Alle Bilder: `icons.webp`, gebaut mit `tools/icons/build.js`; dieselben Bilder können als Decals nach Roblox.
 
 ## 5. Neue Orte in Roblox
 

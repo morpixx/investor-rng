@@ -74,7 +74,7 @@ let coinT = 0;
 const clvSvg = c => `<svg viewBox="0 0 24 24" fill="${c}"><circle cx="8" cy="8" r="4.4"/><circle cx="16" cy="8" r="4.4"/><circle cx="8" cy="16" r="4.4"/><circle cx="16" cy="16" r="4.4"/></svg>`;
 function cloverFx(i, j) {
   const s = deskSlots[i], v = deskVis[i], c = CLV[j]; if (!ok3d || !s || s.fl !== curFloor || view.scene) return; const at = new T.Vector3(s.wx, s.wy + 2.6, s.wz); wfx().ring(at, c[2], 1.1 + j * .6); wfx().rise(at, c[2], 14 + j * 14, .9); wfx().sparks(at, c[2], 10 + j * 14, .6 + j * .25); if (v && !v.hold) { v.av.mood = 'happy'; v.av.moodT = 3; playAct(v.av, 'raise', { sp: 1.1 }) }
-  if (cur || cine || PU.on) return; const q = at.clone().project(cam); if (q.z > 1 || Math.abs(q.x) > 1 || Math.abs(q.y) > 1) return; const t = $('#clovers .cl[data-cl="' + c[0] + '"]') || $('#clovers'); hudFly('item', clvSvg(c[2]), (q.x * .5 + .5) * app.clientWidth, (.5 - q.y * .5) * app.clientHeight, t, .5, .5)
+  if (cur || cine || PU.on) return; const q = at.clone().project(cam); if (q.z > 1 || Math.abs(q.x) > 1 || Math.abs(q.y) > 1) return; const t = $('#clovers .cl[data-cl="' + c[0] + '"]') || $('#clovers'); const f = hudFly('item', clvSvg(c[2]), (q.x * .5 + .5) * app.clientWidth, (.5 - q.y * .5) * app.clientHeight, t, .5, j > 2 ? .75 : .5); if (j > 2) f.style.setProperty('--rc', c[2])
 }
 function coinPop(x, z) { const s = sprite(TX.coin, .55, .55); s.position.set(x, 3.0, z); S.add(s); anim(tt => { s.position.y = 3 + tt * .9; s.material.opacity = Math.max(0, 1 - tt / 1.2); if (tt > 1.2) { S.remove(s); s.material.dispose(); return false } }) }
 function burst(at, L, col) { // a deal at the table: notes and sparks, stronger for rarer workers
@@ -110,20 +110,7 @@ function mutateFx(k, to) {
 function achBadge(a) { const d = document.createElement('div'); d.className = 'toast gold achb'; d.innerHTML = `<small>Achievement</small><b>${esc(a[1])}</b><span>${esc(a[5])}</span>`; const t = $('#toasts'); t.appendChild(d); while (t.children.length > 2) t.firstChild.remove(); setTimeout(() => d.remove(), 3600) }
 
 /* ---------- item icons (simple vector pictures) and the loot drop ---------- */
-const ICON = {
-  lucky: '<rect x="6" y="12" width="36" height="24" rx="5" fill="#3FB523"/><circle cx="6" cy="24" r="4" fill="#fff"/><circle cx="42" cy="24" r="4" fill="#fff"/><text x="24" y="30" text-anchor="middle" font-family="Fredoka,Arial" font-weight="700" font-size="15" fill="#fff">×10</text>',
-  coffee: '<path d="M12 18h22v14a8 8 0 0 1-8 8h-6a8 8 0 0 1-8-8z" fill="#fff" stroke="#8A5A2B" stroke-width="3"/><path d="M34 22h3a5 5 0 0 1 0 10h-3" fill="none" stroke="#8A5A2B" stroke-width="3"/><rect x="14" y="20" width="18" height="6" fill="#8A5A2B"/><path d="M18 8c-2 3 2 4 0 7M25 8c-2 3 2 4 0 7" stroke="#B8C4D2" stroke-width="2.5" fill="none" stroke-linecap="round"/>',
-  tax: '<path d="M13 6h22v36l-4-3-3 3-4-3-4 3-3-3-4 3z" fill="#fff" stroke="#3B6A92" stroke-width="3" stroke-linejoin="round"/><text x="24" y="29" text-anchor="middle" font-family="Fredoka,Arial" font-weight="700" font-size="17" fill="#1C8A14">$</text>',
-  energy: '<rect x="14" y="6" width="20" height="36" rx="5" fill="#0EA5E0" stroke="#035E8A" stroke-width="3"/><path d="M26 12l-7 13h6l-3 11 8-14h-6z" fill="#FFD24A"/>',
-  potion: '<path d="M19 6h10v10l9 16a7 7 0 0 1-6 10H16a7 7 0 0 1-6-10l9-16z" fill="#A24CFF" stroke="#5A1FA0" stroke-width="3" stroke-linejoin="round"/><circle cx="20" cy="32" r="3" fill="#E9D2FF"/><circle cx="28" cy="27" r="2" fill="#E9D2FF"/>',
-  insider: '<rect x="7" y="10" width="34" height="28" rx="3" fill="#fff" stroke="#3B6A92" stroke-width="3"/><rect x="11" y="14" width="12" height="10" fill="#0EA5E0"/><path d="M27 16h10M27 21h10M11 29h26M11 33h20" stroke="#3B6A92" stroke-width="2.5"/>',
-  umbrella: '<path d="M6 24a18 18 0 0 1 36 0z" fill="#FF4F8B" stroke="#C21E5C" stroke-width="3" stroke-linejoin="round"/><path d="M24 24v13a4 4 0 0 1-8 0" fill="none" stroke="#3B6A92" stroke-width="3" stroke-linecap="round"/>',
-  paint: '<path d="M12 16h24l-3 24H15z" fill="#FFC928" stroke="#B07800" stroke-width="3" stroke-linejoin="round"/><ellipse cx="24" cy="16" rx="12" ry="4" fill="#FFE27A" stroke="#B07800" stroke-width="3"/><path d="M30 16c0 6 4 6 4 10" stroke="#FFC928" stroke-width="4" fill="none" stroke-linecap="round"/>',
-  dust: '<path d="M10 18l6-8h16l6 8-14 22z" fill="#9BEAFF" stroke="#1F86D6" stroke-width="3" stroke-linejoin="round"/><path d="M10 18h28M16 10l4 8 4 22M32 10l-4 8-4 22" stroke="#1F86D6" stroke-width="2" fill="none"/>',
-  star: '<path d="M24 5l5.6 12 13 1.5-9.7 8.8 2.7 12.9L24 33.8 12.4 40.2l2.7-12.9-9.7-8.8 13-1.5z" fill="#FFD24A" stroke="#B07800" stroke-width="3" stroke-linejoin="round"/>',
-  rainbow: '<rect x="17" y="14" width="14" height="28" rx="4" fill="#fff" stroke="#3B6A92" stroke-width="3"/><rect x="20" y="8" width="8" height="6" fill="#3B6A92"/><path d="M8 12a16 16 0 0 1 10-6" stroke="#FF4F8B" stroke-width="3" fill="none"/><path d="M6 18a20 20 0 0 1 8-10" stroke="#FFD24A" stroke-width="3" fill="none"/><path d="M5 24a24 24 0 0 1 5-12" stroke="#22D3FF" stroke-width="3" fill="none"/>'
-};
-const icon = k => `<svg viewBox="0 0 48 48" aria-hidden="true">${ICON[k] || ICON.lucky}</svg>`;
+const icon = k => ic3(k);
 // loot drop rules: never over an open window, during a cutscene or the subway ride; from Auto-Invest only Rare and
 // better items get the animation (common ones just bump the Items badge), and at most one every 25 seconds
 const lootQ = []; let lootOn = false, lootLast = -99;

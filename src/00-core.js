@@ -58,10 +58,11 @@ const CORE = UNITS.filter(u => !u.season);
 const inSeason = u => !u.season || u.season === MONTH || (u.season === 7 && MONTH === 8);
 const pool = t => UNITS.filter(u => u.t === t && inSeason(u));
 const MUT = [{ n: '', m: 1 }, { n: 'Gold', m: 2, p: .02 }, { n: 'Diamond', m: 5, p: .002 }, { n: 'Rainbow', m: 10, p: .0002 }];
-// chance per minute that a worker AT A DESK finds a green, golden, diamond clover. Deals never give clovers
-const CLCH = { 1: .0005, 2: .001, 3: .002, 4: .004, 5: .007, 6: .015, 7: .025, 8: .04, 9: .06, 10: .09, 11: .12 }; for (const t in CLCH) CLCH[t] = [CLCH[t], CLCH[t] / 10, CLCH[t] / 100];
-// strong enough that even at luck ×1 a green one is always Epic or better, a golden one Legendary or better, a diamond one Mythic or better (see DEN)
-const CLV = [['g', 'Green clover', '#3FB523', 250, '×250'], ['o', 'Golden clover', '#E0A000', 5e3, '×5,000'], ['d', 'Diamond clover', '#22B0E0', 1e5, '×100,000']], CLMIN = ['Epic', 'Legendary', 'Mythic'];
+// chance per minute that a worker AT A DESK finds a green, golden, diamond, mythical clover. Deals never give clovers
+const CLCH = { 1: .0005, 2: .001, 3: .002, 4: .004, 5: .007, 6: .015, 7: .025, 8: .04, 9: .06, 10: .09, 11: .12 }; for (const t in CLCH) CLCH[t] = [CLCH[t], CLCH[t] / 10, CLCH[t] / 100, CLCH[t] / 1000];
+// strong enough that even at luck ×1 a green one is always Epic or better, a golden one Legendary or better, a diamond one Mythic or better (see DEN).
+// The mythical one is only found (green chance / 1000) or crafted, never sold or given away; doDeal lifts its first worker to Secret or better
+const CLV = [['g', 'Green clover', '#3FB523', 250, '×250'], ['o', 'Golden clover', '#E0A000', 5e3, '×5,000'], ['d', 'Diamond clover', '#22B0E0', 1e5, '×100,000'], ['m', 'Mythical clover', '#FF2338', 1e6, '×1,000,000']], CLMIN = ['Epic', 'Legendary', 'Mythic', 'Secret'];
 const CASES = [{ n: 'Leather', at: 0, b: 1, cap: 10, col: 0x7A4A2A, met: 0 }, { n: 'Aluminium', at: 1, b: 1.5, cap: 25, col: 0xC3CCD6, met: .8 }, { n: 'Gold', at: 3, b: 2, cap: 100, col: 0xFFC928, met: .9 }, { n: 'Diamond', at: 6, b: 3, cap: 300, col: 0x9BEAFF, met: .3 }, { n: 'Wall Street', at: 10, b: 5, cap: 1000, col: 0x1C1C24, met: .6 }];
 // the last level of every upgrade must cost less than the IPO (checked by a simulation): first everything to the max, then ring the bell
 const itemP = l => .04 + .008 * l; // chance of a bonus item per deal
@@ -131,7 +132,7 @@ const SHOPP = [['mega', 'Mega-Deal ×10', 'Every deal brings 10 workers (replace
 // worker abilities (from Epic up, examples from the game plan)
 const ABIL = { 13: ['Free deal', '5% chance that a deal makes the next one ready right away'], 25: ['Big splash', '+10% income for every Leisure worker at a desk'], 28: ['Compound interest', '+10% offline income'], 30: ['Golden touch', '+1% Gold chance on every deal'], 35: ['Invisible hand', 'Your desks ignore bad market news'] };
 const SETS = ['Tech', 'Finance', 'Energy', 'Real estate', 'Leisure'];
-const TDONE = 11; // tutorial finished
+const TDONE = 5, TUTD = 6; // tutorial finished; the first Epic is guaranteed on deal number TUTD
 // sample players for the prototype: name, IPOs, deals, rarest tier, earned, playtime (s)
 const BOTS = [['CoinKid_09', 2, 48210, 7, 3.1e8, 52e3, 11], ['ToTheMoon', 6, 120400, 8, 2.2e9, 98e3, 19], ['hamsterfan77', 0, 9050, 6, 4.1e6, 8e3, 4], ['BrooklynBoss', 3, 33300, 7, 9.9e7, 31e3, 14], ['xXInvestorXx', 4, 75800, 7, 6.4e8, 64e3, 16], ['Lil_Broker', 1, 2100, 5, 3.2e5, 2e3, 2], ['WallStWendy', 10, 210000, 9, 1.4e10, 160e3, 33]];
 const SIGNS = ['Brooklyn · Garage', 'Brooklyn · Pizzeria Office', 'Brooklyn · Loft', 'Midtown · Office Floor', 'Midtown · Green Tower', 'Midtown · Art Deco', 'Midtown · Glass Tower', 'Midtown · Neon Tower', 'Midtown · Twist Tower', 'Midtown · Black Tower', 'Wall Street · HQ'];

@@ -1,12 +1,12 @@
 /* ================= STATE ================= */
 const KEY = 'investor-rng-v2';
 const fresh = () => ({
-  v: 2, tv: 2, mapv: 2, bal: 2, goal0: 0, visited: false, cash: 0, earned: 0, deals: 0, play: 0, best: 0, ipo: 0, shares: 0,
+  v: 2, tv: 3, mapv: 2, bal: 2, goal0: 0, visited: false, cash: 0, earned: 0, deals: 0, play: 0, best: 0, ipo: 0, shares: 0,
   up: { auto: 0, luck: 0, speed: 0, desks: 0, multi: 0, pity: 0, item: 0, off: 0 },
   sup: { inc: 0, clover: 0, mut: 0, start: 0 },
   inv: {}, locks: {}, desks: [], idx: {}, feed: [],
   items: { lucky: 0, coffee: 0, tax: 0, energy: 0, potion: 0, insider: 0, umbrella: 0, paint: 0, dust: 0, star: 0, rainbow: 0 },
-  cl: { g: 0, o: 0, d: 0 }, armed: null, luckyArmed: false, pity: 50, pityL: 1000,
+  cl: { g: 0, o: 0, d: 0, m: 0 }, armed: null, luckyArmed: false, pity: 50, pityL: 1000,
   charms: { owned: {}, eq: [] }, decor: {}, ach: {}, title: '', aura: '', xtitles: [],
   stats: { dfound: 0, rainbow: 0, merges: 0, fusions: 0 }, hr: { s: [], t: 10, n: 0, log: [] }, hold: { n: 0, board: [] }, pass: { s: 0, xp: 0, got: [], pgot: [] }, hour: { d: '', t: 0, got: false }, to: { on: false, t: 600, offers: [], ev: null, w: 0, d: 0, l: 0 },
   boost: { coffee: 0, energy: 0, potion: 0, umbrella: 0, star: 0, crash: 0, rush: 0, sl2: 0, sl5: 0, ny: 0 },
@@ -49,7 +49,7 @@ function load(data) {
   ['up', 'sup', 'items', 'cl', 'boost', 'daily', 'q', 'set', 'stats', 'charms', 'gp', 'tower', 'coach', 'hr', 'hold', 'pass', 'to', 'hour'].forEach(k => st[k] = Object.assign(fresh()[k], d[k] || {}));
   st.up.desks = Math.min(st.up.desks, UPG.find(u => u.id === 'desks').max); // only now: the room for desks depends on the loaded IPO
   if (d.mapv !== 2) { st.mapv = 2; st.pos = null } // the map changed: start at your office
-  if (!d.tv) { st.tv = 2; st.tut = d.tut >= 6 ? TDONE : Math.min(d.tut || 0, 2) } // saves from the first prototype
+  if (d.tv !== 3) { st.tv = 3; st.tut = d.tv ? [0, 1, 1, 2, 3, 3, 3, 4][d.tut] ?? TDONE : d.tut >= 6 ? TDONE : Math.min(d.tut || 0, 1); if (st.tut >= TDONE) { st.taught.ready = st.taught.news = true; if (st.up.auto || st.ipo) st.taught.auto = true } if (st.tut === 4 && !st.cl.g) st.cl.g = 1 } // the tutorial got shorter: 5 steps
   if (d.bal !== 2) { st.bal = 2; moreDesks = floorsFor(st.ipo) > 0; st.goal0 = st.ipo || st.earned > 1e6 ? 5e8 * Math.pow(12, st.ipo) : 0 } // harder from the next office on
   if (d.set && d.set.animv !== 2) { st.set.animv = 2; if (st.set.anim === 6) st.set.anim = 5 } // Legendary now has its animation in Auto-Invest too
   if (typeof d.set?.sound === 'boolean' && !d.set.sound) { st.set.mus = 0; st.set.sfx = 0 }
@@ -172,10 +172,10 @@ function doDeal(manual) {
   const n = st.gp.mega ? 10 : 1 + st.up.multi, a = CLV.find(c => c[0] === st.armed), cap = luckCap(), base = luckNow(), ev = evMult(), res = [];
   for (let i = 0; i < n; i++) {
     let L = base; if (i === 0) { if (st.luckyArmed) L = Math.min(L * 10, cap); if (a) L *= a[3] } L *= ev;
-    let t = rollTier(L); if (i === 0 && st.set.preview) t = st.set.preview; res.push(t)
+    let t = rollTier(L); if (i === 0) { if (a && a[0] === 'm') t = Math.max(7, t); if (st.set.preview) t = st.set.preview } res.push(t)
   }
   st.pity -= n; st.pityL -= n; const mx = Math.max(...res);
-  if (!st.tutEpic && st.deals < 15 && st.deals + n >= 15) { if (mx < 4) res[n - 1] = 4; st.tutEpic = true }
+  if (!st.tutEpic && st.deals + n >= TUTD) { if (mx < 4) res[n - 1] = 4; st.tutEpic = true }
   else if (st.pityL <= 0 && mx < 5) res[n - 1] = 5; else if (st.pity <= 0 && mx < 4) res[n - 1] = 4;
   const mx2 = Math.max(...res); if (mx2 >= 4) st.pity = 50 - 3 * st.up.pity; if (mx2 >= 5) st.pityL = 1000;
   const usedClover = !!a; if (a) { st.cl[a[0]]--; st.armed = null; qProg('clover', 1) }
@@ -192,11 +192,11 @@ function doDeal(manual) {
   st.deals += n; qProg('deals', n); cool = coolNow();
   if (onDeskId(13) && Math.random() < .05) { cool = 0; deskPop(deskIndexOfId(13), '#E8732C', 'Free deal!') }
   syncDesks();
-  const r = { best, all, item, deskI: best.sold ? -1 : holdDesk(best.k) }, stage = pullWanted(r, manual), show = stage || (best.u.t >= st.set.anim && !st.set.skip && !curFloor);
+  const r = { best, all, item, clv: a ? a[0] : '', deskI: best.sold ? -1 : holdDesk(best.k) }, stage = pullWanted(r, manual), show = stage || (best.u.t >= st.set.anim && !st.set.skip && !curFloor);
   if (stage) { if (PU.on) { if (PU.q.length < 2) PU.q.push(r); else releaseDesk(r.deskI) } else pullStart(r) } else if (!manual && pullWorthy(r)) { pullLater(r); if (item) itemGot(item, false) } else if (show) { SFX.deal(); queueReveal(r) }
   else { releaseDesk(r.deskI); if (manual) { showCard(best.u, best.m, best.isNew); SFX.pling(best.u.t); if (best.u.t >= 7 && !st.set.skip) showBan(best.u) } if (item) itemGot(item, manual) }
   if (!manual && !stage) autoPop(r); if (stage && !manual) SFX.deal(); else if (ok3d && stage && !curFloor && pAv && P.ground && Math.hypot(P.x - toW(myPlot, 0, TABLE_Z)[0], P.z - toW(myPlot, 0, TABLE_Z)[1]) < 5) playAct(pAv, 'interact', { sp: 1.7 });
-  if (st.tut === 0) tutGo(1); if (st.tut === 5 && st.best >= 4) tutGo(6); if (st.tut === 7 && usedClover) tutGo(8);
+  if (st.tut === 0) tutGo(1); if (st.tut === 3 && st.best >= 4) tutGo(4); else if (st.tut === 4 && usedClover) tutGo(TDONE);
   checkAch(); drawAll(); return true;
 }
 
@@ -205,7 +205,7 @@ function buyUp(id) {
   const u = UPG.find(x => x.id === id); if (st.up[id] >= u.max) return; const c = cost(u); if (st.cash < c) { SFX.no(); toast('Not enough money'); return }
   st.cash -= c; st.up[id]++; qProg('ups', 1); const lv = st.up[id];
   if ([10, 25, 50].includes(lv)) { SFX.fan(); confetti(); toast(u.n + ' level ' + lv + '!', 'gold') } else SFX.lvl();
-  if (id === 'desks') { bestPlace(false); buildDesks() } if (id === 'auto') { st.autoOn = true; if (st.tut === 6) tutGo(7) } if (id === 'luck' && st.tut === 3) tutGo(4);
+  if (id === 'desks') { bestPlace(false); buildDesks() } if (id === 'auto') { st.autoOn = true; if (les === 'auto') lesAuto() } if (id === 'luck' && st.tut === 2) tutGo(3);
   drawAll(); if (cur) { render(cur); const b = document.querySelector('#wb [data-act=up][data-id=' + id + ']'); if (b) b.classList.add('pop') }
 }
 function buySup(id) { const u = SUPG.find(x => x.id === id); if (st.sup[id] >= u.max) return; const c = scost(u); if (st.shares < c) { SFX.no(); return } st.shares -= c; st.sup[id]++; SFX.lvl(); drawAll(); if (cur) render(cur) }
@@ -220,9 +220,9 @@ function useItem(id) {
   SFX.coin(); drawAll(); if (cur) render(cur)
 }
 function craft(i) {
-  const R = [['lucky', 10, 'cl', 'g'], ['cl:g', 10, 'cl', 'o'], ['cl:o', 10, 'cl', 'd'], ['paint', 3, 'it', 'dust'], ['dust', 5, 'it', 'rainbow']][i];
+  const R = [['lucky', 10, 'cl', 'g'], ['cl:g', 10, 'cl', 'o'], ['cl:o', 10, 'cl', 'd'], ['cl:d', 10, 'cl', 'm'], ['paint', 3, 'it', 'dust'], ['dust', 5, 'it', 'rainbow']][i];
   const have = R[0].startsWith('cl:') ? st.cl[R[0][3]] : st.items[R[0]]; if (have < R[1]) return;
-  if (R[0].startsWith('cl:')) st.cl[R[0][3]] -= R[1]; else st.items[R[0]] -= R[1];
+  if (R[0].startsWith('cl:')) st.cl[R[0][3]] -= R[1]; else st.items[R[0]] -= R[1]; if (st.armed && !st.cl[st.armed]) st.armed = null; // the one on the lock went into the craft
   if (R[2] === 'cl') st.cl[R[3]]++; else st.items[R[3]]++; SFX.clover(); drawAll(); render('items')
 }
 function equipCharm(c) { const e = st.charms.eq, i = e.indexOf(c); if (i >= 0) e.splice(i, 1); else { if (e.length >= charmSlots()) e.shift(); e.push(c) } SFX.click(); drawAll(); render('items') }
@@ -249,13 +249,12 @@ function doIPO() {
 
 /* ================= EVENTS ================= */
 function pickNews() { const negOK = !st.newsHist.slice(-3).some(Boolean); const L = NEWS.filter(x => negOK || x[2] >= 1); let tot = 0; L.forEach(x => tot += x[4]); let r = Math.random() * tot; for (const x of L) { r -= x[4]; if (r <= 0) return x } return L[0] }
-function startNews(nw) { news = { t: nw[0], k: nw[1], m: nw[2], left: nw[3], neg: nw[2] < 1 }; st.newsHist.push(nw[2] < 1); st.newsHist = st.newsHist.slice(-3); SFX.news(); drawNews(); updTicker(); hugoSays(nw[0]); teamReact(nw[2] >= 1 ? 'cheer' : 'palm', 2.2, ['Tech', 'Finance', 'Energy', 'Leisure', 'Real estate'].includes(nw[1]) ? nw[1] : null) }
+function startNews(nw) { news = { t: nw[0], k: nw[1], m: nw[2], left: nw[3], neg: nw[2] < 1 }; st.newsHist.push(nw[2] < 1); st.newsHist = st.newsHist.slice(-3); SFX.news(); drawNews(); updTicker(); hugoSays(nw[0] + (st.taught.news ? '' : ' Open your TEAM and tap PLACE BEST!')); st.taught.news = true; teamReact(nw[2] >= 1 ? 'cheer' : 'palm', 2.2, ['Tech', 'Finance', 'Energy', 'Leisure', 'Real estate'].includes(nw[1]) ? nw[1] : null) }
 function newsTick(dt) {
-  if (news) { news.left -= dt; if (news.left <= 0) { const pr = news.practice; news = null; newsT = pr ? 120 : rnd(240, 480); drawNews(); updTicker(); if (pr && st.tut === 8) tutGo(9) } return }
+  if (news) { news.left -= dt; if (news.left <= 0) { news = null; newsT = rnd(240, 480); drawNews(); updTicker() } return }
   if (st.tut < TDONE) return; // the first real news comes 2 minutes after the tutorial
   newsT -= dt; if (newsT <= 0) { const nw = nextNews || pickNews(); nextNews = null; startNews(nw) }
 }
-function practiceNews() { news = { t: 'Tech boom, just for you! Tech workers earn ×2 for 60 s', k: 'Tech', m: 2, left: 60, practice: true }; SFX.news(); drawNews(); updTicker(); hugoSays() }
 function restock() {
   market = []; let tot = 0; MARKET.forEach(p => tot += p[1]); for (let i = 0; i < 6; i++) { let r = Math.random() * tot, p = MARKET[0]; for (const x of MARKET) { r -= x[1]; if (r <= 0) { p = x; break } } market.push({ id: p[0], sec: p[2], sold: false }) } marketT = 300
 }
@@ -265,9 +264,9 @@ function cloverTick() {
   const n = Math.min(st.desks.length, deskN()), cm = 1 + .05 * st.sup.clover;
   for (let i = 0; i < n; i++) {
     const { u } = parseK(st.desks[i]); const ch = CLCH[u.t];
-    for (let j = 2; j >= 0; j--) if (Math.random() < ch[j] * cm) {
-      const c = CLV[j]; st.cl[c[0]]++; if (j === 2) st.stats.dfound++; SFX.clover(j); deskPop(i, c[2], '+1 ' + c[1], j); cloverFx(i, j);
-      if (j === 0) toast(u.name + ' found a green clover!', 'lime'); if (j === 1) { st.feed.unshift([c[2], 'Golden clover']); st.feed.length = Math.min(st.feed.length, 3); drawFeed(); toast(u.name + ' found a golden clover!', 'gold') } if (j === 2) showBanText('Server: You found a Diamond clover!');
+    for (let j = CLV.length - 1; j >= 0; j--) if (Math.random() < ch[j] * cm) {
+      const c = CLV[j]; st.cl[c[0]]++; if (j === 2) st.stats.dfound++; SFX.clover(j); drawClovers(); deskPop(i, c[2], '+1 ' + c[1], j); cloverFx(i, j);
+      if (j === 0) toast(u.name + ' found a green clover!', 'lime'); if (j === 1 || j === 3) { st.feed.unshift([c[2], c[1]]); st.feed.length = Math.min(st.feed.length, 3); drawFeed() } if (j === 1) toast(u.name + ' found a golden clover!', 'gold'); if (j === 2) showBanText('Server: You found a Diamond clover!'); if (j === 3) showBanText('Server: You found a MYTHICAL clover!');
       break
     }
   }

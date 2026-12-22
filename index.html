@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Investor RNG</title>
+<link rel="preload" as="image" href="icons.webp" type="image/webp">
 <meta name="claude:search" content="Playable 3D browser prototype of Investor RNG, a Roblox-style RNG tycoon set in a made-up New York. Walk a blocky avatar between your Brooklyn garage and the Wall Street plaza, open deal briefcases to hire random workers, merge them, buy upgrades, find lucky clovers, react to market news and ring the IPO bell at the Exchange. Glossy 2000s Frutiger Aero interface with aqua glass windows.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -196,7 +197,7 @@ kbd{font:700 11px Fredoka,sans-serif;padding:1px 6px;border-radius:6px;backgroun
 /* tutorial spotlight: the screen dims, only the target stays bright and clickable, a hand points at it */
 #spot{position:absolute;inset:0;z-index:8;pointer-events:none}
 #spot[hidden]{display:none}
-#spot .sb{position:absolute;pointer-events:auto;background:rgba(3,20,45,.62)}#spot.lost .sb{pointer-events:none;background:transparent}
+#spot .sb{position:absolute;pointer-events:auto;background:rgba(3,20,45,.62)}#spot.lost .sb,#spot.soft .sb{pointer-events:none;background:transparent}#spot.soft .hc{display:none}
 #hole{--r:18px;position:absolute;pointer-events:none}#spot.show #hole{pointer-events:auto}
 /* dark corners around the round hole: a small clipped shadow. A page-sized shadow makes a layer of 20 000 px that phones cannot draw */
 #hole .hc{position:absolute;inset:0;overflow:hidden}#hole .hc i{position:absolute;inset:0;border-radius:var(--r);box-shadow:0 0 0 90px rgba(3,20,45,.62)}
@@ -283,7 +284,7 @@ kbd{font:700 11px Fredoka,sans-serif;padding:1px 6px;border-radius:6px;backgroun
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:9px;margin-bottom:10px}
 .card{position:relative;display:flex;flex-direction:column;gap:6px;padding:10px 11px;border-radius:16px;background:#fff;box-shadow:0 0 0 1.5px #BFE3F5,0 3px 0 rgba(5,48,86,.08)}
 .card.off{opacity:.6}.card .ch{display:flex;gap:10px;align-items:center}.card .ch>div{flex:1}
-.card h3{margin:0;font:600 16px/1.15 Fredoka,'Trebuchet MS',sans-serif}.card small{display:block;font:600 12.5px/1.3 Nunito,'Trebuchet MS',sans-serif;color:#3B6A92}
+.card h3{margin:0;font:600 16px/1.15 Fredoka,'Trebuchet MS',sans-serif}.card small{display:block;font:600 13px/1.28 Nunito,'Trebuchet MS',sans-serif;color:#3B6A92}
 .card .btn{width:100%;min-height:42px;font-size:16px;margin-top:auto}
 .card .cnt{font:700 14px Fredoka,'Trebuchet MS',sans-serif;color:#0479B0}
 .uic{width:42px;height:42px;flex:none;border-radius:12px;display:grid;place-items:center;background:linear-gradient(#E9FFC2,#94E851);color:#1A6A0E;box-shadow:0 0 0 2px #fff,0 0 0 3.5px #62CB2B}.uic svg{width:26px;height:26px}
@@ -307,7 +308,7 @@ kbd{font:700 11px Fredoka,sans-serif;padding:1px 6px;border-radius:6px;backgroun
 .gl{background:rgba(4,34,64,.46);border:2px solid rgba(255,255,255,.88);color:#fff;text-shadow:0 1px 2px rgba(3,25,48,.8)}
 .gl:active:not(:disabled){background:rgba(4,34,64,.7)}
 [data-open=workers],[data-w=workers]{--a:#7AD3FF;--b:#1688E0;--d:#0A5296}[data-open=upgrades],[data-w=upgrades]{--a:#A6EE6C;--b:#3CAF20;--d:#1C6E0F}[data-open=items],[data-w=items],[data-w=market]{--a:#FFD08A;--b:#EE8210;--d:#9A4E00}
-[data-w=coach]{--a:#5A5B73;--b:#1D1E2B;--d:#0B0B12}.win[data-w=coach]{border-color:#FFD24A}.win[data-w=coach] .wt h2{color:#FFD24A}.card.wk.co .cb .btn{min-height:40px;font-size:17px}.card.wk.co .cb .btn.g{font-size:14px}.card.wk.co{background:linear-gradient(120deg,color-mix(in srgb,var(--rc) 16%,#fff),#fff 60%)}[data-open=tower],[data-w=tower]{--a:#FF9A86;--b:#E03A2E;--d:#86120C}[data-open=index],[data-w=index]{--a:#D2B0FF;--b:#8646E8;--d:#4F1EA0}[data-w=ranks],[data-w=ipo],[data-w=ipodone]{--a:#FFE88A;--b:#ECA800;--d:#8A5C00}[data-open=shop],[data-w=shop],[data-w=daily]{--a:#FFA6C6;--b:#F53478;--d:#A20E48}
+[data-w=coach]{--a:#5A5B73;--b:#1D1E2B;--d:#0B0B12}.win[data-w=coach]{border-color:#FFD24A}.win[data-w=coach] .wt h2{color:#FFD24A}.card.wk.co .cb .btn{min-height:40px;font-size:17px}.card.wk.co .cb .btn.g{font-size:14px}[data-open=tower],[data-w=tower]{--a:#FF9A86;--b:#E03A2E;--d:#86120C}[data-open=index],[data-w=index]{--a:#D2B0FF;--b:#8646E8;--d:#4F1EA0}[data-w=ranks],[data-w=ipo],[data-w=ipodone]{--a:#FFE88A;--b:#ECA800;--d:#8A5C00}[data-open=shop],[data-w=shop],[data-w=daily]{--a:#FFA6C6;--b:#F53478;--d:#A20E48}
 #tl{width:192px}#cash{width:192px;height:50px;padding:0 2px;gap:9px}
 .coin{width:42px;height:42px;font-size:24px;box-shadow:0 0 0 2px #7A5200,0 3px 0 rgba(3,25,48,.45)}
 #cv{font-size:30px;color:#fff;text-shadow:var(--edge)}#cr{font-size:16px;color:#A6F56A;text-shadow:var(--edge)}
@@ -323,7 +324,11 @@ kbd{font:700 11px Fredoka,sans-serif;padding:1px 6px;border-radius:6px;backgroun
 #hugo{max-width:330px;padding:6px 13px 6px 6px}#hugo p{font-size:14.5px;line-height:1.2}#hugo .hface{width:38px;height:38px;flex:none}
 #tr{width:196px}#orbs{gap:8px}.orb{width:43px;height:43px}.orb svg.i{width:24px;height:24px}
 #luck{top:51px;width:196px;height:38px;font-size:16px;border-radius:18px}#luck small{font-size:11.5px}
-#clovers{top:97px;width:196px;justify-content:flex-end}.cl{flex:0 0 60px;height:40px;border-radius:20px;font-size:18px}
+#clovers{top:97px;width:196px;justify-content:flex-end}.cl{position:relative;flex:0 0 60px;height:40px;border-radius:20px;font-size:18px}.cl::after{content:"";position:absolute;inset:-9px -4px}
+/* all four kinds: narrower buttons in the same row. The mythical one glows softly in red */
+#clovers.four{gap:4px}.four .cl{flex:1 1 0;min-width:0;padding:0;gap:3px;border-radius:14px;font-size:16px}.four .cl svg{flex:none;width:17px;height:19px}.four .n3{gap:1px;font-size:12.5px}.four .n3 svg{width:14px;height:16px}
+.cl[data-cl=m]{border-color:#FF9AA4}.cl[data-cl=m]::before{content:"";position:absolute;inset:-2px;border-radius:inherit;box-shadow:0 0 0 2px #FF2338,0 0 14px 2px #FF2338;opacity:.75;pointer-events:none;animation:clm 2.4s ease-in-out infinite}@keyframes clm{0%,100%{opacity:.2}50%{opacity:.95}}
+@media (prefers-reduced-motion:reduce){.cl[data-cl=m]::before{animation:none}}
 #boosts{top:146px}.chip.gl{border-width:1.5px}
 #ipog{position:relative;width:min(100%,290px);height:30px;padding:0 13px;border:2px solid #fff;border-radius:15px;background:rgba(4,34,64,.62);box-shadow:0 3px 0 rgba(3,25,48,.4);color:#fff;justify-content:space-between;text-shadow:var(--edge);font-size:14px}
 #ipog::after{content:"";position:absolute;inset:-9px -4px}#ipog .bar{position:absolute;inset:0;height:auto;border-radius:12px;background:none;box-shadow:none}#ipog>#g2,#ipog>#g2v{position:relative;z-index:1}#ipog .bar b{border-radius:0}
@@ -379,6 +384,69 @@ kbd{font:700 11px Fredoka,sans-serif;padding:1px 6px;border-radius:6px;backgroun
 .tw5{display:grid;grid-template-columns:repeat(5,1fr);gap:7px;margin-bottom:10px}.tw5>div{position:relative;padding-bottom:7px;border-radius:14px;background:#fff;box-shadow:0 0 0 2px var(--rc);overflow:hidden;text-align:center}.tw5 .pw{width:100%;height:auto;aspect-ratio:1/.8;border-radius:0}.tw5>div>b:not(.sec){display:block;padding:4px 4px 3px;font:700 13px/1.1 var(--ff)}.tw5 em{position:absolute;right:4px;top:4px;padding:2px 7px 3px;border-radius:9px;background:#2EBD4F;color:#fff;font:700 11px var(--ff);font-style:normal}
 .ups{display:grid;grid-template-columns:repeat(5,1fr);gap:7px;margin-top:6px}.ups>div{padding:5px 4px 6px;border-radius:12px;background:#EAF6FD;text-align:center}.ups>div.big{background:#FFF0C2;box-shadow:0 0 0 2px #ECA800}.ups small{display:block;font:700 14px var(--ff)!important;color:#053056!important}.ups svg{width:25px;height:25px}.ups span{display:block;font:600 11.5px/1.15 Nunito,sans-serif;color:#28557C}
 @media (max-width:520px){.tw5>div>b:not(.sec){font-size:10.5px;padding:4px 1px 3px}.ups span{font-size:10px}.ups>div{padding:5px 1px 6px}.tw5 .sec{font-size:10.5px;padding:2px 5px}.tw5,.ups{gap:5px}.twr .pw{width:96px;height:96px}}
+/* ================= CANDY: every window has a strong colour, every card its own. Dark blue text on bright colour, white text on the window =================
+   --p1 --p2: window background, --cc: colour of a card, --rc: rarity */
+.win{--p1:#5FA8FF;--p2:#3A4FD0;color:#0B2447;border:3px solid #fff;border-radius:24px;background:repeating-linear-gradient(-45deg,rgba(255,255,255,.085) 0 18px,transparent 18px 36px),linear-gradient(var(--p1),var(--p2))}
+.win[data-w=workers]{--p1:#33BDFF;--p2:#1A5FE0}.win[data-w=upgrades]{--p1:#4FDB6B;--p2:#0B8F5A}.win[data-w=items],.win[data-w=market]{--p1:#FFB03A;--p2:#F0561E}.win[data-w=index]{--p1:#B27DFF;--p2:#5B2BDB}.win[data-w=tower]{--p1:#FF7B6E;--p2:#BF1E4B}.win[data-w=shop],.win[data-w=daily]{--p1:#FF86C0;--p2:#C92691}.win[data-w=quests]{--a:#7FF0E0;--b:#12A9A9;--d:#075E66;--p1:#35DCC4;--p2:#0B83B0}.win[data-w=ranks],.win[data-w=ipo],.win[data-w=ipodone]{--p1:#FFD043;--p2:#F07D12}.win[data-w=coach]{--p1:#5A4B8F;--p2:#1C1838}.win[data-w=odds]{--a:#C4F56A;--b:#48B51E;--d:#226B08;--p1:#8BE04A;--p2:#17935E}.win[data-w=settings]{--a:#A9C3FF;--b:#4A6BE8;--d:#22348F}
+.wt h2{letter-spacing:.01em}.x{border:2.5px solid #fff!important}
+/* text that stands directly on the window */
+.wb{color:#0B2447}.wb>p:not(.note):not(.mnote),.wb>.big,.wb>.sub{color:#fff;text-shadow:var(--edge)}.wb>.sub{font-size:21px;margin:16px 0 8px}
+.wb>.note{margin:0 0 11px;padding:8px 13px 9px;border-radius:14px;background:rgba(9,22,66,.4);color:#fff;font-weight:700;text-shadow:0 1px 1px rgba(5,15,45,.55)}.wb>.note b{color:#FFE45C}
+/* tabs: white pills, the chosen one is yellow */
+.tabs{background:color-mix(in srgb,var(--p1) 45%,var(--p2));box-shadow:0 3px 0 rgba(9,22,66,.22)}.win[data-w=coach] .tabs{background:#3B3263}
+.tabs button{border:2.5px solid #fff;background:rgba(255,255,255,.2);color:#fff;text-shadow:0 1.5px 0 rgba(9,22,66,.6);box-shadow:none;font-weight:700}.tabs button[aria-pressed=true]{background:linear-gradient(#FFF07A,#FFC21A);color:#4A2A00;text-shadow:none;box-shadow:0 4px 0 #B86E00}
+/* the card: bright colour, white rim, thick darker lower edge */
+.card,.row,.stat,.days div,.vs,.how span{--cc:#7FD0FF;--ce:color-mix(in srgb,var(--cc) 58%,#0B1F52);border:2.5px solid #fff;background:linear-gradient(170deg,color-mix(in srgb,var(--cc) 42%,#fff),var(--cc) 78%);box-shadow:0 4.5px 0 var(--ce),0 9px 12px rgba(9,22,66,.2)}
+.card{border-radius:18px;padding:10px 11px 11px}.cards{gap:13px 11px;margin-bottom:14px}.row{border-radius:18px;margin-bottom:12px}
+.card:nth-child(6n+1),.row:nth-of-type(6n+1),.days div:nth-child(6n+1){--cc:#FFD83D}.card:nth-child(6n+2),.row:nth-of-type(6n+2),.days div:nth-child(6n+2){--cc:#5CE6A0}.card:nth-child(6n+3),.row:nth-of-type(6n+3),.days div:nth-child(6n+3){--cc:#62CDFF}.card:nth-child(6n+4),.row:nth-of-type(6n+4),.days div:nth-child(6n+4){--cc:#FF9BCB}.card:nth-child(6n+5),.row:nth-of-type(6n+5),.days div:nth-child(6n+5){--cc:#BFA2FF}.card:nth-child(6n+6),.row:nth-of-type(6n+6),.days div:nth-child(6n+6){--cc:#FFB066}
+.card h3,.row h3{font-weight:700;color:#0B2447}.card small,.row small,.stat small,.vs small,.vs i,.twr small,.ups span{color:#17365F;font-weight:700}.card .cnt{color:#0B2447}
+.card.off{opacity:1;background:linear-gradient(170deg,color-mix(in srgb,var(--cc) 25%,#DDE5F3),color-mix(in srgb,var(--cc) 38%,#9AABCB) 78%)}.card.off h3,.card.off small{opacity:.85}.card.off .ic3{filter:grayscale(.3) opacity(.7)}
+.lt .ic3{width:32px;height:32px;margin:-3px}.ups .ic3{display:inline-block;width:34px;height:34px;margin:0 -2px -4px}.days .ic3{width:62px;height:62px;margin:2px auto 0}.fly.item .ic3{width:60px;height:60px;margin:0}.loot .itm .ic3{width:76px;height:76px;margin:0}
+.crf{display:flex;align-items:center;justify-content:center;gap:12px;margin:-4px 0 -6px}.crf .ic3{width:62px;height:62px;margin:0}.crf b{width:0;height:0;border:9px solid transparent;border-left:14px solid #0B2447;border-right:0}
+.pgr span{display:flex;align-items:center;gap:8px;padding:3px 8px}.pgr .ic3{width:42px;height:42px;margin:0}.pgr em{font-style:normal}
+.rk{flex:none;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font:700 20px var(--ff);color:#fff;background:linear-gradient(#8FA6D8,#4C62A8);border:2.5px solid #fff;text-shadow:var(--edge)}.rk.r1{background:linear-gradient(#FFE45C,#F09A00)}.rk.r2{background:linear-gradient(#F4F8FF,#97AAC6)}.rk.r3{background:linear-gradient(#FFC38A,#C0692A)}
+.row[data-lk]{--cc:#A9B9D6!important}.row[data-lk] .note{color:#17365F}
+/* menu buttons and round buttons: the 3D pictures stand a little over the edge */
+.mb .ic3{width:37px;height:37px;margin:-14px 0 -1px}.mb[data-open=upgrades] .ic3{margin:-13px 0 -2px}#go .ic3{width:50px;height:50px;margin:-12px 0 -6px}#luck .ic3{width:36px;height:36px;margin:-6px -4px -6px -8px}.orb .ic3{width:36px;height:36px;margin:0}.orb[data-open=quests] .ic3{margin-top:-8px}
+#wi .ic3{width:50px;height:50px;margin:-8px -2px -8px -4px}.cl .ic3{width:32px;height:32px;margin:-3px -3px -3px -6px}.four .cl .ic3{width:26px;height:26px;margin:-3px -3px -3px -5px}
+.card.sh .rbx{align-self:flex-start;margin:-2px 0 0 66px}
+.card.sh.own,.card.wk.on{border-color:#46E81E;box-shadow:0 4.5px 0 #1C8A0E,0 0 0 1.5px #1C8A0E,0 9px 12px rgba(9,22,66,.2)}
+.card .btn,.row .btn{border-width:2.5px}
+/* icon tile with a picture that is larger than its tile */
+.itc,.uic{position:relative;width:54px;height:54px;border-radius:16px;border:2.5px solid #fff;background:radial-gradient(circle at 34% 22%,#fff 0,color-mix(in srgb,var(--rc,#62CDFF) 34%,#fff) 34%,var(--rc,#62CDFF) 100%);box-shadow:0 3.5px 0 color-mix(in srgb,var(--rc,#62CDFF) 55%,#0B1F52)}
+.ic3{display:block;flex:none;width:58px;height:58px;margin:-5px;font-style:normal;background:url(icons.webp) 0 0/800% 800% no-repeat;pointer-events:none}
+/* workers */
+.card.wk{padding:0 9px 10px 0;border-radius:18px}.pw{border-radius:0 0 16px 0}.wi .in{color:#C8FF7A;font-size:17px;text-shadow:var(--edge)}.wi .ti,.ix .ti{display:inline-block;padding:0 8px 1px;border-radius:9px;background:var(--rc);color:#fff!important;filter:none;text-shadow:0 1px 1px rgba(0,0,0,.55);font-weight:800}.mu.m1{color:#7A4B00}.mu.m2{color:#0B57A8}.mu.m3{color:#A3108F}.st{color:#fff;text-shadow:var(--edge)}
+.stat{border-radius:16px;flex:1 1 92px}.stat:nth-child(1){--cc:#5CE6A0}.stat:nth-child(2){--cc:#FFD83D}.stat:nth-child(3){--cc:#FF9BCB}.stat:nth-child(4){--cc:#BFA2FF}
+.lvl{height:18px;border-radius:9px;border:2px solid #fff;background:rgba(9,22,66,.38)}.lvl b{background:linear-gradient(#D6FF7A,#54CC1C)}.lvl span{color:#fff;text-shadow:var(--edge);font-size:12px}
+.row .bar{border:2px solid #fff;background:rgba(9,22,66,.38)}
+/* index */
+.ix{border:2.5px solid #fff;border-radius:18px;background:linear-gradient(170deg,color-mix(in srgb,var(--cc) 42%,#fff),var(--cc) 78%);box-shadow:0 4.5px 0 color-mix(in srgb,var(--cc) 58%,#0B1F52)}.ix small{color:#17365F;font-weight:700}.ix.no{border-color:rgba(255,255,255,.55);background:rgba(20,16,70,.5);box-shadow:none;color:#fff}.ix.no small{color:#E3DBFF}.ix.no .pw{filter:saturate(.7) brightness(.8)}.grid{gap:12px 9px}
+.days div{border-radius:16px;color:#0B2447;font-weight:700}.days div.now{border-color:#FFF07A;box-shadow:0 4.5px 0 #B86E00,0 0 0 3px #FF5C00}.days div.done{opacity:.6}
+.big{color:inherit}.row .big{color:#0B2447}
+/* tower, pass, fusion, loot */
+.twr{border:2.5px solid #fff;background:linear-gradient(120deg,color-mix(in srgb,var(--sc) 40%,#fff),color-mix(in srgb,var(--sc) 78%,#fff));box-shadow:0 4.5px 0 color-mix(in srgb,var(--sc) 60%,#0B1F52)}.vs{--cc:#FFD83D;border-radius:16px}.odd{border:2px solid #fff;font-size:15px}
+.tw5>div{border:2.5px solid #fff;background:linear-gradient(color-mix(in srgb,var(--rc) 30%,#fff),color-mix(in srgb,var(--rc) 55%,#fff));box-shadow:0 4px 0 color-mix(in srgb,var(--rc) 60%,#0B1F52)}
+.ups>div{border:2px solid #fff;background:linear-gradient(#CFF1FF,#7FD6FF)}.ups>div.big{background:linear-gradient(#FFF3A6,#FFC93A);box-shadow:0 3.5px 0 #B86E00}
+.lt{border:2px solid #fff;background:linear-gradient(#E9FBFF,#9FE0FF);box-shadow:0 3px 0 #2E7CC0}.lt:nth-child(3n+1){background:linear-gradient(#FFF6BE,#FFD23F);box-shadow:0 3px 0 #B87A00}.lt:nth-child(3n+3){background:linear-gradient(#FFE0EF,#FF9BCB);box-shadow:0 3px 0 #B8387B}
+.pgr{color:#fff}.pgr b{background:rgba(9,22,66,.42);color:#fff;border:2px solid rgba(255,255,255,.6)}.pgr span{border:2.5px solid #fff;box-shadow:0 3.5px 0 #23855A;background:linear-gradient(170deg,#D8FFE9,#6FE8A9);color:#0B2447}.pgr span:nth-child(3n){box-shadow:0 3.5px 0 #B86E00;background:linear-gradient(170deg,#FFF6BE,#FFCB3A)}.pgr .can{box-shadow:0 0 0 3px #46E81E}
+.fs{border:2.5px solid #fff;background:linear-gradient(170deg,color-mix(in srgb,var(--rc) 28%,#fff),color-mix(in srgb,var(--rc) 60%,#fff));box-shadow:0 4px 0 color-mix(in srgb,var(--rc) 60%,#0B1F52)}.fs.no{color:#fff;background:rgba(9,22,66,.35);box-shadow:none;border:2.5px dashed rgba(255,255,255,.75)}.fs.on{box-shadow:0 0 0 3.5px #46E81E}.fsl i{color:#fff;text-shadow:var(--edge)}
+.mnote{border:2.5px solid #fff;background:linear-gradient(#FFF3A6,#FFC93A);box-shadow:0 4px 0 #B86E00}
+#btR{border:0;color:#0B2447;background:repeating-linear-gradient(-45deg,rgba(255,255,255,.14) 0 18px,transparent 18px 36px),linear-gradient(#FFE36B,#FF9F2E)}
+.wb select,.wb textarea{border:2.5px solid #0B2447;background:#fff}
+/* ---- rarity: the card of a worker, coach or item always has the colour of its rarity, everywhere the same ---- */
+.wb [data-ra="1"][data-ra]{--cc:#B4C3D8}.wb [data-ra="2"][data-ra]{--cc:#5FE07A}.wb [data-ra="3"][data-ra]{--cc:#5AAEFF}.wb [data-ra="4"][data-ra]{--cc:#BE86FF}.wb [data-ra="5"][data-ra]{--cc:#FFBE2B}.wb [data-ra="6"][data-ra]{--cc:#FF6B8E}.wb [data-ra="7"][data-ra]{--cc:#3A3F55}.wb [data-ra="8"][data-ra]{--cc:#FFD93B}.wb [data-ra="9"][data-ra]{--cc:#6A4DFF}.wb [data-ra="10"][data-ra]{--cc:#B9CCE6}.wb [data-ra="11"][data-ra]{--cc:#C04BFF}
+.fs[data-ra],.tw5>div[data-ra]{background:linear-gradient(170deg,color-mix(in srgb,var(--cc) 42%,#fff),var(--cc) 78%);box-shadow:0 4px 0 color-mix(in srgb,var(--cc) 58%,#0B1F52)}
+.wb [data-ra="7"]:not(.no){background:linear-gradient(170deg,#565C78,#11131C 72%);border-color:#FFD24A;--ce:#6B4B00;color:#fff}
+.wb [data-ra="8"]:not(.no){background:linear-gradient(170deg,#fff,#FFF3B0 40%,#FFCB1F 88%);border-color:#FFF7CF;--ce:#B07A00;box-shadow:0 4.5px 0 #B07A00,0 0 14px rgba(255,226,110,.75)}
+.wb [data-ra="9"]:not(.no){background:radial-gradient(circle at 82% 18%,rgba(255,255,255,.9) 0 1.5px,transparent 2.5px),radial-gradient(circle at 62% 62%,rgba(255,255,255,.8) 0 1px,transparent 2px),radial-gradient(circle at 90% 70%,rgba(255,255,255,.7) 0 1.5px,transparent 2.5px),linear-gradient(170deg,#9F7BFF,#3417B8 75%);border-color:#CFC2FF;color:#fff}
+.wb [data-ra="10"]:not(.no){background:linear-gradient(170deg,#fff,#DCE8F8 42%,#93A9C9 92%);border-color:#fff;box-shadow:0 4.5px 0 #50658A,0 0 14px rgba(225,240,255,.8)}
+.wb [data-ra="11"]:not(.no){background:linear-gradient(115deg,#FF2BD6,#8A4BFF 52%,#19C8F5);border-color:#fff;--ce:#5A0F8F;color:#fff}
+.wb :is([data-ra="7"],[data-ra="9"],[data-ra="11"]):not(.no) :is(h3,small,b,.note){color:#fff}.wb [data-ra="7"]:not(.no) :is(h3,b:not(.sec)){color:#FFD96B}
+.wi .ti,.ix .ti{border:1.5px solid #fff}.wb [data-ra="7"] .ti{background:#0A0B12;color:#FFD24A!important;border-color:#FFD24A}.wb [data-ra="11"] .ti{background:#12002B}
+.ix.no{border-color:var(--rc)}.ix.no[data-ra="7"]{border-color:#FFD24A}.wb .card.wk.on{border-color:#46E81E}
+.row.od{padding:8px 14px}.od b{font:700 16px var(--ff)}.od h3{font-size:17px!important}
+@media (max-width:480px){.tabs{gap:6px}.tabs button{padding:0 10px;font-size:14.5px}.grid{grid-template-columns:repeat(3,1fr)}.ix>b{font-size:13px}.ix small{font-size:11.5px;padding:0 3px}.wt h2{font-size:22px}}
 @media (prefers-reduced-motion:reduce){#btC *,#btP b,#btS.on{animation-duration:.01s}#btS.on{animation:none}}
 </style>
 </head>
@@ -392,12 +460,12 @@ kbd{font:700 11px Fredoka,sans-serif;padding:1px 6px;border-radius:6px;backgroun
   <div class="zone" id="zm">Roblox menu</div>
   <div id="cash"><span class="coin" aria-hidden="true">$</span><div><b id="cv">$0</b><i id="cr">+$0/s</i></div></div>
   <div id="menu">
-   <button class="mb" data-open="workers"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14c2.8 0 5 2.2 5 5"/></svg>Team<span class="bd" id="bdw" hidden>!</span></button>
-   <button class="mb" data-open="upgrades"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5"/><path d="M6 11l6-6 6 6"/><path d="M5 21h14"/></svg>Upgrades<span class="bd" id="bdu" hidden></span><i class="mbar"><b id="g1b"></b></i></button>
-   <button class="mb" data-open="items"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/><path d="M3 13h18"/></svg>Items<span class="bd" id="bdi" hidden></span></button>
-   <button class="mb" data-open="index"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l5-5 4 4 7-8"/><path d="M15 8h4v4"/></svg>Index</button>
-   <button class="mb" data-open="tower"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 21V6l5-3 5 3v15"/><path d="M4 21h16"/><path d="M10.5 21v-4h3v4"/><path d="M10 9h.01M14 9h.01M10 13h.01M14 13h.01"/></svg>Battle<span class="bd" id="bdt" hidden>!</span></button>
-   <button class="mb" data-open="shop"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="20" r="1.5"/><circle cx="17" cy="20" r="1.5"/><path d="M3 4h2l2.5 11h11L21 8H7"/></svg>Shop</button>
+   <button class="mb" data-open="workers"><i class="ic3" style="background-position:100% 71.43%" aria-hidden="true"></i>Team<span class="bd" id="bdw" hidden>!</span></button>
+   <button class="mb" data-open="upgrades"><i class="ic3" style="background-position:0% 85.71%" aria-hidden="true"></i>Upgrades<span class="bd" id="bdu" hidden></span><i class="mbar"><b id="g1b"></b></i></button>
+   <button class="mb" data-open="items"><i class="ic3" style="background-position:14.29% 85.71%" aria-hidden="true"></i>Items<span class="bd" id="bdi" hidden></span></button>
+   <button class="mb" data-open="index"><i class="ic3" style="background-position:28.57% 85.71%" aria-hidden="true"></i>Index</button>
+   <button class="mb" data-open="tower"><i class="ic3" style="background-position:42.86% 85.71%" aria-hidden="true"></i>Battle<span class="bd" id="bdt" hidden>!</span></button>
+   <button class="mb" data-open="shop"><i class="ic3" style="background-position:57.14% 85.71%" aria-hidden="true"></i>Shop</button>
   </div>
  </div>
  <div id="tc" class="grp">
@@ -411,12 +479,12 @@ kbd{font:700 11px Fredoka,sans-serif;padding:1px 6px;border-radius:6px;backgroun
  </div>
  <div id="tr" class="grp">
   <div id="orbs">
-   <button class="orb gl" data-open="daily" aria-label="Daily gift"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="9" width="18" height="12" rx="1"/><path d="M3 13h18"/><path d="M12 9v12"/><path d="M12 9c-2-4-6-4-6-1s4 1 6 1c2 0 6 2 6-1s-4-3-6 1"/></svg><span class="dot" id="dd" hidden></span></button>
-   <button class="orb gl" data-open="quests" aria-label="Quests"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="width:20px;height:20px;margin-top:-9px"><path d="M10 6h10"/><path d="M10 12h10"/><path d="M10 18h10"/><path d="M4 6l1.5 1.5L8 5"/><path d="M4 12l1.5 1.5L8 11"/><circle cx="5.5" cy="18" r="1.5"/></svg><small id="qs">0/3</small><span class="dot" id="qd" hidden></span></button>
-   <button class="orb gl" data-open="settings" aria-label="Settings"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9L7 7M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg></button>
+   <button class="orb gl" data-open="daily" aria-label="Daily gift"><i class="ic3" style="background-position:71.43% 85.71%" aria-hidden="true"></i><span class="dot" id="dd" hidden></span></button>
+   <button class="orb gl" data-open="quests" aria-label="Quests"><i class="ic3" style="background-position:85.71% 85.71%" aria-hidden="true"></i><small id="qs">0/3</small><span class="dot" id="qd" hidden></span></button>
+   <button class="orb gl" data-open="settings" aria-label="Settings"><i class="ic3" style="background-position:100% 85.71%" aria-hidden="true"></i></button>
    <button class="orb gl" id="fsb" aria-label="Full screen"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5"/><path d="M20 9V4h-5"/><path d="M4 15v5h5"/><path d="M20 15v5h-5"/></svg></button>
   </div>
-  <button id="luck" class="lime" data-open="odds" aria-label="Luck and odds"><svg viewBox="0 0 18 20" width="20" height="22" aria-hidden="true"><g fill="#1A6A0E"><circle cx="5.5" cy="5.5" r="4"/><circle cx="12.5" cy="5.5" r="4"/><circle cx="5.5" cy="12.5" r="4"/><circle cx="12.5" cy="12.5" r="4"/></g><path d="M9 9l5 10" stroke="#1A6A0E" stroke-width="2" stroke-linecap="round"/></svg><span id="lv">LUCK ×1</span><small id="lc">max ×10</small></button>
+  <button id="luck" class="lime" data-open="odds" aria-label="Luck and odds"><i class="ic3" style="background-position:42.86% 14.29%" aria-hidden="true"></i><span id="lv">LUCK ×1</span><small id="lc">max ×10</small></button>
   <div id="clovers"></div>
   <div id="boosts"></div>
  </div>
@@ -424,7 +492,7 @@ kbd{font:700 11px Fredoka,sans-serif;padding:1px 6px;border-radius:6px;backgroun
   <button id="auto" class="gl" aria-pressed="false" aria-label="Auto invest">AUTO<span class="sw"></span></button>
   <div id="invw">
    <svg class="ring" viewBox="0 0 132 132" aria-hidden="true"><circle cx="66" cy="66" r="62" fill="none" stroke="#fff" stroke-width="8"/><circle cx="66" cy="66" r="62" fill="none" stroke="#9FC3DF" stroke-width="5"/><circle id="pr" cx="66" cy="66" r="62" fill="none" stroke="#A24CFF" stroke-width="5" stroke-linecap="round" stroke-dasharray="0 390" transform="rotate(-90 66 66)"/></svg>
-   <button id="go" aria-label="Invest"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" style="fill:none;stroke:#fff;stroke-width:2.3;stroke-linecap:round;stroke-linejoin:round"><rect x="3" y="8" width="18" height="12" rx="2"/><path d="M9 8V6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/><path d="M3 13h18"/></svg><b>INVEST</b><small id="gs">Epic in 50</small></button>
+   <button id="go" aria-label="Invest"><i class="ic3" style="background-position:28.57% 100%" aria-hidden="true"></i><b>INVEST</b><small id="gs">Epic in 50</small></button>
    <div id="multi" class="g"><b id="mx">×1</b></div>
    <kbd id="gk">F</kbd>
   </div>
@@ -458,6 +526,6 @@ kbd{font:700 11px Fredoka,sans-serif;padding:1px 6px;border-radius:6px;backgroun
 </div>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><symbol id="hamster" viewBox="0 0 48 48"><circle cx="11" cy="12" r="6" fill="#C9783E"/><circle cx="37" cy="12" r="6" fill="#C9783E"/><circle cx="11" cy="12" r="3" fill="#F6B9A0"/><circle cx="37" cy="12" r="3" fill="#F6B9A0"/><circle cx="24" cy="26" r="18" fill="#D98C4C"/><ellipse cx="24" cy="31" rx="12" ry="10" fill="#FBE3C6"/><circle cx="17" cy="23" r="2.6" fill="#1B1B1B"/><circle cx="31" cy="23" r="2.6" fill="#1B1B1B"/><circle cx="17.8" cy="22.2" r=".9" fill="#fff"/><circle cx="31.8" cy="22.2" r=".9" fill="#fff"/><ellipse cx="24" cy="28" rx="2.4" ry="1.7" fill="#E86B7E"/><circle cx="13" cy="31" r="3" fill="#F6A6A6" opacity=".8"/><circle cx="35" cy="31" r="3" fill="#F6A6A6" opacity=".8"/><path d="M21 34q3 2.5 6 0" stroke="#7A3E1A" stroke-width="1.6" fill="none" stroke-linecap="round"/></symbol></defs></svg>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
-<script type="module" src="game.js?v=66a6a0aa"></script>
+<script type="module" src="game.js?v=1b8382d2"></script>
 </body>
 </html>
