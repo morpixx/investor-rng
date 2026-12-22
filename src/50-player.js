@@ -1,7 +1,7 @@
 /* ================= PLAYER, INPUT, CAMERA ================= */
 const P = { x: 0, y: .3, z: 0, vx: 0, vz: 0, vy: 0, ground: true, face: 0, coyote: 0, buf: 0, wasAir: false, stepT: 0 };
 let pBag = null, player = null, pAv = null, pTag = null, pShadow = null;
-let yaw = Math.PI, pitch = .38, dist = 10.5, camD = 10.5, camUp = 0, shake = 0, lookY = 0;
+let yaw = Math.PI, pitch = .38, dist = 10.5, camD = 10.5, camUp = 0, lookY = 0;
 const camPos = new T.Vector3(), keys = {}; let joy = { x: 0, y: 0 }, near = null;
 function buildPlayer() {
   pAv = makeAvatar({ shirt: '#0EA5E0', pants: '#3A62A8', look: 'cap', fit: 'hoodie', hair: 'short', hairc: HAIRC[1], skin: '#E0AC69', capc: 0xFF4F8B, shoes: '#FFFFFF', sole: '#C3CDD8' }); player = pAv.g; S.add(player);
@@ -75,7 +75,7 @@ function updCam(dt) {
   const sy = Math.max(0, P.y - 1); sun.target.position.set(P.x, sy, P.z); sun.position.set(P.x + sunOff.x, sy + sunOff.y, P.z + sunOff.z); fill.target.position.set(P.x, sy, P.z); fill.position.set(P.x - sunOff.x, sy + 30, P.z - sunOff.z);
   if (auraM) { auraM.rotation.y += dt * 1.2; auraM.children[0].material.opacity = .55 + Math.sin(clock * 3) * .2 }
   if (player) player.visible = !!cine || camD > 1.9; // no view from inside the head
-  if (cine) { if (cine.hold) return; if (cine.cut) { cam.position.copy(cine.cp); cine.cut = false } else cam.position.addScaledVector(cine.lp.clone().sub(cam.position).normalize(), cine.drift * dt); if (shake > 0) { shake = Math.max(0, shake - dt); cam.position.y += (Math.random() - .5) * shake } cam.lookAt(cine.lp); return }
+  if (cine) { if (cine.hold) return; if (cine.cut) { cam.position.copy(cine.cp); cine.cut = false } else cam.position.addScaledVector(cine.lp.clone().sub(cam.position).normalize(), cine.drift * dt); cam.lookAt(cine.lp); WSH.apply(cam, dt, 1.4); return }
   const hx = P.x, hy = P.y + 2.4, hz = P.z;
   const open = curFloor ? 1 : camFree(yaw, pitch); let up = open < .62 ? Math.min(.6, (.62 - open) * 1.3) : 0; if (up && camFree(yaw, Math.min(1.25, pitch + up)) <= open) up = 0; camUp = lerp(camUp, up, 1 - Math.exp(-dt * 4)); // a wall close behind: look down from higher up instead of into the back of the head
   const pt = curFloor ? Math.max(pitch, .62) : Math.min(1.25, pitch + camUp), cp = Math.cos(pt); let cx, cy, cz;
@@ -84,8 +84,7 @@ function updCam(dt) {
   camD = target < camD ? target : lerp(camD, target, 1 - Math.exp(-dt * 6));
   cx = hx + Math.sin(yaw) * cp * camD; cy = Math.max(.6, hy + Math.sin(pt) * camD); cz = hz + Math.cos(yaw) * cp * camD;
   camPos.set(cx, cy, cz); cam.position.copy(camPos);
-  if (shake > 0) { shake = Math.max(0, shake - dt); cam.position.x += (Math.random() - .5) * shake; cam.position.y += (Math.random() - .5) * shake }
-  cam.lookAt(hx, hy + lookY, hz);
+  cam.lookAt(hx, hy + lookY, hz); WSH.apply(cam, dt, 1);
 }
 const sunOff = new T.Vector3(30, 46, 34);
 

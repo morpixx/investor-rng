@@ -207,7 +207,7 @@ function buildPlot(p) {
   // other offices have a few workers and their lights on
   const dB = new Batch(), wood = mat(0x8F5E3C, { roughness: .6 }); for (let i = 0; i < 4; i++) { const x = -6 + i * 4; dB.box(3, .12, 1.3, wood, x, 1.2, -17.6); [-1.35, 1.35].forEach(q => dB.box(.12, .95, 1.1, wood, x + q, .26, -17.6)); dB.box(1.1, .7, .07, mat(0x1E2433, { roughness: .4 }), x, 1.52, -17.3); dB.box(1, .14, 1, mat(0x2E3A4E), x, .56, -18.65); dB.box(1, 1, .13, mat(0x2E3A4E), x, .8, -19.15); const av = workerAvatar(keyOf(pick(CORE.filter(u => u.t <= 2 + p.ipo)).id, 0, 0), 1); av.g.position.set(x, .26, -18.6); p.g.add(av.g); walkers.push({ av, sit: true, w: toW(p, x, -19) }) } dB.done(p.g);
 }
-const floorsFor = ipo => [0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 12][Math.min(ipo, 10)];
+const floorsFor = ipo => ipo > 10 ? Math.min(24, ipo + 2) : [0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 12][ipo]; // upper floors: at least one more with every IPO
 const FLOOR_H = 3.6, SHELL_H = 9;
 // every IPO has its own building: garage, pizzeria office, loft, three Midtown looks, four towers, the Wall Street HQ
 const BSPEC = [
@@ -344,9 +344,9 @@ const floorY = i => SHELL_H + .6 + i * FLOOR_H;
 const flBase = f => f > 0 ? floorY(f - 1) - .26 : 0; // how much higher a floor's furniture sits than the lobby's
 const floorName = f => f ? 'Floor ' + (f + 1) : 'Lobby';
 const ELEV = { x: 9.9, z: -15.2 }; // the elevator door on the right wall, the same shaft on every floor
-// desk i: the first 12 are in the lobby, then 8 on each floor going up
-function slotOf(i) { if (i < LOBBY_DESKS) return { fl: 0, x: DESK_X[i % 4], z: DESK_Z[i >> 2] }; const j = i - LOBBY_DESKS; return { fl: 1 + Math.floor(j / PER_FLOOR), x: DESK_X[j % 4], z: UP_DZ[(j % PER_FLOOR) >> 2] } }
-function floorDesks(f) { const a = f ? LOBBY_DESKS + (f - 1) * PER_FLOOR : 0, tot = f ? PER_FLOOR : LOBBY_DESKS, n = deskN(); return { a, tot, own: clamp(n - a, 0, tot), used: clamp(Math.min(st.desks.length, n) - a, 0, tot) } }
+// desk i in the order of deskOrder()
+function slotOf(i) { const [f, j] = deskOrder()[i]; return { fl: f, x: DESK_X[j % 4], z: f ? UP_DZ[j >> 2] : DESK_Z[j >> 2] } }
+function floorDesks(f) { const ids = [], n = deskN(), m = Math.min(st.desks.length, n); deskOrder().forEach(([g], i) => { if (g === f) ids.push(i) }); return { ids, tot: ids.length, own: ids.filter(i => i < n).length, used: ids.filter(i => i < m).length } }
 /* one work place, merged into a few meshes: desk with drawers, screens that face the worker, keyboard, mouse, mug, papers, swivel chair */
 let scrT = null, scrB = null; const DESKC = {};
 function screenTex() {
@@ -382,8 +382,7 @@ function buildDesks() {
   const y = OSTY[ostage(st.ipo)], wood = mat(y.desk, y.goldDesk ? { metalness: .85, roughness: .25 } : { roughness: .6 }), chair = mat(y.chair);
   if (ghostG) { myPlot.g.remove(ghostG); ghostG.traverse(o => { if (o.geometry) { o.geometry.dispose(); o.material.dispose() } }) } ghostG = new T.Group(); myPlot.g.add(ghostG); const gm = new T.MeshBasicMaterial({ color: 0x7EE33E, transparent: true, opacity: .09, depthWrite: false });
   const cap = deskCap(), n = deskN(), idx = [];
-  for (let i = 0; i < Math.min(LOBBY_DESKS, cap); i++) idx.push(i);
-  if (curFloor) { const a = LOBBY_DESKS + (curFloor - 1) * PER_FLOOR; for (let i = a; i < Math.min(a + PER_FLOOR, cap); i++) idx.push(i) }
+  deskOrder().forEach(([f], i) => { if (i < cap && (f === 0 || f === curFloor)) idx.push(i) });
   idx.forEach(i => {
     const sl = slotOf(i), b = flBase(sl.fl), x = sl.x, z = sl.z;
     if (i >= n) { mesh(new T.BoxGeometry(3, 1.06, 1.4), gm, x, b + .26 + .53, z, ghostG, { noCast: true }); mesh(PLANE_FLAT(1.2, 1.2), new T.MeshBasicMaterial({ map: TX.plus, transparent: true, depthWrite: false }), x, b + .29, z - 1.3, ghostG, { noCast: true }); return }
@@ -442,7 +441,7 @@ function setFloor(f, o) {
   if (officeLight) officeLight.position.set(0, f ? floorY(f - 1) + 4 : 7.2, f ? -21 : -19);
   if (o.desks !== false) buildDesks();
   if (o.move !== false) { const [x, z] = toW(myPlot, 7.6, ELEV.z), [ax, az] = toW(myPlot, 5, ELEV.z); P.x = x; P.z = z; P.y = f ? floorY(f - 1) + .02 : .3; P.vx = P.vz = P.vy = 0; P.ground = true; P.face = Math.atan2(ax - x, az - z); yaw = P.face + Math.PI; if (!f) { const [cx, cz] = toW(myPlot, 2.2, ELEV.z + 8); yaw = Math.atan2(cx - x, cz - z); if (camFree(yaw, pitch) < .5) yaw = freeYaw() } camD = dist }
-  const sg = $('#sign'); if (sg) sg.textContent = SIGNS[Math.min(st.ipo, 10)] + (f ? ' · ' + floorName(f) : '');
+  const sg = $('#sign'); if (sg) sg.textContent = signText();
 }
 function rideElevator(f) {
   if (cine || f === curFloor) return; closePanel(); SFX.ding(); fadeFlash(); setFloor(f);

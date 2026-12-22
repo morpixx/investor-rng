@@ -79,7 +79,7 @@ function step(dt) {
   questsToday();
   if (ok3d) {
     movePlayer(dt); updWorld(dt); for (let i = anims.length - 1; i >= 0; i--) { const a = anims[i]; if (!a) continue; a.t += dt; try { if (a.f(a.t, dt) === false) anims.splice(i, 1) } catch (e) { const j = anims.indexOf(a); if (j >= 0) anims.splice(j, 1); oops('animation', e) } } updCam(dt);
-    updPull(dt); boardT += dt; if (boardT > 6) { boardT = 0; drawBoards(); updCrowns() }
+    if (WF) WF.update(dt); waitTick(dt); updPull(dt); boardT += dt; if (boardT > 6) { boardT = 0; drawBoards(); updCrowns() }
   }
   acc += dt; if (acc > .12) { acc = 0; tickHud() }
   saveT += dt; if (saveT > 3) { saveT = 0; checkAch(); save(); if (verNew) verLoad() }
@@ -89,7 +89,7 @@ let keptN = 0; function keepShaders() { const L = R.info.programs; if (!L || L.l
 // every shader of the reveal stage, for the current graphics level. The three workers together use all kinds of material (checked by a test)
 let wasGfx = '';
 function warmStage(draw) {
-  pullStart({ best: { u: UNITS[0], m: 0, k: keyOf(UNITS[0].id, 2, 0), isNew: false }, all: [], item: null, deskI: -1 }); const more = [keyOf(30, 1, 0), keyOf(32, 0, 0)].map((k, i) => { const a = workerAvatar(k); a.g.position.set(i * 3 - 1.5, 0, 0); RS.add(a.g); const g = tagSprite('x', '#fff', 1); a.g.add(g); return [a, g] }); PU.lv = 2; PB.veil.visible = PB.shards.visible = PB.beams.visible = PB.stars.visible = PB.moon.visible = PB.ring.visible = true; PU.av.g.visible = true; pullConfetti(2); pullParts(PB.conf, .01, true); pullParts(PB.coin, .01, false); PB.safe.visible = true; pullCandle(0, '#fff'); PU.alpha = 1; RC.position.set(0, 2, 11); RC.lookAt(0, 1.3, 0); draw(1); silhouette(PU.av, true); PU.solid = true; draw(1); silhouette(PU.av, false); more.forEach(([a, g]) => { a.g.remove(g); g.material.map.dispose(); g.material.dispose(); RS.remove(a.g); dropAvatar(a) }); RS.remove(PU.av.g); dropAvatar(PU.av); PU.can.forEach(c => PB.chart.remove(c.g)); PU.can = []; PU.on = false; $('#pull').hidden = true; app.classList.remove('pulling', 'pullbig'); keepShaders();
+  pullStart({ best: { u: UNITS[0], m: 0, k: keyOf(UNITS[0].id, 2, 0), isNew: false }, all: [], item: null, deskI: -1 }); const more = [keyOf(30, 1, 0), keyOf(32, 0, 0)].map((k, i) => { const a = workerAvatar(k); a.g.position.set(i * 3 - 1.5, 0, 0); RS.add(a.g); const g = tagSprite('x', '#fff', 1); a.g.add(g); return [a, g] }); PU.lv = 2; PB.veil.visible = PB.shards.visible = PB.beams.visible = PB.stars.visible = PB.moon.visible = PB.ring.visible = true; PU.av.g.visible = true; pullConfetti(2); pullParts(PB.conf, .01, true); pullParts(PB.coin, .01, false); PB.safe.visible = true; pullCandle(0, '#fff'); PU.alpha = 1; PB.fx.add({ p: CASEP, l: 9 }); PB.fx.update(.001); RC.position.set(0, 2, 11); RC.lookAt(0, 1.3, 0); draw(1); silhouette(PU.av, true); PU.solid = true; draw(1); silhouette(PU.av, false); more.forEach(([a, g]) => { a.g.remove(g); g.material.map.dispose(); g.material.dispose(); RS.remove(a.g); dropAvatar(a) }); RS.remove(PU.av.g); dropAvatar(PU.av); PU.can.forEach(c => PB.chart.remove(c.g)); PU.can = []; PU.on = false; PB.fx.clear(); $('#pull').hidden = true; app.classList.remove('pulling', 'pullbig'); keepShaders();
 }
 // behind the loading screen: draw every kind of material once, then pick the quality this phone can hold
 function warmUp() {
@@ -97,13 +97,14 @@ function warmUp() {
   const geo = new T.PlaneGeometry(.001, .001), mats = []; const add = o => { const m = new T.Mesh(geo, new T.MeshBasicMaterial(o)); m.frustumCulled = false; mats.push(m.material); g.add(m) }; const hid = []; S.traverse(o => { if (o.frustumCulled && (o.isMesh || o.isSprite)) { o.frustumCulled = false; hid.push(o) } }); // the first frame draws the whole city, so nothing has to be prepared later
   [null, TX.moon || TX.puff].forEach(map => [true, false].forEach(tm => [T.FrontSide, T.DoubleSide].forEach(side => [true, false].forEach(fog => [true, false].forEach(transparent => add(Object.assign({ toneMapped: tm, side, fog, transparent }, map ? { map } : {}))))))); 
   [{}, { toneMapped: false }, { fog: false }, { toneMapped: false, fog: false }].forEach(o => { const s = sprite(TX.puff, .001, .001, o); s.frustumCulled = false; mats.push(s.material); g.add(s) });
+  wfx().add({ p: g.position, s0: .01, l: 99 }); WF.update(.001);
   const draw = n => { const t = performance.now(); for (let i = 0; i < n; i++) drawFrame(); R.setRenderTarget(null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); return (performance.now() - t) / n }; // readPixels waits for the GPU
   const auto = TOUCH && !st.set.gfxUser && !DEBUG; if (auto && st.set.gfx !== st.set.gfxTop) { st.set.gfx = st.set.gfxTop; setupPost(); applySky() } // gfxTop: what this phone could hold last time
   const speed = () => { draw(1); let b = draw(1); if (b < 60) for (let i = 0; i < 4; i++) b = Math.min(b, draw(3)); return b }; draw(1); hid.forEach(o => { o.frustumCulled = true }); keepShaders();
   if (auto) { if (st.set.gfx === 'high' && speed() > 19) { st.set.gfx = 'mid'; setupPost(); applySky() } if (st.set.gfx === 'mid' && speed() > 24) { st.set.gfx = 'low'; setupPost(); applySky(); draw(1) } } keepShaders();
   try { if (!MS) buildMetro(); view.scene = MS; view.cam = MC2; MC2.position.set(3, 2.4, 6.4); MC2.lookAt(-4, 1.8, -2); MT.train.position.x = 0; MT.tun.visible = true; draw(1); MT.tun.visible = false; MT.train.position.x = 60 } finally { view.scene = view.cam = null }
   warmStage(draw); wasGfx = gfxLevel;
-  S.remove(g); geo.dispose(); mats.forEach(m => m.dispose());
+  WF.clear(); S.remove(g); geo.dispose(); mats.forEach(m => m.dispose());
 }
 let frozen = false; // tests stop the clock and call step() themselves
 /* One error must never stop the game: it is noted (Settings shows the last one), a running show is closed, play goes on. */
@@ -142,7 +143,7 @@ function start(data) {
     awayHtml = `<p class="big">+$${fmt(g)}</p><p>While you were away for ${fmtH(away)}, your workers earned money at ${Math.round(rate * 100)}% speed${found.some(Boolean) ? ' and found ' + [found[0] && found[0] + ' green', found[1] && found[1] + ' golden', found[2] && found[2] + ' diamond'].filter(Boolean).join(', ') + ' clovers' : ''}.</p><button class="btn lime" data-act="close">Back to work</button>`; setTimeout(() => openPanel('away'), 500)
   }
   if (!st.daily.last && st.daily.day === 0 && st.deals === 0) { grant(DAILY[0][1]); st.daily.day = 1; st.daily.last = today() } // progress never starts at zero
-  restock(); syncDesks(); drawAll(); fit(); updAura();
+  restock(); if (moreDesks) { bestPlace(false); setTimeout(() => hugoPop('New: every floor comes with ' + FREE_DESKS + ' free desks. Your team already sits there!', 8), 2500) } else syncDesks(); drawAll(); fit(); updAura();
   if (ok3d) { try { warmUp() } catch (err) { console.error(err) } $('#load').hidden = true; if (!hadSave && STANDALONE && IPHONE) setTimeout(() => openPanel('move'), 700); last = performance.now(); kick() }
 }
 if (DEBUG) window.__ir = { T, get S() { return S }, makeAvatar, workerAvatar, townie, animAvatar, playAct, setJob, step, doDeal, openPanel, closePanel, keys, freeze: v => { frozen = v }, get anims() { return anims.length }, get cur() { return cur }, get news() { return news }, startNews, teamReact, doEmote, say, get PLY() { return PLY }, jump: () => { P.buf = .12 }, get runners() { return runners }, get COL() { return COL }, groundAt, applyPose, sampleClip, CLIP, get pAv() { return pAv }, get deskVis() { return deskVis }, teleport, P, applySky, doIPO, get cine() { return cine }, get fx() { return fxMode }, lootFx, dropPackage, rideSubway, rideElevator, get floor() { return curFloor }, rebuild: () => { buildPlayerBuilding(); buildDesks(); buildDecor() }, camAt: (a, b2) => { cine = a ? { cp: new T.Vector3(...a), lp: new T.Vector3(...b2), cut: true, drift: 0 } : null }, get busy() { return busy || PU.on }, PU, get dbg() { return { lamps: LAMPS.length, pool: poolMat && poolMat.opacity, halo: haloMat && haloMat.opacity, dayF, dyn: dynL.map(l => +l.intensity.toFixed(1)), ol: officeLight && officeLight.intensity, calls: R.info.render.calls } }, get st() { return st }, setYaw: v => yaw = v, setPitch: v => pitch = v, setDist: v => { dist = camD = v }, info: () => ({ calls: R.info.render.calls, tris: R.info.render.triangles, geos: R.info.memory.geometries, tex: R.info.memory.textures }) };

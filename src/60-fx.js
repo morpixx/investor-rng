@@ -24,6 +24,10 @@ const SFX = {
   jump: () => tone(300, .12, 'sine', .05, 0, 620), land: () => tone(140, .08, 'triangle', .06), no: () => tone(180, .15, 'square', .04), news: () => { tone(880, .12, 'triangle', .07); tone(660, .18, 'triangle', .07, .12); tone(990, .25, 'triangle', .07, .26) }, whoosh: () => tone(900, .3, 'sine', .05, 0, 200),
   step: k => { const f = 330 * Math.pow(2, k / 5); tone(f, .16, 'triangle', .11); tone(f * 2, .1, 'square', .025); noise(.05, 1800, .1) }, rattle: () => { for (let i = 0; i < 5; i++) noise(.04, 900 + i * 120, .16, 'bandpass', i * .07) }, riser: () => { noise(.62, 1400, .12); tone(180, .62, 'sawtooth', .035, 0, 720) },
   dark: () => { tone(420, .55, 'sawtooth', .07, 0, 32); tone(120, .5, 'sine', .2, 0, 30); noise(.3, 500, .16, 'lowpass') }, heart: i => { tone(62 + i * 5, .2, 'sine', .42, 0, 34); tone(54 + i * 5, .26, 'sine', .34, .15, 30); noise(.09, 260, .2, 'lowpass'); tone(660 + i * 130, .5, 'triangle', .03 + i * .008) },
+  tick: i => { noise(.03, 3400, .3, 'highpass'); tone(i % 2 ? 1500 : 1900, .04, 'square', .05); tone(120, .07, 'sine', .16, 0, 60) }, toll: () => [98, 196, 294, 392, 523].forEach((f, i) => tone(f, 2.6 - i * .3, 'sine', .22 / (i * .6 + 1))),
+  clunk: i => { noise(.12, 500, .4, 'lowpass'); tone(92 + i * 8, .28, 'square', .06, 0, 40); tone(60, .25, 'sine', .35, 0, 32); noise(.5, 5200, .03, 'highpass', .05) }, lock: i => { noise(.06, 2600, .35); tone(180 + i * 50, .12, 'square', .07, 0, 70); tone(880 + i * 220, .35, 'triangle', .05, .02) },
+  choir: i => [[262, 330, 392], [294, 370, 440], [349, 440, 523, 698]][i].forEach((f, j) => { tone(f, 1.5, 'triangle', .07, j * .02); tone(f * 2, 1.2, 'sine', .035, .05 + j * .02) }), gong: i => { tone(58 - i * 3, 1.2, 'sine', .38, 0, 34); tone(233 - i * 12, .9, 'triangle', .05, 0, 120); noise(.7, 700 + i * 200, .09) },
+  emerge: d => { tone(55, d, 'sine', .001, 0, 58); [[65.4, 0], [98, .18], [130.8, .36], [196, .54], [261.6, .7]].forEach(([f, q], i) => { const l = d * (1 - q); tone(f, l, 'sawtooth', .016 + i * .004, d * q, f * 1.01); tone(f * 2, l, 'sine', .05, d * q) }); [0, .28, .52, .72, .87].forEach((q, i) => { tone(60 + i * 4, .24, 'sine', .3 + i * .04, d * q, 32); noise(.09, 260, .12, 'lowpass', d * q) }); noise(d * .5, 1800, .05, 'bandpass', d * .5) },
   quake: () => { for (let i = 0; i < 9; i++) noise(.12, 240 + i * 40, .16 + i * .02, 'lowpass', i * .085); tone(70, .8, 'sawtooth', .07, 0, 300); tone(240, .8, 'triangle', .05, 0, 1500); noise(.8, 2200, .1) }, boom: () => { tone(110, .9, 'sine', .5, 0, 26); noise(.7, 420, .42, 'lowpass'); noise(.35, 3000, .14, 'highpass') },
   burst: t => { noise(.45, t >= 5 ? 700 : 1600, .3, 'lowpass'); tone(90, .35, 'sine', .22, 0, 40); [1, 1.25, 1.5, 2].slice(0, t >= 5 ? 4 : t >= 3 ? 3 : 2).forEach((m, i) => tone(523 * m, .5 + t * .06, 'triangle', .08, i * .03)) },
   merge: s => { const f = 660 * Math.pow(1.19, s); tone(f, .09, 'triangle', .09); tone(f * 1.5, .22, 'triangle', .09, .07) },
@@ -62,24 +66,29 @@ function anim(f) { anims.push({ t: 0, f }) }
 const easeOutBack = x => 1 + 2.7 * Math.pow(x - 1, 3) + 1.7 * Math.pow(x - 1, 2);
 const easeOutBounce = x => { const n = 7.5625, d = 2.75; if (x < 1 / d) return n * x * x; if (x < 2 / d) return n * (x -= 1.5 / d) * x + .75; if (x < 2.5 / d) return n * (x -= 2.25 / d) * x + .9375; return n * (x -= 2.625 / d) * x + .984375 };
 function popAt(x, y, z, col, txt, w) { const s = tagSprite(txt, col, w || 2.2); s.position.set(x, y, z); S.add(s); anim(tt => { s.position.y = y + tt * 1.1; s.material.opacity = Math.max(0, 1 - tt / 1.8); if (tt > 1.8) { S.remove(s); s.material.map.dispose(); s.material.dispose(); return false } }) }
-function dust(x, y, z, n) {
-  const one = n === 1, k = one ? 2 : n;
-  for (let i = 0; i < k; i++) { const s = sprite(TX.puff, .2, .2, { opacity: .5, color: 0xE9DDC8 }), a = Math.random() * 6.28, v = one ? .5 : rnd(1.4, 2.6), big = one ? rnd(.22, .32) : rnd(.4, .65), life = one ? .4 : .55; s.position.set(x + rnd(-.12, .12), y + .1, z + rnd(-.12, .12)); S.add(s); const vx = Math.cos(a) * v, vz = Math.sin(a) * v;
-    anim((tt, dt) => { const q = Math.min(1, tt / life), slow = Math.exp(-tt * 5); s.position.x += vx * dt * slow; s.position.z += vz * dt * slow; s.position.y += dt * .5; const w = big * (.4 + .9 * Math.sqrt(q)); s.scale.set(w, w, 1); s.material.opacity = .5 * (1 - q) * (1 - q); if (q >= 1) { S.remove(s); s.material.dispose(); return false } }) }
+function dust(x, y, z, n) { // light dust, one soft puff per step
+  const one = n === 1, k = one ? 2 : n + 2, c = 0xE9DDC8; for (let i = 0; i < k; i++) { const a = Math.random() * 6.28, v = one ? .7 : rnd(1.6, 3); wfx().add({ k: FK.smoke, p: fxU.set(x + rnd(-.12, .12), y + .12, z + rnd(-.12, .12)), v: fxV.set(Math.cos(a) * v, rnd(.3, .8), Math.sin(a) * v), c, s0: one ? .07 : .12, s1: one ? .2 : rnd(.28, .42), l: one ? .4 : .6, dr: 5, r: rnd(0, 6), a: .55, add: 0, fo: .2 }) }
 }
 let coinT = 0;
-function coinPop(x, z) { const s = sprite(TX.coin, .55, .55); s.position.set(x, 3.0, z); S.add(s); anim(tt => { s.position.y = 3 + tt * .9; s.material.opacity = Math.max(0, 1 - tt / 1.2); if (tt > 1.2) { S.remove(s); s.material.dispose(); return false } }) }
-function burst(at, L, col) {
-  const n = [6, 10, 16, 26, 34][L];
-  for (let i = 0; i < n; i++) {
-    const bill = i % 3 !== 2, m = new T.Mesh(bill ? new T.PlaneGeometry(.44, .22) : new T.OctahedronGeometry(.1), new T.MeshBasicMaterial({ color: bill ? 0x6FCB5A : (col || 0xFFD24A), side: T.DoubleSide, transparent: true, toneMapped: bill }));
-    m.position.copy(at); S.add(m); const v = new T.Vector3(rnd(-2, 2), rnd(2, 5), rnd(-2, 2)), r = new T.Vector3(rnd(0, 6), rnd(0, 6), rnd(0, 6));
-    anim((tt, dt) => { v.y -= 6 * dt; m.position.addScaledVector(v, dt); m.rotation.x += r.x * dt; m.rotation.y += r.y * dt; m.material.opacity = Math.max(0, 1 - tt / 1.7); if (tt > 1.7) { S.remove(m); m.geometry.dispose(); m.material.dispose(); return false } })
-  }
+// a worker at a desk found a clover: they jump up, it glows, and it flies to the counter
+const clvSvg = c => `<svg viewBox="0 0 24 24" fill="${c}"><circle cx="8" cy="8" r="4.4"/><circle cx="16" cy="8" r="4.4"/><circle cx="8" cy="16" r="4.4"/><circle cx="16" cy="16" r="4.4"/></svg>`;
+function cloverFx(i, j) {
+  const s = deskSlots[i], v = deskVis[i], c = CLV[j]; if (!ok3d || !s || s.fl !== curFloor || view.scene) return; const at = new T.Vector3(s.wx, s.wy + 2.6, s.wz); wfx().ring(at, c[2], 1.1 + j * .6); wfx().rise(at, c[2], 14 + j * 14, .9); wfx().sparks(at, c[2], 10 + j * 14, .6 + j * .25); if (v && !v.hold) { v.av.mood = 'happy'; v.av.moodT = 3; playAct(v.av, 'raise', { sp: 1.1 }) }
+  if (cur || cine || PU.on) return; const q = at.clone().project(cam); if (q.z > 1 || Math.abs(q.x) > 1 || Math.abs(q.y) > 1) return; const t = $('#clovers .cl[data-cl="' + c[0] + '"]') || $('#clovers'); hudFly('item', clvSvg(c[2]), (q.x * .5 + .5) * app.clientWidth, (.5 - q.y * .5) * app.clientHeight, t, .5, .5)
 }
-function sparks(at, col, n) { for (let i = 0; i < (n || 18); i++) { const s = sprite(TX.puff, .35, .35, { color: col, blending: T.AdditiveBlending }); s.position.copy(at); S.add(s); const v = new T.Vector3(rnd(-1, 1), rnd(-.3, 1), rnd(-1, 1)).normalize().multiplyScalar(rnd(3, 7)); anim((tt, dt) => { v.y -= 9 * dt; s.position.addScaledVector(v, dt); s.material.opacity = Math.max(0, 1 - tt / .8); if (tt > .8) { S.remove(s); s.material.dispose(); return false } }) } }
-function fireworks(sec) { let t = 0, nx = 0; const cols = [0xFF4F8B, 0xFFD24A, 0x22D3FF, 0x7EE33E, 0xA24CFF, 0xFFFFFF]; anim((tt, dt) => { t += dt; if (t > nx) { nx = t + rnd(.25, .5); const at = new T.Vector3(rnd(-20, 20), rnd(24, 40), rnd(-12, 12)), c = pick(cols); SFX.pop(); for (let i = 0; i < 34; i++) { const s = sprite(TX.puff, .9, .9, { color: c, blending: T.AdditiveBlending, fog: false }); s.position.copy(at); S.add(s); const v = new T.Vector3(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).normalize().multiplyScalar(rnd(7, 10)); anim((q, d2) => { v.multiplyScalar(1 - d2 * 1.4); v.y -= 3 * d2; s.position.addScaledVector(v, d2); s.material.opacity = Math.max(0, 1 - q / 1.5); if (q > 1.5) { S.remove(s); s.material.dispose(); return false } }) } } return tt < sec }) }
-function ringBell() { const b = bellG.userData.bell; anim(tt => { b.rotation.z = Math.sin(tt * 14) * .55 * Math.max(0, 1 - tt / 1.8); return tt < 1.8 }); burst(new T.Vector3(9.4, 4, 0), 4); shake = .3 }
+function coinPop(x, z) { const s = sprite(TX.coin, .55, .55); s.position.set(x, 3.0, z); S.add(s); anim(tt => { s.position.y = 3 + tt * .9; s.material.opacity = Math.max(0, 1 - tt / 1.2); if (tt > 1.2) { S.remove(s); s.material.dispose(); return false } }) }
+function burst(at, L, col) { // a deal at the table: notes and sparks, stronger for rarer workers
+  const n = [5, 9, 14, 22, 30][L], c = col || 0xFFD24A, P = .55 + L * .16; if (L > 0) wfx().ring(at, c, 1 + L * .55); if (L > 1) wfx().hit(at, c, .45 + L * .2, { smoke: 0 }); else wfx().sparks(at, c, 5 + L * 5, .5 + L * .15);
+  wfx().cubes(at, 0x6FCB5A, n, P, { h: .5, l: 1.5, g: 5, dr: 1.4 })
+}
+function sparks(at, col, n) { n = n || 18; wfx().ring(at, col, .6 + n * .03); wfx().sparks(at, col, Math.round(n * .7), .45 + n * .012); wfx().cubes(at, col, Math.round(n * .3), .6) }
+function fireworks(sec) {
+  let t = 0, nx = 0; const cols = [0xFF4F8B, 0xFFD24A, 0x22D3FF, 0x7EE33E, 0xA24CFF, 0xFFFFFF];
+  anim((tt, dt) => { t += dt; if (t > nx) { nx = t + rnd(.3, .55); const at = new T.Vector3(rnd(-20, 20), rnd(24, 40), rnd(-12, 12)), c = pick(cols), c2 = pick(cols); SFX.pop(); wfx().add({ k: FK.star, p: at, s0: 5, s1: 6, l: .1, b: 1.6 });
+      for (let i = 0; i < 46; i++) { const y = 1 - 2 * (i + .5) / 46, q = Math.sqrt(1 - y * y), a = i * 2.4, s = rnd(13, 16); wfx().add({ k: i % 3 ? FK.streak : FK.glow, o: i % 3 ? 1 : 0, p: at, v: fxV.set(Math.cos(a) * q * s, y * s, Math.sin(a) * q * s), c, c1: c2, s0: i % 3 ? .12 : .5, s1: .04, h: 8, l: rnd(1.1, 1.6), dr: 1.7, g: 4, b: 1.6, fo: .5, e: 'i' }) } }
+    return t < sec })
+}
+function ringBell() { const b = bellG.userData.bell; anim(tt => { b.rotation.z = Math.sin(tt * 14) * .55 * Math.max(0, 1 - tt / 1.8); return tt < 1.8 }); burst(new T.Vector3(9.4, 4, 0), 4); WSH.add(.5) }
 function fadeFlash() { const f = $('#flash'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on') }
 const toScreen = v => { const p = v.clone().project(cam); return [(p.x + 1) / 2 * app.clientWidth, (1 - p.y) / 2 * app.clientHeight] };
 
@@ -133,6 +142,28 @@ function lootFx(item) { if (lootOn) { if (lootQ.length < 1) lootQ.push(item); re
   setTimeout(() => { d.remove(); lootOn = false; if (lootQ.length && !cur) lootFx(lootQ.shift()); else lootQ.length = 0 }, big ? 2300 : 1900);
 }
 function hideLoot() { document.querySelectorAll('#fxl .loot, #fxl .fly.item').forEach(e => e.remove()); lootOn = false; lootQ.length = 0 }
+
+/* ---------- every deal of the team: the case flips open and the new workers pop out as cards ---------- */
+const CARDT = new Map(), CARDQ = []; let apB = false, apS = null;
+function cardArt(k, tex) { // one worker card: rarity frame, portrait, name
+  const { u, m } = parseK(k), g = tex.image.getContext('2d'), TT = TIERS[u.t], c = TT.c === '#2B2F3A' ? '#3A3F52' : TT.c, rr = (x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, r) }; g.clearRect(0, 0, 192, 240);
+  const gr = g.createLinearGradient(0, 0, 0, 240); gr.addColorStop(0, '#' + new T.Color(c).lerp(fxW, .35).getHexString()); gr.addColorStop(1, c); g.fillStyle = m ? ['', '#FFC928', '#9BEAFF', '#FF6BE6'][m] : '#fff'; rr(4, 4, 184, 232, 26); g.fill(); g.fillStyle = gr; rr(13, 13, 166, 214, 18); g.fill();
+  const f = FACE.get(u.id + '|' + m); if (f) { g.save(); rr(22, 22, 148, 148, 14); g.clip(); g.drawImage(f, 22, 22, 148, 148); g.restore() } g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = '700 21px Fredoka, "Trebuchet MS", sans-serif'; const w = u.name.split(' '); let a = '', b = ''; w.forEach(x => { if (!b && g.measureText(a + ' ' + x).width < 156) a = (a + ' ' + x).trim(); else b = (b + ' ' + x).trim() }); if (b) { g.fillText(a, 96, 194, 158); g.fillText(b, 96, 217, 158) } else g.fillText(a, 96, 206, 158); tex.needsUpdate = true
+}
+function cardTex(k) { const p = k.split('|'), id = p[0] + '|' + p[1]; let t = CARDT.get(id); if (t) return t; if (CARDT.size > 70) { const o = CARDT.keys().next().value; CARDT.get(o).dispose(); CARDT.delete(o) } const c = document.createElement('canvas'); c.width = 192; c.height = 240; t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; CARDT.set(id, t); cardArt(k, t); if (!FACE.has(id)) CARDQ.push(k); return t }
+function cardsTick() { if (!CARDQ.length) return; const k = CARDQ.shift(), p = k.split('|'), id = p[0] + '|' + p[1], t = CARDT.get(id); if (!t) return; if (!FACE.has(id)) { const f = faceShot(id); if (f) FACE.set(id, f) } cardArt(k, t) }
+function autoPop(r) {
+  if (!ok3d || apB || busy || curFloor || cine || PU.on || view.scene) return; const [tx, tz] = toW(myPlot, 0, TABLE_Z); if (Math.hypot(P.x - tx, P.z - tz) > 26) return;
+  if (!apS) apS = Array.from({ length: 5 }, () => { const s = sprite(TX.glow, 1, 1, { toneMapped: false }); s.visible = false; s.renderOrder = 7; S.add(s); return s });
+  const L = r.all.slice().sort((a, b) => b.u.t - a.u.t).slice(0, 5), n = L.length, t = r.best.u.t, col = TIERS[t].c === '#2B2F3A' ? '#FFD24A' : TIERS[t].c, cl = clamp(coolNow() * .95, .75, 1.5), sg = myPlot.rot ? -1 : 1, at = new T.Vector3(tx, 1.75, tz); apB = true; SFX.pop();
+  const dx = at.x - cam.position.x, dz = at.z - cam.position.z, dl = Math.hypot(dx, dz) || 1, rx = -dz / dl, rz = dx / dl, big = t >= 4; wfx().ring(at, col, big ? 1.5 : .8); wfx().sparks(at, col, 4 + t * 3, .35 + t * .06); wfx().rise(at, col, 4 + t * 2, .7, { v: new T.Vector3(0, 2.6, 0) });
+  L.forEach((e, i) => { const s = apS[i]; s.material.map = cardTex(e.k); s.material.opacity = 1; s.visible = true });
+  const off = () => { apS.forEach(s => { s.visible = false }); if (!busy) lid.rotation.x = 0; apB = false };
+  anim(tt => { if (busy || cine || PU.on || curFloor) { off(); return false } const p = tt / cl; if (p >= 1) { off(); return false }
+    lid.rotation.x = -1.5 * (p < .75 ? easeOutBack(Math.min(1, tt / .16)) : Math.max(0, 1 - (p - .75) / .2));
+    for (let i = 0; i < n; i++) { const s = apS[i], q = clamp((tt - .05 - i * .03) / .3, 0, 1), e = easeOutBack(q), slot = n === 1 ? 0 : (i % 2 ? 1 : -1) * Math.ceil(i / 2), out = clamp((p - .72) / .28, 0, 1), k = (i ? 1.02 : 1.34) * (big && !i ? 1.18 : 1) * (.15 + .85 * e) * (1 - out * .5), x = slot * 1.32 * e; s.position.set(at.x + rx * x, at.y + .3 + 1.75 * e - Math.abs(slot) * .2 * e + out * out * 1.1, at.z + rz * x); s.scale.set(k, k * 1.25, 1); s.material.rotation = -slot * .1 * e; s.material.opacity = 1 - out }
+  })
+}
 
 /* ---------- deal reveal: briefcase drops, locks click, the chart arrow rises ---------- */
 const revQ = [];

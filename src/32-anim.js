@@ -98,6 +98,9 @@ bake('wave', 1.7, 48, false, 0, (p, u) => {
   setJ(p, RUA, -.2 * e, 0, -.1 - 2.45 * e); setJ(p, RLA, -.24 * (1 - e), 0, (-.35 + w * .55) * e); setJ(p, RH, 0, 0, w * .25); setJ(p, LUA, .06 + .1 * e, 0, .1 + .14 * e); setJ(p, LLA, -.2 - .3 * e, 0, 0);
   setJ(p, LUL, -.02, .14, .03 - .05 * e); setJ(p, RUL, -.02, -.14, -.03 - .05 * e); setJ(p, LF, 0, 0, 0); p[0] = .03 * e; return hop * .03;
 });
+bake('power', 2.4, 48, true, 0, (p, u) => { // feet apart, fists down, chest out: a strong outline
+  const b = Math.sin(u * TAU), t = Math.sin(u * TAU * 6) * .012; setJ(p, UT, -.14 + b * .03, 0, t); setJ(p, HD, .1 - b * .05, 0, 0); [[LUA, LLA, LUL, LLL, LF, 1], [RUA, RLA, RUL, RLL, RF, -1]].forEach(([a, f, h, k, o, s]) => { setJ(p, a, .1, 0, s * (.62 + b * .04) + t); setJ(p, f, -.75, 0, -s * .35); setJ(p, h, -.12, s * .3, s * .3); setJ(p, k, .16, 0, 0); setJ(p, o, -.04, 0, -s * .28) });
+});
 bake('cheer', 1.8, 54, false, 0, (p, u) => {
   const e = smooth(u / .12) * smooth((1 - u) / .15), h = Math.sin(clamp((u - .1) / .72, 0, 1) * Math.PI * 3), up = Math.abs(h) * e, k = (1 - Math.abs(h)) * e; setJ(p, UT, .16 * k - .1 * up, 0, 0); setJ(p, HD, -.24 * up, 0, 0);
   [[LUA, LLA, 1], [RUA, RLA, -1]].forEach(([a, b, sd]) => { setJ(p, a, .06 - 2.6 * e - .25 * up, 0, sd * (.1 + .25 * e)); setJ(p, b, -.2 - 1.25 * k, 0, 0) });

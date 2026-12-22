@@ -1,7 +1,7 @@
 /* ================= STATE ================= */
 const KEY = 'investor-rng-v2';
 const fresh = () => ({
-  v: 2, tv: 2, mapv: 2, visited: false, cash: 0, earned: 0, deals: 0, play: 0, best: 0, ipo: 0, shares: 0,
+  v: 2, tv: 2, mapv: 2, bal: 2, goal0: 0, visited: false, cash: 0, earned: 0, deals: 0, play: 0, best: 0, ipo: 0, shares: 0,
   up: { auto: 0, luck: 0, speed: 0, desks: 0, multi: 0, pity: 0, item: 0, off: 0 },
   sup: { inc: 0, clover: 0, mut: 0, start: 0 },
   inv: {}, locks: {}, desks: [], idx: {}, feed: [],
@@ -30,20 +30,22 @@ function tidy(d) {
   const okKey = k => { const [a, b, c] = String(k).split('|'); return !!UNITS[+a] && !!MUT[+b] && +c >= 0 && +c <= 3 };
   if (o.inv) Object.keys(o.inv).forEach(k => { if (!okKey(k) || !(o.inv[k] > 0)) delete o.inv[k]; else o.inv[k] = Math.floor(o.inv[k]) });
   if (o.desks) o.desks = o.desks.filter(okKey); if (o.feed) o.feed = o.feed.filter(e => Array.isArray(e) && (TIERS[e[0]] || /^#[0-9a-f]{6}$/i.test(e[0])) && typeof e[1] === 'string');
-  if (o.up) UPG.forEach(u => { if (u.id in o.up) o.up[u.id] = clamp(Math.floor(o.up[u.id]), 0, u.max) }); if (o.sup) SUPG.forEach(u => { if (u.id in o.sup) o.sup[u.id] = clamp(Math.floor(o.sup[u.id]), 0, u.max) });
+  if (o.up) UPG.forEach(u => { if (u.id in o.up) o.up[u.id] = clamp(Math.floor(o.up[u.id]), 0, u.id === 'desks' ? 999 : u.max) }); if (o.sup) SUPG.forEach(u => { if (u.id in o.sup) o.sup[u.id] = clamp(Math.floor(o.sup[u.id]), 0, u.max) });
   ['cash', 'earned', 'deals', 'ipo', 'shares', 'tut'].forEach(k => { if (k in o) o[k] = Math.max(0, o[k]) }); if (o.ipo) o.ipo = Math.floor(o.ipo); if (o.last > Date.now()) o.last = Date.now();
   if (o.pos && !(Array.isArray(o.pos) && o.pos.length === 3 && o.pos.every(v => typeof v === 'number' && Math.abs(v) < 500))) o.pos = null;
   return o;
 }
 const BAK = KEY + '-bak', SID = Math.random().toString(36).slice(2); // SID: which open page wrote the save
-let noSave = false, hadSave = false, saveBad = false;
+let moreDesks = false, noSave = false, hadSave = false, saveBad = false;
 const readSave = k => { try { return tidy(JSON.parse(localStorage.getItem(k) || 'null')) } catch (e) { return null } };
 function load(data) {
   const d = tidy(data) || readSave(KEY) || readSave(BAK); if (!d) return; hadSave = true;
   const f = fresh(); st = Object.assign(f, d);
   ['up', 'sup', 'items', 'cl', 'boost', 'daily', 'q', 'set', 'stats', 'charms', 'gp'].forEach(k => st[k] = Object.assign(fresh()[k], d[k] || {}));
+  st.up.desks = Math.min(st.up.desks, UPG.find(u => u.id === 'desks').max); // only now: the room for desks depends on the loaded IPO
   if (d.mapv !== 2) { st.mapv = 2; st.pos = null } // the map changed: start at your office
   if (!d.tv) { st.tv = 2; st.tut = d.tut >= 6 ? TDONE : Math.min(d.tut || 0, 2) } // saves from the first prototype
+  if (d.bal !== 2) { st.bal = 2; moreDesks = floorsFor(st.ipo) > 0; st.goal0 = st.ipo || st.earned > 1e6 ? 5e8 * Math.pow(12, st.ipo) : 0 } // harder from the next office on
   if (typeof d.set?.sound === 'boolean' && !d.set.sound) { st.set.mus = 0; st.set.sfx = 0 }
   try { localStorage.setItem(BAK, JSON.stringify(st)) } catch (e) { } // second copy, used when the first one is damaged
 }
@@ -66,20 +68,25 @@ function takeSave(d) { d.last = Date.now(); try { save(); localStorage.setItem(B
 /* ================= FORMULAS ================= */
 const keyOf = (id, m, s) => id + '|' + m + '|' + (s || 0);
 const parseK = k => { const [a, b, c] = k.split('|'); return { u: UNITS[+a], m: +b, s: +(c || 0) } };
-// money upgrade prices grow with each level and ×12 with every IPO (like the IPO goal), so every new office is a real new run
-const IPO_PRICE = 12;
+// money upgrade prices grow with each level and ×18 with every IPO (like the IPO goal), so every new office is a real new run
+const IPO_PRICE = 18;
 // desks get cheaper per level after level k (f2), so the upper floors of the big towers can still be filled
 const cost = u => { const l = st.up[u.id], g = u.k ? Math.pow(u.f, Math.min(l, u.k)) * Math.pow(u.f2, Math.max(0, l - u.k)) : Math.pow(u.f, l); return Math.ceil(u.b * g * Math.pow(IPO_PRICE, st.ipo)) };
 const scost = u => Math.ceil(u.b * Math.pow(u.f, st.sup[u.id]));
 const caseIdx = () => { let c = 0; CASES.forEach((x, i) => { if (st.ipo >= x.at) c = i }); return c };
-// desks: 12 in the lobby, 8 on every upper floor. More floors come with every IPO, so the building limits your desks
-const LOBBY_DESKS = 12, PER_FLOOR = 8;
-const deskBase = () => 5 + (st.gp.desks5 ? 5 : 0);
+// desks: 12 in the lobby, 8 on every upper floor. Every IPO adds a floor, and FREE_DESKS of its desks are ready at once
+const LOBBY_DESKS = 12, PER_FLOOR = 8, FREE_DESKS = 4;
+const lobbyBase = () => 5 + (st.gp.desks5 ? 5 : 0), deskBase = () => lobbyBase() + FREE_DESKS * floorsFor(st.ipo);
+// the order desks open: first the start desks in the lobby, then the free ones of every floor, then the ones you buy, bottom to top
+let dOrd = null, dOrdK = ''; function deskOrder() {
+  const b = lobbyBase(), F = floorsFor(st.ipo), key = b + '|' + F; if (key === dOrdK) return dOrd; const o = []; for (let j = 0; j < b; j++) o.push([0, j]); for (let f = 1; f <= F; f++) for (let j = 0; j < FREE_DESKS; j++) o.push([f, j]);
+  for (let j = b; j < LOBBY_DESKS; j++) o.push([0, j]); for (let f = 1; f <= F; f++) for (let j = FREE_DESKS; j < PER_FLOOR; j++) o.push([f, j]); dOrdK = key; return dOrd = o
+}
 const deskCap = (ipo = st.ipo) => LOBBY_DESKS + PER_FLOOR * floorsFor(ipo);
 const deskN = () => Math.min(deskCap(), deskBase() + st.up.desks);
-// balance from a simulation with these rules: a perfect player reaches IPO 1 after ~9 min, IPO 2 after ~25, IPO 3 after ~1 h; most people need about twice as long
-const IPO_BASE = 5e8, IPO_STEP = 12;
-const ipoReq = () => IPO_BASE * Math.pow(IPO_STEP, st.ipo);
+// balance from a simulation with these rules : a perfect player reaches IPO 1 after ~15 min, IPO 2 after ~45, IPO 3 after ~2 h, most people need about twice as long
+const IPO_BASE = 2.5e9, IPO_STEP = 18;
+const ipoReq = () => { const r = IPO_BASE * Math.pow(IPO_STEP, st.ipo); return st.goal0 > 0 ? Math.min(r, st.goal0) : r }; // goal0: a run that was started with the old, lower goal keeps it
 const charmSlots = () => 1 + (st.ipo >= 3 ? 1 : 0) + (st.gp.charm ? 1 : 0);
 const deskKeys = () => st.desks.slice(0, deskN());
 const onDeskId = id => deskKeys().some(k => +k.split('|')[0] === id);
@@ -176,14 +183,14 @@ function doDeal(manual) {
     st.feed.unshift([t, u.name]); const e = { u, m, isNew: out.isNew, k: out.k, sold: out.sold || 0 }; all.push(e); if (!best || t > best.u.t || (t === best.u.t && m > best.m)) best = e
   });
   st.feed.length = Math.min(st.feed.length, 3);
-  let item = null; if (Math.random() < .05 + .01 * st.up.item) { let tot = 0; DROPS.forEach(d => tot += d[1]); let r = Math.random() * tot; item = 'lucky'; for (const d of DROPS) { r -= d[1]; if (r <= 0) { item = d[0]; break } } st.items[item]++ }
+  let item = null; if (Math.random() < itemP(st.up.item)) { let tot = 0; DROPS.forEach(d => tot += d[1]); let r = Math.random() * tot; item = 'lucky'; for (const d of DROPS) { r -= d[1]; if (r <= 0) { item = d[0]; break } } st.items[item]++ }
   st.deals += n; qProg('deals', n); cool = coolNow();
   if (onDeskId(13) && Math.random() < .05) { cool = 0; deskPop(deskIndexOfId(13), '#E8732C', 'Free deal!') }
   syncDesks();
   const r = { best, all, item, deskI: best.sold ? -1 : holdDesk(best.k) }, stage = pullWanted(r, manual), show = stage || (best.u.t >= st.set.anim && !st.set.skip && !curFloor);
-  if (stage) { if (PU.on) { if (PU.q.length < 2) PU.q.push(r); else releaseDesk(r.deskI) } else pullStart(r) } else if (show) { SFX.deal(); queueReveal(r) }
+  if (stage) { if (PU.on) { if (PU.q.length < 2) PU.q.push(r); else releaseDesk(r.deskI) } else pullStart(r) } else if (!manual && pullWorthy(r)) { pullLater(r); if (item) itemGot(item, false) } else if (show) { SFX.deal(); queueReveal(r) }
   else { releaseDesk(r.deskI); if (manual) { showCard(best.u, best.m, best.isNew); SFX.pling(best.u.t); if (best.u.t >= 7 && !st.set.skip) showBan(best.u) } if (item) itemGot(item, manual) }
-  if (stage && !manual) SFX.deal(); else if (ok3d && stage && !curFloor && pAv && P.ground && Math.hypot(P.x - toW(myPlot, 0, TABLE_Z)[0], P.z - toW(myPlot, 0, TABLE_Z)[1]) < 5) playAct(pAv, 'interact', { sp: 1.7 });
+  if (!manual && !stage) autoPop(r); if (stage && !manual) SFX.deal(); else if (ok3d && stage && !curFloor && pAv && P.ground && Math.hypot(P.x - toW(myPlot, 0, TABLE_Z)[0], P.z - toW(myPlot, 0, TABLE_Z)[1]) < 5) playAct(pAv, 'interact', { sp: 1.7 });
   if (st.tut === 0) tutGo(1); if (st.tut === 5 && st.best >= 4) tutGo(6); if (st.tut === 7 && usedClover) tutGo(8);
   checkAch(); drawAll(); return true;
 }
@@ -217,7 +224,7 @@ function equipCharm(c) { const e = st.charms.eq, i = e.indexOf(c); if (i >= 0) e
 function lostItems() { return Object.keys(ITEMS).filter(k => st.items[k] > 0).map(k => st.items[k] + ' ' + ITEMS[k][0]) }
 function doIPO() {
   if (st.cash < ipoReq() || cine) return;
-  const from = district(st.ipo), oldFloors = floorsFor(st.ipo), before = { cs: CASES[caseIdx()], sign: SIGNS[Math.min(st.ipo, 10)], fl: oldFloors, cap: deskCap(), units: totalUnits() }; st.ipo++; st.shares += st.ipo;
+  const from = district(st.ipo), oldFloors = floorsFor(st.ipo), before = { cs: CASES[caseIdx()], sign: SIGNS[Math.min(st.ipo, 10)], fl: oldFloors, cap: deskCap(), units: totalUnits() }; st.ipo++; st.goal0 = 0; st.shares += st.ipo;
   st.cash = st.sup.start ? 5000 * Math.pow(4, st.sup.start - 1) : 0;
   Object.keys(st.up).forEach(k => st.up[k] = 0); Object.keys(st.items).forEach(k => st.items[k] = 0); st.luckyArmed = false;
   st.boost = { coffee: 0, energy: 0, potion: 0, umbrella: 0, star: 0, crash: 0, rush: 0, sl2: 0, sl5: 0, ny: 0 };
@@ -226,10 +233,10 @@ function doIPO() {
   const cs = CASES[caseIdx()], nl = SIGNS[Math.min(st.ipo, 10)], fl = floorsFor(st.ipo);
   ipoDoneHtml = `<p class="big">IPO ${st.ipo} done!</p>
   <div class="row"><div class="grow"><h3>Office</h3><small>${before.sign} → <b>${nl}</b> · ${before.fl} → ${fl} floor${fl === 1 ? '' : 's'}, new interior</small></div></div>
-  ${deskCap() > before.cap ? `<div class="row"><div class="grow"><h3>Room for ${deskCap()} desks</h3><small>Was ${before.cap}. The new floors have ${PER_FLOOR} desks each: buy Desks in Upgrades, then take the elevator in your lobby.</small></div></div>` : ''}
+  ${deskCap() > before.cap ? `<div class="row"><div class="grow"><h3>Room for ${deskCap()} desks</h3><small>Was ${before.cap}. ${FREE_DESKS} desks on the new floor are ready, your team already sits there. The other ${PER_FLOOR - FREE_DESKS} you buy in Upgrades.</small></div><button class="btn aqua" data-act="seefloor">See floor ${fl + 1}</button></div>` : ''}
   <div class="row"><div class="grow"><h3>Briefcase</h3><small>${before.cs.n === cs.n ? cs.n + ' (next one at a later IPO)' : before.cs.n + ' → <b>' + cs.n + '</b> · luck ×' + before.cs.b + ' → ×' + cs.b + ', max ×' + before.cs.cap + ' → ×' + cs.cap}</small></div></div>
   <div class="row"><div class="grow"><h3>+${st.ipo} share${st.ipo > 1 ? 's' : ''}</h3><small>Spend them in Upgrades → Shares: more income, clovers, mutations, start money</small></div><button class="btn gold" data-act="goshares">Spend</button></div>
-  <div class="row"><div class="grow"><h3>Your team stays</h3><small>All ${before.units} workers kept. Your best 5 sit at the desks.</small></div></div>
+  <div class="row"><div class="grow"><h3>Your team stays</h3><small>All ${before.units} workers kept. Your best ${Math.min(deskN(), before.units)} sit at the desks.</small></div></div>
   <div class="row"><div class="grow"><h3>Prices ×${IPO_PRICE}</h3><small>Money upgrades start again, ${IPO_PRICE}× pricier. Next IPO at $${fmt(ipoReq())}.</small></div></div>
   <button class="btn lime" data-act="close">Let's go!</button>`;
   ipoCinematic({ n: st.ipo, moved: district(st.ipo) !== from, grow: fl !== oldFloors });
@@ -254,7 +261,7 @@ function cloverTick() {
   for (let i = 0; i < n; i++) {
     const { u } = parseK(st.desks[i]); const ch = CLCH[u.t];
     for (let j = 2; j >= 0; j--) if (Math.random() < ch[j] * cm) {
-      const c = CLV[j]; st.cl[c[0]]++; if (j === 2) st.stats.dfound++; SFX.clover(j); deskPop(i, c[2], '+1 ' + c[1], j);
+      const c = CLV[j]; st.cl[c[0]]++; if (j === 2) st.stats.dfound++; SFX.clover(j); deskPop(i, c[2], '+1 ' + c[1], j); cloverFx(i, j);
       if (j === 0) toast(u.name + ' found a green clover!', 'lime'); if (j === 1) { st.feed.unshift([c[2], 'Golden clover']); st.feed.length = Math.min(st.feed.length, 3); drawFeed(); toast(u.name + ' found a golden clover!', 'gold') } if (j === 2) showBanText('Server: You found a Diamond clover!');
       break
     }

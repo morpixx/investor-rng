@@ -34,7 +34,7 @@ const runners = [];
 function jumpOut(r, av0) {
   const i = r.deskI, k = r.best.k, L = (x, z) => toW(myPlot, x, z), face0 = myPlot.rot ? Math.PI : 0;
   if (!k || r.best.sold || !ok3d || runners.length >= 4) { if (av0) dropAvatar(av0); releaseDesk(i); return }
-  const slot = i >= 0 && deskSlots[i] && !deskSlots[i].fl ? deskSlots[i] : null, up = !slot && floorsFor(st.ipo) > 0 && deskKeys().indexOf(k) >= LOBBY_DESKS, u = r.best.u;
+  const slot = i >= 0 && deskSlots[i] && !deskSlots[i].fl ? deskSlots[i] : null, up = !slot && floorsFor(st.ipo) > 0 && deskKeys().indexOf(k) >= 0 && slotOf(deskKeys().indexOf(k)).fl > 0, u = r.best.u;
   const sx = (slot ? (slot.x < 0 ? -1 : 1) : pick([-1, 1])) * rnd(1.5, 2), lz = TABLE_Z - 2.2, path = [];
   if (slot) { const ax = Math.abs(slot.x) > 5 ? Math.sign(slot.x) * 5 : 0, sd = Math.sign(ax - slot.x) || 1; path.push([ax, lz], [ax, slot.z - 1], [slot.x + sd * 1.25, slot.z - 1]) } else if (up) path.push([6, lz], [8.6, ELEV.z]);
   const av = av0 || workerAvatar(k), [fx, fz] = L(0, TABLE_Z), [tx, tz] = L(sx, lz), sh = blobShadow(.8); av.g.position.set(fx, 1.7, fz); av.g.scale.setScalar(.3); av.g.rotation.y = face0; S.add(av.g); S.add(sh); const job = { av }; runners.push(job);
