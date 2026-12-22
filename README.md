@@ -26,6 +26,10 @@ The game is split into modules in `src/` (data, state, graphics, animation clips
 
 Add `?debug` to the address for test helpers in the browser console (`window.__ir`).
 
+## Gear
+
+Every worker and every tower rival has a tool of their own (`src/31-gear.js`): from the coffee cannon of the intern and the hacker laptop of the Spreadsheet Nerd to the time spear and the sword of The Megacorp. From Mythic on they wear armour. Gold, Diamond and Rainbow versions colour the whole outfit. At a desk the weapon hangs on the back, in a tower fight it follows the hand.
+
 ## Rival Tower
 
 The second part of the game: your 5 rarest investors against one big rival per floor, 20 floors and then endless ones with better loot the higher you climb. Auto-Invest makes no deals while you are inside. Rules, rivals and loot are in `src/67-tower.js`, the arena, the moves and the fight are in `src/68-battle.js`.

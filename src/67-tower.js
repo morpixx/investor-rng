@@ -28,6 +28,7 @@ const RIVALS = [
   ['The Auditor', 'Energy', { look: 'penguin', fit: 'suit', shirt: '#0F1218', tie: '#FFFFFF', pants: '#0F1218' }, 'Show me your papers.'],
   ['The Chairman', 'Finance', { look: 'crown', fit: 'suit', hair: 'long', hairc: 7, shirt: '#D9A400', tie: '#7A1030', pants: '#7A1030' }, 'So you made it to the top.']
 ];
+const RGEAR = ['Bank Teller', 'Real Estate Agent', 'Call Center Agent', 'Yacht Captain', 'Hedge Fund Shark', 'Oil Baron', 'Spreadsheet Nerd', 'Surf Investor', 'Warehouse Worker', 'Bear Boss', 'Hamster Trader', '@wind', '@cards', '@tower', 'Tech Billionaire Bot', 'Vampire Banker', 'The Whale', 'Compound Interest Wizard', 'Black Hole Bank', 'King Midas']; // what they fight with (31-gear.js)
 const bigFloor = f => f % 5 === 0;
 function rivalAt(f) { const i = (f - 1) % TOP, r = RIVALS[i], n = Math.floor((f - 1) / TOP); return { f, i, name: r[0] + (n ? ' ' + ['II', 'III', 'IV', 'V'][Math.min(n, 4) - 1] : ''), sec: r[1], look: r[2], say: n ? 'Not you again!' : r[3], big: bigFloor(f), pw: rivalPower(f) } }
 // up to floor 20 every rival is 30 % stronger than the one below, in the endless part 6 %

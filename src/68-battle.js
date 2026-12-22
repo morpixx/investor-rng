@@ -84,7 +84,7 @@ function btChart(v) {
   g.font = '900 34px Overpass, Arial'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.textAlign = 'left'; g.fillText(BT.r.name.toUpperCase(), 22, 40, 400); const p = Math.round(L[L.length - 1] * 100); g.textAlign = 'right'; g.fillStyle = p < 50 ? '#FF4A5E' : '#37E07A'; g.fillText(p + '%', W - 22, 40);
   const n = Math.max(14, L.length), w = (W - 40) / n; for (let i = 1; i < L.length; i++) { const y0 = 84 + (1 - L[i - 1]) * 190, y1 = 84 + (1 - L[i]) * 190, dn = L[i] < L[i - 1]; g.fillStyle = dn ? '#FF4A5E' : '#37E07A'; g.fillRect(20 + i * w + w * .42, Math.min(y0, y1) - 9, w * .16, Math.abs(y1 - y0) + 18); g.fillRect(20 + i * w + w * .12, Math.min(y0, y1), w * .76, Math.max(6, Math.abs(y1 - y0))) } BA.ct.needsUpdate = true
 }
-function rivalAvatar(i) { const r = RIVALS[i], o = r[2]; return makeAvatar(Object.assign({ key: 'r' + i, skin: SKINS[(i * 5 + 1) % 6], fit: 'suit', hair: 'side' }, o, { hairc: HAIRC[o.hairc === undefined ? i % 10 : o.hairc] })) }
+function rivalAvatar(i) { const r = RIVALS[i], o = r[2]; return makeAvatar(Object.assign({ key: 'r' + i, gear: RGEAR[i], skin: SKINS[(i * 5 + 1) % 6], fit: 'suit', hair: 'side' }, o, { hairc: HAIRC[o.hairc === undefined ? i % 10 : o.hairc] })) }
 
 /* ---------- start and end ---------- */
 const HOME = [[-2.7, 0], [-3.5, 2.15], [-3.5, -2.15], [-4.9, 3.6], [-4.9, -3.6]], RX = 3.6, OHIT = .72, OLEN = 1.14, RHIT = .99;

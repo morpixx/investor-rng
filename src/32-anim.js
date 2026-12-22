@@ -167,12 +167,14 @@ function animAvatar(av, dt, mode, speed, vy) {
     const c = a.c; sampleClip(c, a.rep && !c.loop ? a.t % c.dur : a.t, TP2); if (a.full) { mixPose(O, 0, TP2, 0, w, TP3, 0, NJ); for (let e = 0; e < 3; e++) TP3[e] = lerp(O[e], TP2[e], w) } else mixPose(O, 0, TP2, 0, w, TP3, UT, LUL);
     if (left <= 0) A.act = null;
   }
+  // a tool in the hand: the arm carries it, unless a big move uses the arms
+  if (av.gear && !av.gear.lo && mode !== 'sit') { const h = (1 - (a ? a.w : 0)) * (A.st === 'move' ? .8 : .94), H_ = holdPose(); if (h > .01) { if (av.gear.r) mixPose(TP3, 0, H_, 0, h, TP3, RUA, RH + 1); if (av.gear.l) mixPose(TP3, 0, H_, 0, h, TP3, LUA, LH + 1) } }
   // live touches
   const F = TP3; let hy = 0, hp = 0; if (av.look) { hy = clamp(av.look[0], -1.15, 1.15); hp = clamp(av.look[1] || 0, -.6, .6) } else if (A.st === 'idle' && A.fd > 0) hy = A.fy;
   const kl = 1 - Math.exp(-dt * 6); A.ly += (hy - A.ly) * kl; A.lp += (hp - A.lp) * kl; if (Math.abs(A.ly) + Math.abs(A.lp) > .004) { turnJ(F, HD, A.lp * .8, A.ly * .72, 0); turnJ(F, UT, A.lp * .12, A.ly * .28, 0) }
   if (mode === 'walk' || Math.abs(A.lean) > .002) { A.lean += (clamp((av.turn || 0) * .035 * Math.min(1, s / 8), -.22, .22) - A.lean) * (1 - Math.exp(-dt * 9)); const ac = clamp(((speed || 0) - A.sp0) / Math.max(dt, .001) * .004, -.16, .16); A.acc += (ac - A.acc) * (1 - Math.exp(-dt * 8)); turnJ(F, LT, A.acc, 0, -A.lean); turnJ(F, HD, 0, 0, A.lean * .5) } A.sp0 = speed || 0;
   if (av.squash > 0) av.squash = Math.max(0, av.squash - dt * 1.6); A.str = lerp(A.str || 0, mode === 'air' ? clamp((vy || 0) * .005, -.03, .1) : 0, 1 - Math.exp(-dt * 14)); const q = av.squash - A.str; av.body.scale.set(1 + q * .6, 1 - q, 1 + q * .6);
-  applyPose(av, F);
+  applyPose(av, F); if (av.gear) gearPose(av, dt, F);
 }
 function applyPose(av, F) { const B = av.bones; B[0].position.set(F[0], JR[0][1] + F[1], F[2]); for (let j = 0; j < NJ; j++) { const o = 3 + j * 4; B[j].quaternion.set(F[o], F[o + 1], F[o + 2], F[o + 3]) } }
 // frees the graphics memory of a character that is not used any more (shared worker geometry stays)

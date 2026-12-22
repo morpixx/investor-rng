@@ -9,7 +9,7 @@ function fillFaces(root) {
 const rivalFace = i => `<canvas class="pf" width="132" height="132" data-p="r${i}" aria-hidden="true"></canvas>`;
 function faceShot(key) {
   const [id, m, off] = key.split('|'), rv = key[0] === 'r' ? +key.slice(1) : -1, u = rv < 0 ? UNITS.find(q => String(q.id) === id) : null; if (!u && !RIVALS[rv]) return null;
-  if (!FS3) { if (!RS) buildPull(); FS3 = new T.Scene(); RS.children.filter(o => o.isLight).forEach(l => { const q = l.clone(); FS3.add(q); if (q.target) FS3.add(q.target) }); FS3.environment = RS.environment; FS3.fog = RS.fog; FCAM = new T.PerspectiveCamera(30, 1, .1, 30); FCAM.position.set(-1, 2.8, 4.1); FCAM.lookAt(0, 2.36, 0); FS3.background = new T.Color() }
+  if (!FS3) { if (!RS) buildPull(); FS3 = new T.Scene(); RS.children.filter(o => o.isLight).forEach(l => { const q = l.clone(); FS3.add(q); if (q.target) FS3.add(q.target) }); FS3.environment = RS.environment; FS3.fog = RS.fog; FCAM = new T.PerspectiveCamera(30, 1, .1, 30); FCAM.position.set(1.15, 2.75, 5.3); FCAM.lookAt(-.14, 2.3, 0); FS3.background = new T.Color() }
   const av = u ? workerAvatar(keyOf(u.id, +m, 0)) : rivalAvatar(rv); av.g.position.set(0, 0, 0); av.g.scale.setScalar(1); av.mood = u ? 'happy' : 'focus'; av.moodT = 2; animAvatar(av, .016, 'idle', 0, 0); FS3.add(av.g);
   FS3.background.set(off ? '#A9BDD0' : u ? TIERS[u.t].c : TSEC[RIVALS[rv][1]]); if (!off) FS3.background.lerp(new T.Color('#ffffff'), .28); if (off) silhouette(av, true);
   const pr = R.getPixelRatio(), s = FPX / pr, c = document.createElement('canvas'), cw = R.domElement.width, ch = R.domElement.height, tm = R.toneMappingExposure; c.width = c.height = 132;

@@ -130,11 +130,11 @@ const C_ = c => mat(new T.Color(c).getHex());
 // moves every mesh under the bones into skinned geometry, grouped by material
 function mergeRig(bones, root) {
   root.updateMatrixWorld(true); const by = new Map(), V = new T.Vector3(), N3 = new T.Matrix3(), kill = [];
-  bones.forEach((b, bi) => b.children.slice().forEach(c => { if (c.isBone) return; kill.push(c); c.traverse(o => { if (!o.isMesh) return; const m = plain(o.material) ? avMat : o.material; if (!by.has(m)) by.set(m, []); by.get(m).push([o, bi]) }) }));
+  bones.forEach((b, bi) => b.children.slice().forEach(c => { if (c.isBone) return; kill.push(c); c.traverse(o => { if (!o.isMesh) return; const m = o.material.userData.to || (plain(o.material) ? avMat : o.material); if (!by.has(m)) by.set(m, []); by.get(m).push([o, bi]) }) }));
   const res = [];
   by.forEach((list, m) => {
     let n = 0; list.forEach(([o]) => { n += o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count });
-    const P3 = new Float32Array(n * 3), No = new Float32Array(n * 3), Co = m === avMat ? new Float32Array(n * 3) : null, SI = new Uint8Array(n * 4), SW = new Uint8Array(n * 4); let k = 0;
+    const P3 = new Float32Array(n * 3), No = new Float32Array(n * 3), Co = m.vertexColors ? new Float32Array(n * 3) : null, SI = new Uint8Array(n * 4), SW = new Uint8Array(n * 4); let k = 0;
     list.forEach(([o, bi]) => {
       const gp = o.geometry.attributes.position, gn = o.geometry.attributes.normal, ix = o.geometry.index, cnt = ix ? ix.count : gp.count, c = o.material.color; N3.getNormalMatrix(o.matrixWorld);
       for (let i = 0; i < cnt; i++, k++) {
@@ -147,12 +147,12 @@ function mergeRig(bones, root) {
   });
   kill.forEach(c => c.parent.remove(c)); return res;
 }
-const RIGSPH = new T.Sphere(new T.Vector3(0, 1.5, 0), 2.6);
+const RIGSPH = new T.Sphere(new T.Vector3(0, 1.7, 0), 3.2);
 /* o: shirt, pants, skin, look, hat, hair, hairc, tie, hood, fit (suit, tee, polo, hoodie, vest, apron, overall), capc, shoes,
       mat / matH (special materials for body and head), key (cache key) */
 function makeAvatar(o) {
   const g = new T.Group(), body = new T.Group(); g.add(body);
-  const bones = JN.map((n, i) => { const b = new T.Bone(); b.name = n; const p = JP[i], a = JR[i], q = p < 0 ? [0, 0, 0] : JR[p]; b.position.set(a[0] - q[0], a[1] - q[1], a[2] - q[2]); return b }); bones.forEach((b, i) => (JP[i] < 0 ? body : bones[JP[i]]).add(b));
+  const bones = JN.map((n, i) => { const b = new T.Bone(); b.name = n; const p = JP[i], a = JR[i], q = p < 0 ? [0, 0, 0] : JR[p]; b.position.set(a[0] - q[0], a[1] - q[1], a[2] - q[2]); return b }); bones.forEach((b, i) => (JP[i] < 0 ? body : bones[JP[i]]).add(b)); const gb = GEAR[o.gear]; if (gb) gearBones(bones, body, o.lo);
   const s = (o.look === 'whale' || o.look === 'golem') ? .96 : .84, hw = s + .06, fk = o.look === 'ghost' ? null : (o.girl && faceKind(o.look) === 'smile' ? 'girl' : faceKind(o.look));
   let geos = o.key && RIGC[o.key];
   if (!geos) { LO = o.lo ? 1 : 0;
@@ -191,12 +191,13 @@ function makeAvatar(o) {
     const hat = o.hat || o.look, covered = ['cap', 'hardhat', 'chef', 'captain', 'tophat', 'crown', 'wizard', 'winged', 'flatcap', 'elf', 'surfer'].includes(hat);
     if (!sp && !HEADC[o.look] && !['astro', 'ghost', 'mega'].includes(o.look) && o.hair !== 'none') hair(bones[HD], o.hair || 'short', o.hairc || HAIRC[0], s, covered);
     const dg = new T.Group(); dg.scale.set(hw / .76, s / .76, s / .76); bones[HD].add(dg); decorate(dg, o.look, hc, .76, o); if (o.hat) decorate(dg, o.hat, hc, .76, o);
-    geos = mergeRig(bones, g); if (o.key) RIGC[o.key] = geos;
+    let kf = null; if (gb) { const K = new Kit(bones, o.mut); gb(K); kf = K.f; if (o.lo) bones[GL].children.slice().forEach(c => bones[GL].remove(c)) } // the left hand stays free at the desk
+    geos = mergeRig(bones, g); geos.kf = kf; if (o.key) RIGC[o.key] = geos;
   }
   LO = 0; g.updateMatrixWorld(true); const sk = new T.Skeleton(bones), low = gfxLevel === 'low';
   geos.forEach(([geo, m]) => { const sm = new T.SkinnedMesh(geo, m); sm.castShadow = !m.transparent && !low; sm.receiveShadow = true; sm.boundingSphere = RIGSPH; body.add(sm); sm.bind(sk, new T.Matrix4()) });
   let face = null; if (fk) { face = new T.Mesh(faceGeo(hw, s, s * .29), faceMat(fk)); face.position.set(0, s * .5, s / 2 + (o.look === 'penguin' || o.look === 'robot' ? .03 : .008)); bones[HD].add(face); face.userData.kind = fk }
-  const av = { g, body, bones, face, la: bones[LH], ra: bones[RH], head: bones[HD], blinkT: rnd(1, 4), mood: '', moodT: 0, squash: 0, ph: Math.random() * 6, wave: 0, look: null, shared: !!o.key, A: newAnim() };
+  const av = { g, body, bones, face, la: bones[LH], ra: bones[RH], head: bones[HD], blinkT: rnd(1, 4), mood: '', moodT: 0, squash: 0, ph: Math.random() * 6, wave: 0, look: null, shared: !!o.key, A: newAnim() }; if (gb) av.gear = Object.assign({ t: Math.random() * 9, w: 0, lo: !!o.lo }, geos.kf);
   sampleClip(CLIP.idle, 0, av.A.out); return av;
 }
 // the face follows the rounded front of the head, so it never floats in front of it
@@ -229,7 +230,7 @@ function workerAvatar(k, lo) {
     if (u.look === 'ghost') { mt = new T.MeshStandardMaterial({ color: 0xDDE6F2, transparent: true, opacity: .32, roughness: .2 }); mh = mt }
   }
   const w = WLOOK[u.name] || {};
-  return makeAvatar(Object.assign({ key, look: u.look, skin: SKINS[u.id % SKINS.length], fit: u.t >= 4 ? 'suit' : 'polo', hair: HSTY[u.id % 9], tie: u.t >= 4 ? '#ffffff' : null }, w, { shirt: w.shirt || tc, hairc: HAIRC[w.hairc === undefined ? u.id % 10 : w.hairc], mat: mt, matH: mh, lo }));
+  return makeAvatar(Object.assign({ key, gear: u.name, look: u.look, skin: SKINS[u.id % SKINS.length], fit: u.t >= 4 ? 'suit' : 'polo', hair: HSTY[u.id % 9], tie: u.t >= 4 ? '#ffffff' : null, pants: u.t >= 4 ? '#' + new T.Color(tc).lerp(new T.Color('#1B2030'), .78).getHexString() : null }, w, m ? { mut: m, pants: ['#8A5C0C', '#2C6E9C', '#2B2145'][m - 1] } : null, { shirt: w.shirt || tc, hairc: HAIRC[w.hairc === undefined ? u.id % 10 : w.hairc], mat: mt, matH: mh, lo }));
 }
 // a random passer-by
 function townie(i) { const h = HSTY[i * 5 % 9]; return { lo: 1, shirt: ['#2E8BFF', '#45C25B', '#FFB000', '#A24CFF', '#FF4F8B', '#0EA5E0', '#E8432F', '#22D3FF', '#7EE33E', '#FFD24A'][i % 10], pants: ['#46536E', '#5F7699', '#7A6044', '#3B4150', '#8A98A6'][i * 3 % 5], fit: ['tee', 'suit', 'hoodie', 'polo', 'tee', 'suit', 'hoodie'][i % 7], tie: '#C0262E', hair: h, girl: GIRLS.has(h), hairc: HAIRC[i * 7 % 10], skin: SKINS[i % 6], look: ['human', 'cap', 'glasses', 'headset', 'human', 'human', 'shades', 'human', 'cap', 'human'][i % 10], capc: [0x2E8BFF, 0xE8432F, 0x22283A][i % 3], shoes: ['#23252C', '#FFFFFF', '#E8432F'][i % 3], pack: i % 5 === 2 ? '#3B6EA5' : null, key: 't' + i } }
