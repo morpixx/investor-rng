@@ -34,6 +34,10 @@ Every worker and every tower rival has a tool of their own (`src/31-gear.js`): f
 
 The second part of the game: your 5 rarest investors against one big rival per floor, 20 floors and then endless ones with better loot the higher you climb. Auto-Invest makes no deals while you are inside. Rules, rivals and loot are in `src/67-tower.js`, the arena, the moves and the fight are in `src/68-battle.js`.
 
+## Coach bus
+
+Every 10 minutes there is a 5 % chance that the coach bus stops in front of your office for 5 minutes (the first visit is certain). It brings three of seven coaches, who raise your income forever (+10 % to +100 %), and rare goods such as clovers. A coach you cannot pay yet can be held, the price then stays the same until your next IPO. Hired coaches stand in your lobby. Everything is in `src/69-coach.js`. To see the bus right away: Settings, Prototype tools, Coach bus.
+
 ## Characters and animations
 
 New workers appear on a stage of their own (`src/62-pull.js`): a stock chart climbs through the rarities, rare workers show as a dark shape first. From Mythic on the lights go out: the case beats like a heart, tears open, shakes, and after a short silence the worker is there. The subway ride (`src/64-metro.js`) is a cutscene with stairs, a station and a train; a tap skips it. `src/66-faces.js` draws the portraits for the Team and Index windows.

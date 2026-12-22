@@ -71,7 +71,7 @@ function step(dt) {
   if (hugoT > 0) { hugoT -= dt; if (hugoT <= 0) $('#hugo').hidden = true } lesTick(); if (st.tut < TDONE || les) spotTick()
   nyTick(dt); stageT += dt; if (stageT > 1) { stageT = 0; drawStage(); rushTell() }
   clT += dt; if (clT >= 60) { clT = 0; cloverTick() }
-  newsTick(dt); crashTick(dt); taxTick(dt);
+  newsTick(dt); crashTick(dt); taxTick(dt); coachTick(dt);
   marketT -= dt; if (marketT <= 0) { restock(); if (cur === 'market') render('market') }
   if (st.set.time === 'auto') { st.tod = (st.tod + dt / 1200) % 1; todT += dt; if (todT > 1) { todT = 0; applySky() } }
   if (cardT > 0) { cardT -= dt; if (cardT <= 0) $('#card').classList.remove('on') }
@@ -79,7 +79,7 @@ function step(dt) {
   questsToday();
   if (ok3d) {
     if (BT.on && BT.ph !== 'shut' && BT.ph !== 'leave') { updBattle(dt); acc += dt; saveT += dt; if (acc > .12) { acc = 0; tickHud() } if (saveT > 3) { saveT = 0; save() } return } // the city waits while you are in the tower
-    movePlayer(dt); updWorld(dt); for (let i = anims.length - 1; i >= 0; i--) { const a = anims[i]; if (!a) continue; a.t += dt; try { if (a.f(a.t, dt) === false) anims.splice(i, 1) } catch (e) { const j = anims.indexOf(a); if (j >= 0) anims.splice(j, 1); oops('animation', e) } } updCam(dt);
+    movePlayer(dt); updWorld(dt); updBus(dt); for (let i = anims.length - 1; i >= 0; i--) { const a = anims[i]; if (!a) continue; a.t += dt; try { if (a.f(a.t, dt) === false) anims.splice(i, 1) } catch (e) { const j = anims.indexOf(a); if (j >= 0) anims.splice(j, 1); oops('animation', e) } } updCam(dt);
     if (WF) WF.update(dt); waitTick(dt); updPull(dt); updBattle(dt); boardT += dt; if (boardT > 6) { boardT = 0; drawBoards(); updCrowns() }
   }
   acc += dt; if (acc > .12) { acc = 0; tickHud() }

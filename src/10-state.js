@@ -10,7 +10,7 @@ const fresh = () => ({
   charms: { owned: {}, eq: [] }, decor: {}, ach: {}, title: '', aura: '', xtitles: [],
   stats: { dfound: 0, rainbow: 0, merges: 0 },
   boost: { coffee: 0, energy: 0, potion: 0, umbrella: 0, star: 0, crash: 0, rush: 0, sl2: 0, sl5: 0, ny: 0 },
-  gp: {}, starter: false, newsHist: [], tower: { f: 0, w: 0, seen: false },
+  gp: {}, starter: false, newsHist: [], tower: { f: 0, w: 0, seen: false }, coach: { t: 600, left: 0, n: 0, stock: [], own: {}, hold: '', holdP: 0 },
   tut: 0, tutEpic: false, taught: {}, autoOn: true, autoSell: {},
   daily: { day: 0, last: '' }, q: { date: '', list: [], prog: {}, got: [], bonus: false, earn0: 0 },
   set: { mus: .4, sfx: .8, anim: 5, animv: 2, skip: false, autoPlace: true, zones: false, time: 'auto', preview: 0, gfx: 'high', gfxTop: 'high' },
@@ -26,12 +26,13 @@ function tidy(d) {
     const o = {}; Object.keys(v).slice(0, 4000).forEach(k => { if (/^[\w|:. -]{1,60}$/.test(k) && k !== '__proto__') o[k] = walk(v[k], n + 1) }); return o };
   const o = walk(d, 0), kind = v => Array.isArray(v) ? 'list' : v === null ? 'null' : typeof v;
   Object.keys(f).forEach(k => { if (k in o && f[k] !== null && kind(o[k]) !== kind(f[k])) delete o[k] });
-  ['up', 'sup', 'items', 'cl', 'boost', 'daily', 'q', 'set', 'stats', 'charms', 'gp', 'tower'].forEach(k => { if (o[k]) Object.keys(f[k]).forEach(j => { if (j in o[k] && kind(o[k][j]) !== kind(f[k][j])) delete o[k][j] }) });
+  ['up', 'sup', 'items', 'cl', 'boost', 'daily', 'q', 'set', 'stats', 'charms', 'gp', 'tower', 'coach'].forEach(k => { if (o[k]) Object.keys(f[k]).forEach(j => { if (j in o[k] && kind(o[k][j]) !== kind(f[k][j])) delete o[k][j] }) });
   const okKey = k => { const [a, b, c] = String(k).split('|'); return !!UNITS[+a] && !!MUT[+b] && +c >= 0 && +c <= 3 };
   if (o.inv) Object.keys(o.inv).forEach(k => { if (!okKey(k) || !(o.inv[k] > 0)) delete o.inv[k]; else o.inv[k] = Math.floor(o.inv[k]) });
   if (o.desks) o.desks = o.desks.filter(okKey); if (o.feed) o.feed = o.feed.filter(e => Array.isArray(e) && (TIERS[e[0]] || /^#[0-9a-f]{6}$/i.test(e[0])) && typeof e[1] === 'string');
   if (o.up) UPG.forEach(u => { if (u.id in o.up) o.up[u.id] = clamp(Math.floor(o.up[u.id]), 0, u.id === 'desks' ? 999 : u.max) }); if (o.sup) SUPG.forEach(u => { if (u.id in o.sup) o.sup[u.id] = clamp(Math.floor(o.sup[u.id]), 0, u.max) });
   ['cash', 'earned', 'deals', 'ipo', 'shares', 'tut'].forEach(k => { if (k in o) o[k] = Math.max(0, o[k]) }); if (o.ipo) o.ipo = Math.floor(o.ipo); if (o.tower) ['f', 'w'].forEach(k => { if (k in o.tower) o.tower[k] = clamp(Math.floor(o.tower[k]), 0, 1e5) }); if (o.last > Date.now()) o.last = Date.now();
+  if (o.coach) { const c = o.coach; if ('t' in c) c.t = clamp(c.t, 0, 600); if ('left' in c) c.left = clamp(c.left, 0, 300); if (c.stock) c.stock = c.stock.filter(q => Array.isArray(q) && (coachBy(q[0]) || BUSG[q[0]]) && q[1] > 0); if (c.own) Object.keys(c.own).forEach(k => { if (!coachBy(k)) delete c.own[k] }); if (c.hold && (!coachBy(c.hold) || !(c.holdP > 0))) { c.hold = ''; c.holdP = 0 } }
   if (o.pos && !(Array.isArray(o.pos) && o.pos.length === 3 && o.pos.every(v => typeof v === 'number' && Math.abs(v) < 500))) o.pos = null;
   return o;
 }
@@ -41,7 +42,7 @@ const readSave = k => { try { return tidy(JSON.parse(localStorage.getItem(k) || 
 function load(data) {
   const d = tidy(data) || readSave(KEY) || readSave(BAK); if (!d) return; hadSave = true;
   const f = fresh(); st = Object.assign(f, d);
-  ['up', 'sup', 'items', 'cl', 'boost', 'daily', 'q', 'set', 'stats', 'charms', 'gp', 'tower'].forEach(k => st[k] = Object.assign(fresh()[k], d[k] || {}));
+  ['up', 'sup', 'items', 'cl', 'boost', 'daily', 'q', 'set', 'stats', 'charms', 'gp', 'tower', 'coach'].forEach(k => st[k] = Object.assign(fresh()[k], d[k] || {}));
   st.up.desks = Math.min(st.up.desks, UPG.find(u => u.id === 'desks').max); // only now: the room for desks depends on the loaded IPO
   if (d.mapv !== 2) { st.mapv = 2; st.pos = null } // the map changed: start at your office
   if (!d.tv) { st.tv = 2; st.tut = d.tut >= 6 ? TDONE : Math.min(d.tut || 0, 2) } // saves from the first prototype
@@ -112,7 +113,7 @@ function evMult() { let m = 1; if (news && news.k === 'luck') m *= news.m; m *= 
 function secMult(sec) { if (!news || news.k === 'luck' || news.k === 'gold') return 1; if (news.m < 1 && (st.boost.umbrella > 0 || onDeskId(35))) return 1; if (news.k === '*' || sec === 'All' || news.k === sec) return news.m; return 1 }
 const STAR = 4; // every star: ×4 income
 function eff(k, withNews) { const { u, m, s } = parseK(k); return u.inc * MUT[m].m * Math.pow(STAR, s) * (withNews ? secMult(u.sec) : 1) }
-function mult() { return (1 + .1 * st.sup.inc) * (1 + charm('inc')) * (1 + decorInc()) * (st.gp.vip ? 1.5 : 1) * (st.gp.cash2 ? 2 : 1) }
+function mult() { return (1 + .1 * st.sup.inc) * (1 + charm('inc')) * (1 + decorInc()) * (1 + coachInc()) * (st.gp.vip ? 1.5 : 1) * (st.gp.cash2 ? 2 : 1) }
 function deskSum(withNews) { const sb = setBonus(), wh = deskKeys().filter(k => +k.split('|')[0] === 25).length * .1; let s = 0; deskKeys().forEach(k => { const u = parseK(k).u; s += eff(k, withNews) * (1 + (sb[u.sec] || 0) + (u.sec === 'Leisure' ? wh : 0)) }); return s * (bullBear() ? 1.5 : 1) }
 function income() { return deskSum(true) * mult() * (st.boost.coffee > 0 ? 2 : 1) * (st.boost.crash > 0 ? .75 : 1) }
 function baseIncome() { return deskSum(false) * mult() }
@@ -229,7 +230,7 @@ function doIPO() {
   st.cash = st.sup.start ? 5000 * Math.pow(4, st.sup.start - 1) : 0;
   Object.keys(st.up).forEach(k => st.up[k] = 0); Object.keys(st.items).forEach(k => st.items[k] = 0); st.luckyArmed = false;
   st.boost = { coffee: 0, energy: 0, potion: 0, umbrella: 0, star: 0, crash: 0, rush: 0, sl2: 0, sl5: 0, ny: 0 };
-  if (st.charms.eq.length > charmSlots()) st.charms.eq.length = charmSlots();
+  if (st.charms.eq.length > charmSlots()) st.charms.eq.length = charmSlots(); st.coach.hold = ''; st.coach.holdP = 0;
   bestPlace(false); closePanel(); checkAch(); drawAll(); save();
   const cs = CASES[caseIdx()], nl = SIGNS[Math.min(st.ipo, 10)], fl = floorsFor(st.ipo);
   ipoDoneHtml = `<p class="big">IPO ${st.ipo} done!</p>

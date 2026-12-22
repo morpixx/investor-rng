@@ -139,7 +139,7 @@ const fresh = () => ({
   charms: { owned: {}, eq: [] }, decor: {}, ach: {}, title: '', aura: '', xtitles: [],
   stats: { dfound: 0, rainbow: 0, merges: 0 },
   boost: { coffee: 0, energy: 0, potion: 0, umbrella: 0, star: 0, crash: 0, rush: 0, sl2: 0, sl5: 0, ny: 0 },
-  gp: {}, starter: false, newsHist: [], tower: { f: 0, w: 0, seen: false },
+  gp: {}, starter: false, newsHist: [], tower: { f: 0, w: 0, seen: false }, coach: { t: 600, left: 0, n: 0, stock: [], own: {}, hold: '', holdP: 0 },
   tut: 0, tutEpic: false, taught: {}, autoOn: true, autoSell: {},
   daily: { day: 0, last: '' }, q: { date: '', list: [], prog: {}, got: [], bonus: false, earn0: 0 },
   set: { mus: .4, sfx: .8, anim: 5, animv: 2, skip: false, autoPlace: true, zones: false, time: 'auto', preview: 0, gfx: 'high', gfxTop: 'high' },
@@ -155,12 +155,13 @@ function tidy(d) {
     const o = {}; Object.keys(v).slice(0, 4000).forEach(k => { if (/^[\w|:. -]{1,60}$/.test(k) && k !== '__proto__') o[k] = walk(v[k], n + 1) }); return o };
   const o = walk(d, 0), kind = v => Array.isArray(v) ? 'list' : v === null ? 'null' : typeof v;
   Object.keys(f).forEach(k => { if (k in o && f[k] !== null && kind(o[k]) !== kind(f[k])) delete o[k] });
-  ['up', 'sup', 'items', 'cl', 'boost', 'daily', 'q', 'set', 'stats', 'charms', 'gp', 'tower'].forEach(k => { if (o[k]) Object.keys(f[k]).forEach(j => { if (j in o[k] && kind(o[k][j]) !== kind(f[k][j])) delete o[k][j] }) });
+  ['up', 'sup', 'items', 'cl', 'boost', 'daily', 'q', 'set', 'stats', 'charms', 'gp', 'tower', 'coach'].forEach(k => { if (o[k]) Object.keys(f[k]).forEach(j => { if (j in o[k] && kind(o[k][j]) !== kind(f[k][j])) delete o[k][j] }) });
   const okKey = k => { const [a, b, c] = String(k).split('|'); return !!UNITS[+a] && !!MUT[+b] && +c >= 0 && +c <= 3 };
   if (o.inv) Object.keys(o.inv).forEach(k => { if (!okKey(k) || !(o.inv[k] > 0)) delete o.inv[k]; else o.inv[k] = Math.floor(o.inv[k]) });
   if (o.desks) o.desks = o.desks.filter(okKey); if (o.feed) o.feed = o.feed.filter(e => Array.isArray(e) && (TIERS[e[0]] || /^#[0-9a-f]{6}$/i.test(e[0])) && typeof e[1] === 'string');
   if (o.up) UPG.forEach(u => { if (u.id in o.up) o.up[u.id] = clamp(Math.floor(o.up[u.id]), 0, u.id === 'desks' ? 999 : u.max) }); if (o.sup) SUPG.forEach(u => { if (u.id in o.sup) o.sup[u.id] = clamp(Math.floor(o.sup[u.id]), 0, u.max) });
   ['cash', 'earned', 'deals', 'ipo', 'shares', 'tut'].forEach(k => { if (k in o) o[k] = Math.max(0, o[k]) }); if (o.ipo) o.ipo = Math.floor(o.ipo); if (o.tower) ['f', 'w'].forEach(k => { if (k in o.tower) o.tower[k] = clamp(Math.floor(o.tower[k]), 0, 1e5) }); if (o.last > Date.now()) o.last = Date.now();
+  if (o.coach) { const c = o.coach; if ('t' in c) c.t = clamp(c.t, 0, 600); if ('left' in c) c.left = clamp(c.left, 0, 300); if (c.stock) c.stock = c.stock.filter(q => Array.isArray(q) && (coachBy(q[0]) || BUSG[q[0]]) && q[1] > 0); if (c.own) Object.keys(c.own).forEach(k => { if (!coachBy(k)) delete c.own[k] }); if (c.hold && (!coachBy(c.hold) || !(c.holdP > 0))) { c.hold = ''; c.holdP = 0 } }
   if (o.pos && !(Array.isArray(o.pos) && o.pos.length === 3 && o.pos.every(v => typeof v === 'number' && Math.abs(v) < 500))) o.pos = null;
   return o;
 }
@@ -170,7 +171,7 @@ const readSave = k => { try { return tidy(JSON.parse(localStorage.getItem(k) || 
 function load(data) {
   const d = tidy(data) || readSave(KEY) || readSave(BAK); if (!d) return; hadSave = true;
   const f = fresh(); st = Object.assign(f, d);
-  ['up', 'sup', 'items', 'cl', 'boost', 'daily', 'q', 'set', 'stats', 'charms', 'gp', 'tower'].forEach(k => st[k] = Object.assign(fresh()[k], d[k] || {}));
+  ['up', 'sup', 'items', 'cl', 'boost', 'daily', 'q', 'set', 'stats', 'charms', 'gp', 'tower', 'coach'].forEach(k => st[k] = Object.assign(fresh()[k], d[k] || {}));
   st.up.desks = Math.min(st.up.desks, UPG.find(u => u.id === 'desks').max); // only now: the room for desks depends on the loaded IPO
   if (d.mapv !== 2) { st.mapv = 2; st.pos = null } // the map changed: start at your office
   if (!d.tv) { st.tv = 2; st.tut = d.tut >= 6 ? TDONE : Math.min(d.tut || 0, 2) } // saves from the first prototype
@@ -241,7 +242,7 @@ function evMult() { let m = 1; if (news && news.k === 'luck') m *= news.m; m *= 
 function secMult(sec) { if (!news || news.k === 'luck' || news.k === 'gold') return 1; if (news.m < 1 && (st.boost.umbrella > 0 || onDeskId(35))) return 1; if (news.k === '*' || sec === 'All' || news.k === sec) return news.m; return 1 }
 const STAR = 4; // every star: ×4 income
 function eff(k, withNews) { const { u, m, s } = parseK(k); return u.inc * MUT[m].m * Math.pow(STAR, s) * (withNews ? secMult(u.sec) : 1) }
-function mult() { return (1 + .1 * st.sup.inc) * (1 + charm('inc')) * (1 + decorInc()) * (st.gp.vip ? 1.5 : 1) * (st.gp.cash2 ? 2 : 1) }
+function mult() { return (1 + .1 * st.sup.inc) * (1 + charm('inc')) * (1 + decorInc()) * (1 + coachInc()) * (st.gp.vip ? 1.5 : 1) * (st.gp.cash2 ? 2 : 1) }
 function deskSum(withNews) { const sb = setBonus(), wh = deskKeys().filter(k => +k.split('|')[0] === 25).length * .1; let s = 0; deskKeys().forEach(k => { const u = parseK(k).u; s += eff(k, withNews) * (1 + (sb[u.sec] || 0) + (u.sec === 'Leisure' ? wh : 0)) }); return s * (bullBear() ? 1.5 : 1) }
 function income() { return deskSum(true) * mult() * (st.boost.coffee > 0 ? 2 : 1) * (st.boost.crash > 0 ? .75 : 1) }
 function baseIncome() { return deskSum(false) * mult() }
@@ -358,7 +359,7 @@ function doIPO() {
   st.cash = st.sup.start ? 5000 * Math.pow(4, st.sup.start - 1) : 0;
   Object.keys(st.up).forEach(k => st.up[k] = 0); Object.keys(st.items).forEach(k => st.items[k] = 0); st.luckyArmed = false;
   st.boost = { coffee: 0, energy: 0, potion: 0, umbrella: 0, star: 0, crash: 0, rush: 0, sl2: 0, sl5: 0, ny: 0 };
-  if (st.charms.eq.length > charmSlots()) st.charms.eq.length = charmSlots();
+  if (st.charms.eq.length > charmSlots()) st.charms.eq.length = charmSlots(); st.coach.hold = ''; st.coach.holdP = 0;
   bestPlace(false); closePanel(); checkAch(); drawAll(); save();
   const cs = CASES[caseIdx()], nl = SIGNS[Math.min(st.ipo, 10)], fl = floorsFor(st.ipo);
   ipoDoneHtml = `<p class="big">IPO ${st.ipo} done!</p>
@@ -2927,10 +2928,10 @@ function fillFaces(root) {
 }
 const rivalFace = i => `<canvas class="pf" width="132" height="132" data-p="r${i}" aria-hidden="true"></canvas>`;
 function faceShot(key) {
-  const [id, m, off] = key.split('|'), rv = key[0] === 'r' ? +key.slice(1) : -1, u = rv < 0 ? UNITS.find(q => String(q.id) === id) : null; if (!u && !RIVALS[rv]) return null;
+  const [id, m, off] = key.split('|'), rv = key[0] === 'r' ? +key.slice(1) : -1, co = key[0] === 'c' ? parseInt(key.slice(1)) : -1, u = rv < 0 && co < 0 ? UNITS.find(q => String(q.id) === id) : null; if (!u && !RIVALS[rv] && !COACHES[co]) return null;
   if (!FS3) { if (!RS) buildPull(); FS3 = new T.Scene(); RS.children.filter(o => o.isLight).forEach(l => { const q = l.clone(); FS3.add(q); if (q.target) FS3.add(q.target) }); FS3.environment = RS.environment; FS3.fog = RS.fog; FCAM = new T.PerspectiveCamera(30, 1, .1, 30); FCAM.position.set(1.15, 2.75, 5.3); FCAM.lookAt(-.14, 2.3, 0); FS3.background = new T.Color() }
-  const av = u ? workerAvatar(keyOf(u.id, +m, 0)) : rivalAvatar(rv); av.g.position.set(0, 0, 0); av.g.scale.setScalar(1); av.mood = u ? 'happy' : 'focus'; av.moodT = 2; animAvatar(av, .016, 'idle', 0, 0); FS3.add(av.g);
-  FS3.background.set(off ? '#A9BDD0' : u ? TIERS[u.t].c : TSEC[RIVALS[rv][1]]); if (!off) FS3.background.lerp(new T.Color('#ffffff'), .28); if (off) silhouette(av, true);
+  const av = u ? workerAvatar(keyOf(u.id, +m, 0)) : co >= 0 ? coachAvatar(co) : rivalAvatar(rv); av.g.position.set(0, 0, 0); av.g.scale.setScalar(1); av.mood = rv < 0 ? 'happy' : 'focus'; av.moodT = 2; animAvatar(av, .016, 'idle', 0, 0); FS3.add(av.g);
+  FS3.background.set(off ? '#A9BDD0' : u ? TIERS[u.t].c : co >= 0 ? TIERS[COACHES[co][2]].c : TSEC[RIVALS[rv][1]]); if (!off) FS3.background.lerp(new T.Color('#ffffff'), .28); if (off) silhouette(av, true);
   const pr = R.getPixelRatio(), s = FPX / pr, c = document.createElement('canvas'), cw = R.domElement.width, ch = R.domElement.height, tm = R.toneMappingExposure; c.width = c.height = 132;
   R.setRenderTarget(null); R.setViewport(0, 0, s, s); R.setScissor(0, 0, s, s); R.setScissorTest(true); R.render(FS3, FCAM); c.getContext('2d').drawImage(R.domElement, 0, ch - FPX, FPX, FPX, 0, 0, 132, 132); R.toneMappingExposure = tm;
   R.setScissorTest(false); R.setViewport(0, 0, cw / pr, ch / pr); FS3.remove(av.g); if (off) silhouette(av, false); dropAvatar(av); return c;
@@ -3259,6 +3260,136 @@ $('#bt').addEventListener('pointerdown', e => { const b = e.target.closest('butt
 $('#bt').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.id === 'btS') btAll(); if (b.id === 'btX') { SFX.click(); btLeave() } const a = b.dataset.b; if (!a || BT.ph === 'shut') return; SFX.click(); if (a === 'out') btLeave(); if (a === 'next') { BT.from = BT.f; BT.keys = towerTeam(); btShut(BT.f + 1) } if (a === 'again') { BT.from = BT.f; BT.keys = towerTeam(); btShut(BT.f) } if (a === 'farm') { BT.from = BT.f; btShut(st.tower.f) } });
 addEventListener('keydown', e => { if (!BT.on || e.repeat) return; if (e.code === 'Space' || e.code === 'Enter') { if (e.target.closest && e.target.closest('#btR')) return; e.preventDefault(); btTap() } if (e.code === 'KeyE') btAll(); if (e.code === 'Escape') btLeave() });
 
+/* ================= COACH BUS =================
+   A black and gold double-decker that stops in front of your office now and then. Every 10 minutes there is a 5 % chance,
+   only the very first visit is certain, so everybody gets to know it. Coaches raise your income forever, each one can be
+   hired once. They are expensive: you can hold one of them and pay later, the price stays the same until the next IPO. */
+const BUS_EVERY = 600, BUS_CHANCE = .05, BUS_STAY = 300;
+// id, name, rarity, income boost, seconds of income, part of the IPO goal (lowest price), what they say, clothes, gear
+const COACHES = [
+  ['kevin', 'Coach Kevin', 1, .10, 2400, .0004, 'One more deal! One more!', { look: 'human', fit: 'tee', shirt: '#E8432F', pants: '#22252E', hair: 'buzz', hairc: 0, skin: '#F2C08B', shoes: '#FFFFFF' }, '@gym'],
+  ['patty', 'Pep Talk Patty', 2, .15, 4800, .002, 'You are all winners!', { look: 'cap', capc: 0xFF4F8B, girl: 1, fit: 'polo', shirt: '#45C25B', pants: '#FFFFFF', hair: 'pony', hairc: 4, skin: '#C68642', shoes: '#FF4F8B' }, '@pep'],
+  ['sensei', 'Sensei Savings', 3, .20, 9000, .01, 'Breathe in. Buy low.', { look: 'human', fit: 'suit', shirt: '#FFFFFF', tie: '#1B1F2B', pants: '#FFFFFF', hair: 'bun', hairc: 7, skin: '#E8B27A', shoes: '#8A5A2B' }, '@sensei'],
+  ['ninja', 'Negotiation Ninja', 4, .30, 18000, .04, 'You did not see this offer.', { look: 'human', fit: 'hoodie', shirt: '#23222E', pants: '#23222E', hair: 'none', skin: '#F2C08B', shoes: '#1B1B22' }, '@ninja'],
+  ['hunter', 'The Headhunter', 5, .45, 36000, .15, 'I only bring you the best.', { look: 'shades', fit: 'suit', shirt: '#7A4A24', tie: '#FFC928', pants: '#3A2618', hair: 'side', hairc: 1, skin: '#8D5524' }, '@hunter'],
+  ['general', 'General Growth', 6, .65, 72000, .4, 'Forward! Upward!', { look: 'captain', fit: 'suit', shirt: '#2F5B3A', tie: '#FFC928', pants: '#22402A', hair: 'short', hairc: 7, skin: '#F2C08B' }, '@general'],
+  ['x', 'Coach X', 7, 1, 172800, 1, 'Nobody can know I was here.', { look: 'human', fit: 'suit', shirt: '#14121F', tie: '#22FFB0', pants: '#14121F', hair: 'none', skin: '#2B2F3A' }, '@x']
+];
+const coachBy = id => COACHES.find(c => c[0] === id);
+// rare goods on the bus: id, name, what it does, seconds of income, part of the IPO goal, weight for the last shelf
+const BUSG = { cg: ['Green clover', '×100 luck for one deal', 3600, .002], co: ['Golden clover', '×1,000 luck for one deal', 36000, .15], cd: ['Diamond clover', '×10,000 luck for one deal', 144000, 1, 40], rainbow: ['Rainbow Spray', 'Turns one worker rainbow (×10)', 43200, .2, 40], star: ['Server Luck Star', '×2 luck for everyone on the server for 5 min', 7200, .01, 20] };
+const BUSW = [0, 30, 24, 18, 12, 8, 6, 5]; // chance weights of the seats by rarity
+function coachInc() { let v = 0; COACHES.forEach(c => { if (st.coach.own[c[0]]) v += c[3] }); return v }
+const coachN = () => COACHES.filter(c => st.coach.own[c[0]]).length;
+const busPrice = (sec, part) => { const v = Math.max(2000, baseIncome() * sec, ipoReq() * part), e = Math.pow(10, Math.max(0, Math.floor(Math.log10(v)) - 2)); return Math.ceil(v / e) * e };
+const busHere = () => st.coach.left > 0;
+function busStock() {
+  const L = COACHES.filter(c => !st.coach.own[c[0]] && st.coach.hold !== c[0]), out = [];
+  while (L.length && out.length < 3) { let tot = 0; L.forEach(c => tot += BUSW[c[2]]); let r = Math.random() * tot, i = 0; while (i < L.length - 1 && (r -= BUSW[L[i][2]]) > 0) i++; const c = L.splice(i, 1)[0]; out.push([c[0], busPrice(c[4], c[5])]) }
+  out.sort((a, b) => coachBy(a[0])[2] - coachBy(b[0])[2]); let r = Math.random() * 100, last = 'cd'; for (const k of ['cd', 'rainbow', 'star']) { r -= BUSG[k][4]; if (r <= 0) { last = k; break } }
+  return out.concat(['cg', 'co', last].map(k => [k, busPrice(BUSG[k][2], BUSG[k][3])]))
+}
+function busCall() { const C = st.coach; if (busHere()) return; C.n++; C.stock = busStock(); C.left = BUS_STAY; C.t = BUS_EVERY; showBanText('The coach bus stops at your office!'); SFX.horn(); setTimeout(() => SFX.horn(), 260); busShow(true); drawEvent() }
+function coachTick(dt) {
+  const C = st.coach; if (st.tut < TDONE) return;
+  if (busHere()) { C.left -= dt; if (C.left <= 0) { C.left = 0; C.stock = []; busLeave(); drawEvent(); if (cur === 'coach') render('coach') } return }
+  C.t -= dt; if (C.t > 0) return; C.t = BUS_EVERY; if (C.n === 0 || Math.random() < BUS_CHANCE) busCall()
+}
+// ---- buying ----
+function coachBuy(id) {
+  const c = coachBy(id), C = st.coach, off = C.stock.find(o => o[0] === id && !o[2]), price = C.hold === id ? C.holdP : off ? off[1] : 0; if (!c || !price || C.own[id] || st.cash < price) return;
+  st.cash -= price; C.own[id] = true; if (C.hold === id) { C.hold = ''; C.holdP = 0 } if (off) off[2] = 1;
+  SFX.fan(); buzz([30, 60, 90]); showBanText(c[1] + ' works for you: +' + Math.round(c[3] * 100) + '% income forever'); teamReact('cheer', 2.6); st.feed.unshift([c[2], c[1]]); st.feed.length = Math.min(st.feed.length, 3); coachMoveIn(id); drawAll(); save(); if (cur) render(cur)
+}
+function coachHold(id) {
+  const C = st.coach, off = C.stock.find(o => o[0] === id && !o[2]); if (C.hold === id) { C.hold = ''; C.holdP = 0 } else { if (!off || C.own[id]) return; C.hold = id; C.holdP = off[1]; toast(coachBy(id)[1] + ' waits for you. Pay in Upgrades, Coaches', 'gold') } SFX.click(); save(); render(cur)
+}
+function busBuy(id) { const o = st.coach.stock.find(x => x[0] === id && !x[2]); if (!o || !BUSG[id] || st.cash < o[1]) return; st.cash -= o[1]; o[2] = 1; if (id === 'cg') st.cl.g++; else if (id === 'co') st.cl.o++; else if (id === 'cd') st.cl.d++; else st.items[id]++; SFX.clover(id === 'cd' ? 2 : id === 'co' ? 1 : 0); drawAll(); save(); render(cur) }
+// ---- windows ----
+const coachFace = (i, off) => `<canvas class="pf" width="132" height="132" data-p="c${i}|0${off ? '|x' : ''}" aria-hidden="true"></canvas>`;
+function coachCard(c, price, o) {
+  const i = COACHES.indexOf(c), own = st.coach.own[c[0]], held = st.coach.hold === c[0]; let b = '';
+  if (own) b = '<span class="btn g dis">Works for you</span>'; else if (price) b = `<button class="btn lime" data-act="coach" data-id="${c[0]}" data-cost="${price}">$${fmt(price)}</button>${st.cash < price || held ? `<button class="btn g sm" data-act="chold" data-id="${c[0]}" aria-pressed="${held}">${held ? 'Stop holding' : 'Hold, pay later'}</button>` : ''}`; else b = '<span class="btn g dis">Comes with the bus</span>';
+  return `<div class="card wk co${own ? ' on' : ''}" style="--rc:${TIERS[c[2]].c}"><div class="pw">${coachFace(i, !own && !price)}</div><div class="wi"><h3>${esc(c[1])}</h3><span class="in">+${Math.round(c[3] * 100)}% income</span><small><span class="ti">${TIERS[c[2]].n}</span>${o && o.q ? '<br>' + esc(c[6]) : ''}</small></div><div class="cb">${b}</div></div>`
+}
+const busOdds = () => { let t = 0; BUSW.forEach(w => t += w); return COACHES.map(c => c[1] + ' ' + (BUSW[c[2]] / t * 100).toFixed(0) + '%').join(', ') };
+function coachHTML() { // the shop on the bus
+  const C = st.coach; if (!busHere()) return '<p class="note">The bus is gone. It comes back: every 10 minutes there is a 5% chance.</p>' + coachListHTML();
+  const cs = C.stock.filter(o => coachBy(o[0])), gs = C.stock.filter(o => BUSG[o[0]]);
+  return `<p class="note">Every coach raises your income forever. The bus leaves in <b id="busleft">${fmtT(C.left)}</b>. Not enough money? Hold one coach: the price stays the same until your next IPO.</p>${cs.length ? `<div class="cards">${cs.map(o => coachCard(coachBy(o[0]), o[1], { q: 1 })).join('')}</div>` : '<p class="note">You already hired everybody!</p>'}
+  ${H3('Rare goods')}<div class="cards">${gs.map(o => { const g = BUSG[o[0]]; return `<div class="card"><div class="ch"><span class="itc" style="--rc:#FFB000">${busIcon(o[0])}</span><div><h3>${g[0]}</h3><small>${g[1]}</small></div></div>${o[2] ? '<span class="btn g dis">Sold</span>' : `<button class="btn gold" data-act="busg" data-id="${o[0]}" data-cost="${o[1]}">$${fmt(o[1])}</button>`}</div>` }).join('')}</div>
+  <p class="note">Three coaches ride along each time. Chance for each seat: ${busOdds()}. Third shelf: Diamond clover 40%, Rainbow Spray 40%, Server Luck Star 20%.</p>`
+}
+const busIcon = id => { const j = { cg: 0, co: 1, cd: 2 }[id]; return j === undefined ? icon(id) : `<svg viewBox="0 0 18 20" aria-hidden="true"><g fill="${CLV[j][2]}"><circle cx="5.5" cy="5.5" r="4"/><circle cx="12.5" cy="5.5" r="4"/><circle cx="5.5" cy="12.5" r="4"/><circle cx="12.5" cy="12.5" r="4"/></g><path d="M9 9l5 10" stroke="${CLV[j][2]}" stroke-width="2" stroke-linecap="round"/></svg>` };
+function coachListHTML() { // tab in Upgrades: everybody at a glance, also the one you hold
+  const C = st.coach;
+  return `<p class="note">${coachN()} of ${COACHES.length} coaches work for you: <b>+${Math.round(coachInc() * 100)}% income</b>. They come with the black and gold coach bus in front of your office. ${busHere() ? 'It is here right now!' : `Every 10 minutes there is a 5% chance, next one in ${fmtT(C.t)}.`}</p>${busHere() ? '<div class="row"><div class="grow"><h3>The coach bus is here</h3></div><button class="btn gold" data-act="gobus">Open</button></div>' : ''}<div class="cards">${COACHES.map(c => coachCard(c, C.hold === c[0] ? C.holdP : 0)).join('')}</div>`
+}
+// ---- the people ----
+Object.assign(GEAR, {
+  '@gym': k => { k.R().c(.05, .05, .95, M(STEEL), 0, 0, .02, { z: Math.PI / 2 }); [-1, 1].forEach(s => k.c(.3, .3, .13, INK, s * .36, 0, .02, { z: Math.PI / 2 }).c(.31, .31, .04, G('#FF4A3C'), s * .36, 0, .02, { z: Math.PI / 2 }).c(.21, .21, .1, INK, s * .48, 0, .02, { z: Math.PI / 2 })); k.on(HD).b(.98, .13, .9, '#FFFFFF', 0, 2.02 + .62, 0, { r: .05 }).b(.99, .04, .91, '#E8432F', 0, 2.02 + .62, 0, { r: .02 }); k.on(UT).b(.03, .5, .03, INK, .1, 1.72, .27).b(.14, .1, .1, M(GOLD_), .1, 1.46, .3); k.L().c(.09, .09, .34, '#3E9CFF', 0, .06, .04).c(.05, .05, .1, '#FFFFFF', 0, .28, .04) },
+  '@pep': k => { k.R().grip(.36, INK).n(.36, .7, '#FFB000', 0, .72, 0, { x: Math.PI, n: 18 }).t(.35, .05, '#FFFFFF', 0, 1.06, 0, { x: Math.PI / 2 }).c(.09, .12, .22, '#FFFFFF', 0, .3, 0);[1.25, 1.45].forEach((y, i) => k.t(.24 + i * .14, .028, G('#FFE27A'), 0, y, 0, { x: Math.PI / 2 })); k.L(1, .05); for (let i = 0; i < 16; i++) { const a = i * 2.4, y = 1 - i / 7.5, r = Math.sqrt(Math.max(0, 1 - y * y)); k.n(.09, .5, i % 2 ? '#FF4F8B' : '#FFFFFF', Math.cos(a) * r * .2, .1 + y * .2, .05 + Math.sin(a) * r * .2, { x: Math.sin(a) * r * 1.5, z: -Math.cos(a) * r * 1.5 + (y < 0 ? Math.PI : 0) }) } k.on(UT).e([[-.13, .14], [0, .2], [.13, .14], [.1, -.1], [0, -.18], [-.1, -.1]], .05, M(GOLD_), 0, 1.55, .28) },
+  '@sensei': k => { k.R(1.05).c(.055, .055, 2.5, '#8A5A2B', 0, .35, 0);[1.15, 1.35].forEach(y => k.b(.1, .06, .1, M(GOLD_), 0, y, 0)); k.b(.72, .46, .06, '#6B3A20', 0, 1.72, 0).b(.6, .34, .08, '#F3E3C2', 0, 1.72, 0);[-.18, 0, .18].forEach((x, i) => { k.c(.012, .012, .36, INK, x, 1.72, .05); [0, 1, 2].forEach(j => k.o(.055, G(i === 1 ? '#FFB000' : '#FF4A3C'), x, 1.6 + j * .1 + (i === 1 && j === 2 ? .04 : 0), .05)) }); k.on(HD).b(.98, .14, .9, '#C0262E', 0, 2.62, 0, { r: .05 }).b(.12, .5, .04, '#C0262E', -.12, 2.4, -.5, { z: .25 }).b(.12, .42, .04, '#C0262E', .06, 2.42, -.5, { z: -.2 }); k.on(LT).b(1, .16, .58, '#1B1F2B', 0, 1.2, 0).b(.14, .4, .06, '#1B1F2B', .12, 1, .3, { z: .15 }) },
+  '@ninja': k => { const s = () => k.grip(.42, INK).b(.26, .06, .16, M(GOLD_), 0, .24, 0).e([[-.06, 0], [.06, 0], [.1, .9], [.02, 1.35], [-.03, .95]], .05, M(STEEL), 0, .27, 0).e([[.04, 0], [.07, 0], [.12, .9], [.03, 1.36], [.07, .9]], .07, G('#A24CFF', 1.2), 0, .27, 0); k.R(); s(); k.L(); s(); k.on(HD).b(.95, .4, .9, '#23222E', 0, 2.2, 0, { r: .1 }).b(.95, .3, .9, '#23222E', 0, 2.78, 0, { r: .12 }).b(.96, .1, .91, G('#A24CFF', .9), 0, 2.7, 0, { r: .04 }).b(.1, .6, .05, '#A24CFF', .1, 2.4, -.52, { z: -.35 }).b(.1, .5, .05, '#A24CFF', -.08, 2.42, -.52, { z: .3 }); k.F(1.4);[0, 2.09, 4.19].forEach(a => k.put(new T.OctahedronGeometry(.17), M(STEEL), Math.cos(a) * 1.45, .2, Math.sin(a) * 1.45, { s: [1.3, 1.3, .3], y: -a })); k.armor(M('#2B2F45'), G('#A24CFF'), 'al') },
+  '@hunter': k => { k.R(1.1).grip(.44, INK).c(.07, .07, .9, M(GOLD_), 0, .6, 0).c(.4, .2, .55, M(GOLD_), 0, 1.35, 0, { n: 20 }).c(.42, .42, .07, M('#FFE9A8'), 0, 1.64, 0, { n: 20 }).t(.2, .045, M(GOLD_), -.42, 1.4, 0).t(.2, .045, M(GOLD_), .42, 1.4, 0).put(new T.OctahedronGeometry(.17), G('#FFE27A', 1.3), 0, 1.82, 0); k.L(1, .06).b(.56, .74, .08, '#6B3A20', 0, .1, .14).b(.5, .62, .1, '#FFFDF5', 0, .06, .145).b(.3, .06, .12, M(STEEL), 0, .44, .14);[0, 1, 2].forEach(i => k.b(.32, .035, .12, i ? '#8FA3C0' : '#2BA84A', 0, .22 - i * .14, .15)); k.pads('#5B3418', M(GOLD_), 1.1).cape('#3A2618', M(GOLD_), 1.3).armor(M(GOLD_), '#5B3418', 'al'); k.F(.7);[0, 2.09, 4.19].forEach(a => k.b(.3, .38, .04, '#FFFDF5', Math.cos(a) * 1.55, .3, Math.sin(a) * 1.55, { y: -a + 1.57 }).b(.18, .1, .05, G('#FFB000'), Math.cos(a) * 1.55, .38, Math.sin(a) * 1.55, { y: -a + 1.57 })) },
+  '@general': k => { k.R(1.15).c(.055, .055, 2.4, M(GOLD_), 0, .4, 0).b(1, .66, .05, '#C0262E', .54, 1.25, 0).e([[-.34, -.2], [-.12, .02], [.02, -.08], [.24, .16], [.16, .22], [.38, .26], [.36, .04], [.29, .1], [.04, -.18], [-.11, -.08], [-.29, -.26]], .08, G('#FFE27A'), .54, 1.24, 0).n(.1, .32, M(GOLD_), 0, 1.76, 0); k.pads(M('#2F5B3A'), M(GOLD_), 1.3).armor(M('#2F5B3A'), M(GOLD_)).cape('#7A1030', M(GOLD_), 1.4); k.on(UT);[['#FF4A5E', -.3], ['#2E8BFF', -.17], ['#7EE33E', -.04]].forEach(([c, x]) => k.b(.1, .1, .05, G(c), x, 1.88, .36).c(.055, .055, .05, M(GOLD_), x, 1.77, .37, { x: Math.PI / 2 })); k.F(.8);[0, 2.09, 4.19].forEach(a => { const x = Math.cos(a) * 1.65, z = Math.sin(a) * 1.65; k.c(.1, .1, .4, '#FFFFFF', x, .2, z).n(.1, .2, '#E8432F', x, .5, z).n(.09, .3, G('#FFB000'), x, -.12, z, { x: Math.PI }) }) },
+  '@x': k => { k.R(1.2).c(.055, .055, 2.2, M('#2B2F45'), 0, .3, 0).t(.46, .08, M('#2B2F45'), 0, 1.72, 0).t(.36, .035, G('#22FFB0', 1.3), 0, 1.72, 0).b(.05, .3, .06, G('#FFFFFF', 1.4), 0, 1.84, 0).b(.22, .05, .06, G('#FFFFFF', 1.4), .09, 1.72, 0).c(.05, .05, .14, M(STEEL), 0, 2.24, 0); k.on(HD).b(1, .96, .5, '#14121F', 0, 2.5, -.26, { r: .16 }).b(1.02, .26, .98, '#14121F', 0, 2.9, -.02, { r: .12 }).b(.72, .17, .07, G('#22FFB0', 1.4), 0, 2.52, .44, { r: .05 }); k.pads(INK, G('#22FFB0'), 1.25).armor(M('#1B1F2B'), G('#22FFB0')).core(G('#22FFB0', 1.5), INK).cape('#0B0814', G('#22FFB0'), 1.5); k.wings(.5, s => [[1.35, .85], [1.2, .35], [.95, -.12]].forEach(([x, y], i) => k.b(.62, .4, .03, H('#22FFB0'), s * (x - .2), y, -.05 * i, { z: s * .2 }).b(.62, .035, .04, G('#22FFB0'), s * (x - .2), y + .2, -.05 * i, { z: s * .2 }).b(.4, .03, .04, G('#FFFFFF'), s * (x - .22), y, -.05 * i, { z: s * .5 }))); k.F(.6).t(1.6, .03, G('#22FFB0', 1.2), 0, -.2, 0, { x: Math.PI / 2, n: 44 });[0, 1.57, 3.14, 4.71].forEach(a => k.b(.34, .22, .03, G('#22FFB0', 1), Math.cos(a) * 1.6, -.2, Math.sin(a) * 1.6, { y: -a + 1.57 })) }
+});
+function coachAvatar(i, lo) { const c = COACHES[i], o = c[7]; return makeAvatar(Object.assign({ key: 'c' + i + (lo ? '|lo' : ''), gear: c[8], lo }, o, { hairc: HAIRC[o.hairc || 0] })) }
+// ---- the bus: drives in, opens the door, three coaches step out ----
+const BUSX = -23.8, BUSZ = 94, BUS = { g: null, ph: '', t: 0, avs: [], inter: null, col: null, lamp: null };
+function buildBus() {
+  const g = BUS.g = new T.Group(), B = new Batch(), bk = mat(0x15161D, { metalness: .5, roughness: .28 }), gd = mat(0xF2B52E, { metalness: .8, roughness: .3 }), gl = mat(0x24344A, { roughness: .1, metalness: .5 }), lit = mat(0xFFE2A0, { emissive: 0xFFC860, emissiveIntensity: .9 }), tire = mat(0x1C1C1C, { roughness: .8 }), rd = mat(0xB0182C, { roughness: .8 });
+  B.box(9.4, 2, 2.6, bk, 0, .45, 0, { r: .28 }); B.box(9.3, 1.75, 2.54, bk, 0, 2.5, 0, { r: .3 }); B.box(9.44, .12, 2.64, gd, 0, 2.42, 0, { r: .04 }); B.box(9.44, .1, 2.64, gd, 0, .72, 0, { r: .03 }); B.box(8.6, .12, 2.2, gd, 0, 4.22, 0, { r: .05 });
+  for (let i = 0; i < 6; i++) [1.29, -1.29].forEach(z => { B.box(1.2, .95, .06, i % 2 ? lit : gl, -3.6 + i * 1.4, 2.95, z, { r: .05 }); if (!(z > 0 && i === 4)) B.box(1.2, .82, .06, i % 3 === 1 ? lit : gl, -3.6 + i * 1.4, 1.35, z * 1.01, { r: .05 }) });
+  B.box(.08, 1.2, 2.2, gl, 4.7, 1.2, 0, { r: .05 }); B.box(.08, 1.05, 2.2, gl, 4.64, 2.85, 0, { r: .05 }); B.box(1.15, 1.75, .1, mat(0xFFF1C4, { emissive: 0xFFD98A, emissiveIntensity: 1 }), 2, .5, 1.28, { r: .04 }); // the open door
+  [-.85, .85].forEach(z => { B.box(.06, .26, .5, mat(0xFFF6C8, { emissive: 0xFFF2B0, emissiveIntensity: 1.4 }), 4.72, .78, z, { r: .05 }); B.box(.06, .22, .42, mat(0xFF3B3B, { emissive: 0xFF2020, emissiveIntensity: 1.2 }), -4.72, .8, z, { r: .04 }) });
+  [[-3, 1.18], [3.4, 1.18], [-3, -1.18], [3.4, -1.18]].forEach(([x, z]) => { const w = geoCyl(.55, .55, .36, 20).clone(); w.rotateX(Math.PI / 2); B.add(w, tire, x, .55, z); const h = geoCyl(.26, .26, .4, 14).clone(); h.rotateX(Math.PI / 2); B.add(h, gd, x, .55, z) });
+  B.done(g); const s = new T.MeshBasicMaterial({ map: signTex('THE COACH BUS', '#15161D', '#FFD24A', 1024, 128, '900 88px Overpass, Arial, sans-serif'), toneMapped: false }), pl = new T.PlaneGeometry(6.4, .8);
+  [[0, 1.34, 0], [0, -1.34, Math.PI]].forEach(([x, z, r]) => { const m = mesh(pl, s, x, 2.18, z, g, { noCast: true }); m.rotation.y = r }); const f = mesh(new T.PlaneGeometry(1.9, .42), new T.MeshBasicMaterial({ map: signTex('+% INCOME', '#15161D', '#7CFF9A', 512, 116, '900 80px Overpass, Arial, sans-serif'), toneMapped: false }), 4.77, 2.55, 0, g, { noCast: true }); f.rotation.y = Math.PI / 2;
+  const ex = BUS.ex = new T.Group(), E = new Batch(); for (let i = 0; i < 8; i++) E.box(.9, .07, 1.5, i % 2 ? gd : bk, -3.15 + i * .9, 2.32, 2, { r: .02 }); E.box(7.6, .05, 2.3, rd, 0, .28, 2.9, { r: .02 }); [[-3.7, 1.9], [3.7, 1.9], [-3.7, 3.9], [3.7, 3.9]].forEach(([x, z]) => { E.box(.12, 1.05, .12, gd, x, .25, z, { r: .04 }); E.add(new T.SphereGeometry(.13, 10, 8), gd, x, 1.38, z) }); E.done(ex); g.add(ex); // awning, red carpet, posts
+  const sh = blobShadow(3.2); sh.scale.set(1.9, .75, 1); sh.position.y = .06; g.add(sh); const hl = new T.Mesh(PLANE_FLAT(4, 9), headMat); hl.rotation.y = 0; const hp = new T.Group(); hp.rotation.y = Math.PI / 2; hp.position.set(9, .08, 0); hp.add(hl); g.add(hp); hl.renderOrder = 2; S.add(g); g.visible = false
+}
+function busPeople() {
+  busClear(); st.coach.stock.forEach(o => { const i = COACHES.findIndex(c => c[0] === o[0]); if (i < 0 || o[2]) return; const n = BUS.avs.length, c = COACHES[i], av = coachAvatar(i), x = BUSX - 2.5 + n * 2.5, z = BUSZ + 3.1, sh = blobShadow(.8), tag = tagSprite(c[1], TIERS[c[2]].c, 2.7), t2 = tagSprite('+' + Math.round(c[3] * 100) + '%', '#2BA84A', 2); av.g.position.set(x, .3, z); av.g.scale.setScalar(.001); S.add(av.g, sh, tag, t2); sh.position.set(x, .36, z); tag.position.set(x, 3.65, z); t2.position.set(x, 4.35, z); tag.visible = t2.visible = false;
+    BUS.avs.push({ av, sh, tag, t2, id: c[0], c, d: .5 + n * .45, t: 0, next: rnd(3, 6) }) })
+}
+function busDrop(q) { S.remove(q.sh, q.tag, q.t2);[q.tag, q.t2].forEach(s => { s.material.map.dispose(); s.material.dispose() }); q.sh.geometry.dispose(); q.sh.material.dispose() }
+function busClear() { BUS.avs.forEach(q => { S.remove(q.av.g); dropAvatar(q.av); busDrop(q) }); BUS.avs = [] }
+function busShow(drive) {
+  if (!ok3d || !S) return; if (!BUS.g) buildBus(); BUS.g.visible = true; BUS.ph = drive ? 'in' : 'here'; BUS.t = 0; BUS.ex.visible = !drive; BUS.g.position.set(drive ? -76 : BUSX, 0, BUSZ); if (!drive) busPeople(); busSolid(true)
+}
+function busSolid(on) {
+  if (BUS.inter) { INTER.splice(INTER.indexOf(BUS.inter), 1); BUS.inter = null } if (BUS.col) { const i = COL.indexOf(BUS.col); if (i >= 0) COL.splice(i, 1); BUS.col = null } if (BUS.lamp) { const i = LAMPS.indexOf(BUS.lamp); if (i >= 0) LAMPS.splice(i, 1); BUS.lamp = null } if (!on || BUS.ph !== 'here') return;
+  BUS.inter = { x: BUSX, z: BUSZ + 4, r: 4.6, label: 'The coach bus', act: () => openPanel('coach') }; INTER.push(BUS.inter); BUS.lamp = { x: BUSX, z: BUSZ + 5, y: 4.2 }; LAMPS.push(BUS.lamp); collide(BUSX - 4.7, BUSX + 4.7, BUSZ - 1.3, BUSZ + 1.3, 0, 4.3); BUS.col = COL[COL.length - 1];
+  if (P.x > BUSX - 5 && P.x < BUSX + 5 && P.z > BUSZ - 1.7 && P.z < BUSZ + 1.7) P.z = BUSZ + 2.2 // nobody ends up inside the bus
+}
+function busLeave() { if (!BUS.g || !BUS.ph) return; BUS.ph = 'out'; BUS.t = 0; BUS.ex.visible = false; busSolid(false); SFX.horn(); busClear() }
+function updBus(dt) {
+  if (!ok3d) return; updCoachRoom(dt); if (!BUS.ph) { if (busHere()) busShow(false); return } if (!busHere() && BUS.ph !== 'out') { busLeave(); return } const g = BUS.g; BUS.t += dt; const t = BUS.t;
+  if (BUS.ph === 'in') { const x = Math.min(1, t / 4.2), e = 1 - Math.pow(1 - x, 2.4); g.position.x = lerp(-76, BUSX, e); g.rotation.z = x < 1 ? -.02 * Math.sin(x * 3.14) : 0; g.position.y = Math.abs(Math.sin(t * 13)) * .03 * (1 - x); if (x >= 1) { BUS.ph = 'here'; BUS.t = 0; g.position.set(BUSX, 0, BUSZ); g.rotation.z = 0; BUS.ex.visible = true; SFX.clunk(0); wfx().hit(new T.Vector3(BUSX, .6, BUSZ + 2), '#FFD24A', .9, { ground: .3 }); busPeople(); busSolid(true) } }
+  else if (BUS.ph === 'out') { const x = Math.min(1, t / 5); g.position.x = lerp(BUSX, 90, x * x * x); if (x >= 1) { BUS.ph = ''; g.visible = false } }
+  if (BUS.ph !== 'here') return; const far = Math.hypot(P.x - BUSX, P.z - BUSZ) > 55 || curFloor > 0;
+  BUS.avs.forEach(q => { q.t += dt; const s = clamp((q.t - q.d) / .4, 0, 1); if (s <= 0) return; if (!q.up) { q.up = true; q.tag.visible = q.t2.visible = true; wfx().hit(new T.Vector3(q.av.g.position.x, 1, q.av.g.position.z), TIERS[q.c[2]].c === '#2B2F3A' ? '#22FFB0' : TIERS[q.c[2]].c, .5, { ground: .3 }); SFX.ding(); playAct(q.av, 'cheer', { full: true }) } if (s < 1 || q.s !== 1) { q.s = s; q.av.g.scale.setScalar(Math.max(.001, easeOutBack(s))) }
+    if (far) return; q.next -= dt; if (q.next < 0) { q.next = rnd(4, 8); playAct(q.av, pick(['cheer', 'wave', 'thumbs', 'yes', 'raise']), { full: false }) } q.av.g.rotation.y = 0; const dx = P.x - q.av.g.position.x, dz = P.z - q.av.g.position.z; q.av.look = Math.hypot(dx, dz) < 9 && dz > 0 ? [clamp(Math.atan2(dx, dz), -1, 1), 0] : null; animAvatar(q.av, dt, 'idle', 0, 0) })
+}
+// ---- hired coaches stand in your lobby and cheer the team on ----
+const CR = { g: null, L: [], sig: '' }, crSpot = i => [[-7.6, -11.7], [-9.4, -12.4], [-7.6, -13.6], [-9.4, -14.3], [-7.6, -15.5], [-9.4, -16.2], [9.5, -11.9]][i];
+function updCoachRoom(dt) {
+  if (!myPlot) return; const ids = COACHES.map((c, i) => i).filter(i => st.coach.own[COACHES[i][0]]), sig = ids.join(); if (!CR.g) { CR.g = new T.Group(); myPlot.g.add(CR.g) }
+  if (sig !== CR.sig) { CR.sig = sig; CR.L = CR.L.filter(q => { if (ids.includes(q.i)) return true; CR.g.remove(q.av.g, q.sh); dropAvatar(q.av); return false }); ids.forEach(i => { if (CR.L.some(q => q.i === i)) return; const [x, z] = crSpot(i), av = coachAvatar(i), sh = blobShadow(.8); av.g.position.set(x, .26, z); av.g.rotation.y = x < 0 ? .9 : -.9; sh.position.set(x, .29, z); CR.g.add(av.g, sh); CR.L.push({ i, av, sh, next: rnd(1, 5), walk: null }) }) }
+  if (!CR.L.length) return; const vis = curFloor === 0; if (CR.g.visible !== vis) CR.g.visible = vis; if (!vis) return; const [ox, oz] = toW(myPlot, 0, -18); if (Math.hypot(P.x - ox, P.z - oz) > 46 && !CR.L.some(q => q.walk)) return;
+  CR.L.forEach(q => {
+    const w = q.walk, g = q.av.g; if (w) { const a = w.p[w.k], b = w.p[w.k + 1], d = Math.hypot(b[0] - a[0], b[1] - a[1]); w.s += 5.2 * dt; const f = Math.min(1, w.s / d); g.position.set(lerp(a[0], b[0], f), .26, lerp(a[1], b[1], f)); q.sh.position.set(g.position.x, .29, g.position.z); g.rotation.y = Math.atan2(b[0] - a[0], b[1] - a[1]); animAvatar(q.av, dt, 'walk', 5.2, 0); if (f >= 1) { w.k++; w.s = 0; if (w.k >= w.p.length - 1) { q.walk = null; g.rotation.y = g.position.x < 0 ? .9 : -.9; playAct(q.av, 'cheer', { full: true }) } } return }
+    q.next -= dt; if (q.next < 0) { q.next = rnd(5, 11); playAct(q.av, pick(['cheer', 'thumbs', 'yes', 'raise', 'wave']), { full: false }) } animAvatar(q.av, dt, 'idle', 0, 0)
+  })
+}
+function coachMoveIn(id) { // from the bus into the office on foot
+  if (!ok3d || !myPlot) return; const k = BUS.avs.findIndex(q => q.id === id); updCoachRoom(0); const q = CR.L.find(c => COACHES[c.i][0] === id); if (!q) return;
+  if (k < 0) { playAct(q.av, 'cheer', { full: true }); return } const b = BUS.avs.splice(k, 1)[0], bx = b.av.g.position.x, bz = b.av.g.position.z; S.remove(b.av.g); dropAvatar(b.av); busDrop(b); wfx().hit(new T.Vector3(bx, 1.2, bz), '#FFD24A', 1.1, { ground: .3 });
+  const loc = (x, z) => myPlot.rot ? [myPlot.cx - x, myPlot.cz - z] : [x - myPlot.cx, z - myPlot.cz], to = [q.av.g.position.x, q.av.g.position.z]; q.walk = { k: 0, s: 0, p: [loc(bx, bz), loc(-17, 100.5), [0, -9.5], [to[0] * .75, -11.2], to] }; q.av.g.position.set(q.walk.p[0][0], .26, q.walk.p[0][1])
+}
+
 /* ================= HUD ================= */
 function toast(msg, cls) { const d = document.createElement('div'); d.className = 'toast ' + (cls || 'g'); d.textContent = msg; const t = $('#toasts'); t.appendChild(d); while (t.children.length > 2) t.firstChild.remove(); setTimeout(() => d.remove(), 2800) }
 let cardT = 0, banT = 0, ipoTold = false, hugoT = 0, lastL = 0;
@@ -3286,8 +3417,9 @@ function drawEvent() {
   const e = $('#ev'); let h = '';
   if (tax) h = `<button class="pink sm" id="evtax">Tax inspector! Tap to send him away · ${Math.ceil(tax.left)}s</button>`;
   else if (crash) h = `<div class="g evbox">STOP THE CRASH · $${fmt(crash.got)} / $${fmt(crash.goal)} · ${fmtT(crash.left)}<span class="bar gn"><b style="width:${Math.min(100, crash.got / crash.goal * 100)}%"></b></span></div>`;
+  else if (busHere() && !cine) h = `<button class="gold sm" id="evbus">The coach bus is here! Open · ${st.coach.left > 60 ? Math.ceil(st.coach.left / 60) + ' min' : Math.ceil(st.coach.left) + 's'}</button>`;
   else if (rushOn()) h = `<div class="gold evbox">WALL STREET RUSH · ×10 LUCK${st.boost.rush ? ' (' + fmtT(st.boost.rush) + ')' : ''}</div>`;
-  if (e.dataset.h !== h) { e.dataset.h = h; e.innerHTML = h; const b = $('#evtax'); if (b) b.onclick = shooTax }
+  if (e.dataset.h !== h) { e.dataset.h = h; e.innerHTML = h; const b = $('#evtax'); if (b) b.onclick = shooTax; const q = $('#evbus'); if (q) q.onclick = () => openPanel('coach') }
 }
 const signText = () => (SIGNS[Math.min(st.ipo, 10)] + (curFloor ? ' · ' + floorName(curFloor) : '')).replaceAll(' · ', ' – ');
 function drawStatic() { $('#sign').textContent = signText(); $('#lc').textContent = 'max ×' + luckCap(); app.classList.toggle('zones', !!st.set.zones); updVip() }
@@ -3385,7 +3517,7 @@ const UICON = { auto: UI_('<path d="M4 12a8 8 0 0 1 14-5l2 2"/><path d="M20 4v5h
 let cur = null, tab = { ranks: 'deals', up: 'cash', idx: 'all', it: 'items' }, resetArm = false, awayHtml = '';
 const IPHONE = /iPhone|iPod/.test(navigator.userAgent), FRAMED = window.top !== window.self, STANDALONE = navigator.standalone === true || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
 const SHARE = '<svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px"><path d="M12 15V3M8 6.5L12 3l4 3.5M7 10H5v11h14V10h-2"/></svg>';
-const TITLES = { ipodone: 'IPO complete', subway: 'Subway', elevator: 'Elevator', workers: 'Your team', upgrades: 'Upgrades', items: 'Items and charms', index: 'Index', ranks: 'Leaderboards', tower: 'Rival Tower', shop: 'Shop', daily: 'Daily reward', quests: 'Daily quests', settings: 'Settings', odds: 'Luck and odds', market: "Hugo's Hot Dogs & Deals", ipo: 'IPO bell', away: 'Welcome back', fs: 'Full screen', move: 'Your progress' };
+const TITLES = { ipodone: 'IPO complete', subway: 'Subway', elevator: 'Elevator', workers: 'Your team', upgrades: 'Upgrades', items: 'Items and charms', index: 'Index', ranks: 'Leaderboards', tower: 'Rival Tower', coach: 'The coach bus', shop: 'Shop', daily: 'Daily reward', quests: 'Daily quests', settings: 'Settings', odds: 'Luck and odds', market: "Hugo's Hot Dogs & Deals", ipo: 'IPO bell', away: 'Welcome back', fs: 'Full screen', move: 'Your progress' };
 function openPanel(id) { if (cine || PU.on) return; hideLoot(); cur = id; app.classList.add('panel'); $('#layer').hidden = false; $('#wt').textContent = TITLES[id]; $('.win').dataset.w = id; const ic = document.querySelector(`#hud [data-open=${id}] svg.i`); $('#wi').innerHTML = ic ? ic.outerHTML : ''; render(id); tickHud(); SFX.click(); if (!TOUCH) setTimeout(() => $('#wx').focus(), 0) }
 function closePanel() { cur = null; mergeNote = ''; app.classList.remove('panel'); $('#layer').hidden = true; resetArm = false; cv.focus() }
 $('#wx').addEventListener('click', closePanel); $('#scrim').addEventListener('click', closePanel);
@@ -3405,11 +3537,13 @@ function render(id) {
         <div class="cb">${n >= 3 && s < 3 && !lk ? `<button class="btn gold sm" data-act="merge" data-k="${k}">Merge 3 → ★ ×${STAR}</button>` : ''}${muts.filter(x => x[1] > m).map(x => `<button class="btn aqua sm" data-act="mut" data-k="${k}" data-i="${x[0]}" data-to="${x[1]}">${x[2]}</button>`).join('')}<button class="btn g sm" data-act="lock" data-k="${k}" aria-pressed="${lk}" >${lk ? 'Locked' : 'Lock'}</button>${!lk ? `<button class="btn g sm" data-act="sell" data-k="${k}">Sell $${fmt(eff(k) * 60 * mult())}</button>` : ''}</div></div>` }).join('') || '<p>No workers yet. Press INVEST!</p>') + '</div>'
   }
   if (id === 'upgrades') {
-    h = tabsH('up', [['cash', 'Money'], ['shares', 'Shares (' + st.shares + ')']]);
+    h = tabsH('up', [['cash', 'Money'], ['shares', 'Shares (' + st.shares + ')'], ['coach', 'Coaches']]);
     const card = (u, l, c, btn) => `<div class="card up"><div class="ch"><span class="uic">${UICON[u.id] || UICON.luck}</span><div><h3>${u.n}</h3><small>${u.d(l)}</small></div></div>${u.max > 1 ? `<div class="lvl"><b style="width:${Math.min(100, l / u.max * 100)}%"></b><span>${Math.min(l, u.max)}/${u.max}</span></div>` : ''}${btn}</div>`;
     if (tab.up === 'cash') h += `<p class="note">Prices grow every level, ×${IPO_PRICE} after each IPO.</p><div class="cards">` + UPG.map(u => { const l = st.up[u.id], mx = l >= u.max, c = cost(u); return card(u, l, c, mx ? `<span class="btn g dis">${u.id === 'desks' && st.ipo < 10 ? 'FULL' : 'MAX'}</span>` : `<button class="btn lime" data-act="up" data-id="${u.id}" data-cost="${c}">$${fmt(c)}</button>`) }).join('') + '</div>';
+    else if (tab.up === 'coach') h += coachListHTML();
     else h += `<p class="note">Shares come from IPOs. Share upgrades stay forever.</p><div class="cards">` + SUPG.map(u => { const l = st.sup[u.id], mx = l >= u.max, c = scost(u); return card(u, l, c, mx ? '<span class="btn g dis">MAX</span>' : `<button class="btn gold" data-act="sup" data-id="${u.id}" data-cur="sh" data-cost="${c}">${c} share${c > 1 ? 's' : ''}</button>`) }).join('') + '</div>'
   }
+  if (id === 'coach') h = coachHTML();
   if (id === 'items') {
     h = tabsH('it', [['items', 'Items'], ['charms', 'Charms'], ['clovers', 'Clovers'], ['craft', 'Workshop']]);
     if (tab.it === 'items') h += '<div class="cards">' + Object.keys(ITEMS).map(k => { const n = st.items[k], rc = RARC[itemRar(k)] === '#FFFFFF' ? '#BFE3F5' : RARC[itemRar(k)]; return `<div class="card${n ? '' : ' off'}"><div class="ch"><span class="itc" style="--rc:${rc}">${icon(k)}</span><div><h3>${ITEMS[k][0]} <span class="cnt">×${n}</span></h3><small>${ITEMS[k][1]}</small></div></div><button class="btn aqua" data-act="use" data-id="${k}" ${n ? '' : 'disabled'}>${k === 'lucky' ? (st.luckyArmed ? 'Put away' : 'Get ready') : ['paint', 'dust', 'rainbow'].includes(k) ? 'Pick a worker' : 'Use'}</button></div>` }).join('') + `</div><p class="note">Drop odds: ${(() => { let tot = 0; DROPS.forEach(d => tot += d[1]); return DROPS.map(d => ITEMS[d[0]][0] + ' ' + (d[1] / tot * 100).toFixed(1) + '%').join(', ') })()}.</p>`;
@@ -3450,7 +3584,7 @@ function render(id) {
   <div class="row"><div class="grow"><h3>Next deal rarity</h3><small>To preview every animation</small></div>${sel('spv', [[0, 'By the odds']].concat(TIERS.slice(1).map((t, i) => [i + 1, t.n])), st.set.preview)}</div>
   <div class="row"><div class="grow"><h3>Add things</h3></div><div class="acts"><button class="btn lime" data-act="cheat" data-v="m">+$1M</button><button class="btn lime" data-act="cheat" data-v="c">+3 green clovers</button><button class="btn gold" data-act="cheat" data-v="co">+3 golden clovers</button><button class="btn aqua" data-act="cheat" data-v="cd">+1 diamond clover</button><button class="btn lime" data-act="cheat" data-v="i">+1 of each item</button></div></div>
   <div class="row"><div class="grow"><h3>Add things</h3></div><div class="acts"><button class="btn lime" data-act="cheat" data-v="ipo">Money for the next IPO</button></div></div>
-  <div class="row"><div class="grow"><h3>Start an event now</h3></div><div class="acts"><button class="btn gold" data-act="cheat" data-v="rush">Wall Street Rush</button><button class="btn gold" data-act="cheat" data-v="crash">Big crash</button><button class="btn gold" data-act="cheat" data-v="tax">Tax inspector</button><button class="btn gold" data-act="cheat" data-v="news">Market news</button><button class="btn gold" data-act="cheat" data-v="ny">New Year ball drop (20 s)</button></div></div>
+  <div class="row"><div class="grow"><h3>Start an event now</h3></div><div class="acts"><button class="btn gold" data-act="cheat" data-v="bus">Coach bus</button><button class="btn gold" data-act="cheat" data-v="rush">Wall Street Rush</button><button class="btn gold" data-act="cheat" data-v="crash">Big crash</button><button class="btn gold" data-act="cheat" data-v="tax">Tax inspector</button><button class="btn gold" data-act="cheat" data-v="news">Market news</button><button class="btn gold" data-act="cheat" data-v="ny">New Year ball drop (20 s)</button></div></div>
   <div class="row"><div class="grow"><h3>Your progress</h3><small>${saveBad ? 'This browser blocks saving. Copy your code.' : 'Saved on this device. Move it to another phone or into the iPhone icon with a code'}</small></div><button class="btn aqua" data-act="gomove">Save code</button></div>
   <div class="row"><div class="grow"><h3>Game version</h3><small>${VER === 'dev' ? 'Local copy' : VER}${verDate ? ', built ' + verDate : ''}. New versions load by themselves.${errLast ? '<br>Last problem: ' + esc(errLast.slice(0, 160)) : ''}</small></div>${VER === 'dev' ? '' : '<button class="btn g" data-act="ver">Check now</button>'}</div>
   <div class="row"><div class="grow"><h3>Start over</h3><small>Deletes your progress in this browser</small></div><button class="btn pink" data-act="reset">${resetArm ? 'Press again to confirm' : 'Reset'}</button></div>`
@@ -3514,10 +3648,11 @@ $('#wb').addEventListener('click', e => {
   if (a === 'qbonus') { st.q.bonus = true; st.cl.g++; SFX.clover(); drawAll(); render('quests') }
   if (a === 'set') { st.set[b.dataset.k] = !st.set[b.dataset.k]; drawStatic(); render('settings') }
   if (a === 'asell') { const t = +b.dataset.t; st.autoSell[t] = !st.autoSell[t]; render('settings') }
-  if (a === 'cheat') { const v = b.dataset.v; if (v === 'm') st.cash += 1e6; if (v === 'c') st.cl.g += 3; if (v === 'co') st.cl.o += 3; if (v === 'cd') st.cl.d += 1; if (v === 'i') Object.keys(st.items).forEach(k => st.items[k]++); if (v === 'rush') st.boost.rush = 180; if (v === 'crash') crashT = 0; if (v === 'tax') taxT = 0; if (v === 'news') { if (news) news.left = 0; newsT = 0; if (st.tut < TDONE) { toast('Market news starts after the tutorial'); } } if (v === 'ipo') st.cash = Math.max(st.cash, ipoReq()); if (v === 'ny') { nyTest = 20; drawStage() } SFX.coin(); drawAll(); if (['crash', 'tax', 'news', 'rush', 'ny'].includes(v)) closePanel() }
+  if (a === 'cheat') { const v = b.dataset.v; if (v === 'm') st.cash += 1e6; if (v === 'c') st.cl.g += 3; if (v === 'co') st.cl.o += 3; if (v === 'cd') st.cl.d += 1; if (v === 'i') Object.keys(st.items).forEach(k => st.items[k]++); if (v === 'bus') busCall(); if (v === 'rush') st.boost.rush = 180; if (v === 'crash') crashT = 0; if (v === 'tax') taxT = 0; if (v === 'news') { if (news) news.left = 0; newsT = 0; if (st.tut < TDONE) { toast('Market news starts after the tutorial'); } } if (v === 'ipo') st.cash = Math.max(st.cash, ipoReq()); if (v === 'ny') { nyTest = 20; drawStage() } SFX.coin(); drawAll(); if (['crash', 'tax', 'news', 'rush', 'ny'].includes(v)) closePanel() }
   if (a === 'reset') { if (!resetArm) { resetArm = true; render('settings'); return } resetArm = false; noSave = true; try { localStorage.removeItem(KEY); localStorage.removeItem(BAK) } catch (err) { } location.reload() }
   if (a === 'ver') { b.disabled = true; verCheck(true) }
   if (a === 'gomove') openPanel('move'); if (a === 'copycode') copyCode(); if (a === 'pastecode') { const f = $('#cin'); navigator.clipboard?.readText ? navigator.clipboard.readText().then(t => { f.value = t.slice(0, 400000); loadCode(false) }, () => f.focus()) : f.focus() } if (a === 'loadcode') loadCode(true)
+  if (a === 'coach') coachBuy(b.dataset.id); if (a === 'chold') coachHold(b.dataset.id); if (a === 'busg') busBuy(b.dataset.id); if (a === 'gobus') openPanel('coach');
   if (a === 'buym') { const o = market[+b.dataset.i], c = +b.dataset.cost; if (st.cash < c || o.sold) return; st.cash -= c; o.sold = true; if (o.id === 'cg') st.cl.g++; else if (o.id.startsWith('c:')) st.charms.owned[o.id.slice(2)] = true; else if (o.id.startsWith('d:')) { st.decor[o.id.slice(2)] = true; buildDecor() } else st.items[o.id]++; SFX.coin(); drawAll(); render('market') }
   if (a === 'fight') btOpen(st.tower.f + 1); if (a === 'rematch') btOpen(st.tower.f); if (a === 'goranks') openPanel('ranks'); if (a === 'ipo') doIPO(); if (a === 'close') closePanel(); if (a === 'goitems') openPanel('items'); if (a === 'goups') { tab.up = 'cash'; openPanel('upgrades') } if (a === 'ride') rideSubway(b.dataset.id); if (a === 'floor') rideElevator(+b.dataset.f); if (a === 'seefloor') { teleport({ x: toW(myPlot, 5, ELEV.z)[0], z: toW(myPlot, 5, ELEV.z)[1], face: 0 }, true); rideElevator(floorsFor(st.ipo)) } if (a === 'goshares') { tab.up = 'shares'; openPanel('upgrades') }
   if (a === 'aura') { st.aura = st.aura === b.dataset.t ? '' : b.dataset.t; updAura(); render('index') }
@@ -3614,7 +3749,7 @@ function step(dt) {
   if (hugoT > 0) { hugoT -= dt; if (hugoT <= 0) $('#hugo').hidden = true } lesTick(); if (st.tut < TDONE || les) spotTick()
   nyTick(dt); stageT += dt; if (stageT > 1) { stageT = 0; drawStage(); rushTell() }
   clT += dt; if (clT >= 60) { clT = 0; cloverTick() }
-  newsTick(dt); crashTick(dt); taxTick(dt);
+  newsTick(dt); crashTick(dt); taxTick(dt); coachTick(dt);
   marketT -= dt; if (marketT <= 0) { restock(); if (cur === 'market') render('market') }
   if (st.set.time === 'auto') { st.tod = (st.tod + dt / 1200) % 1; todT += dt; if (todT > 1) { todT = 0; applySky() } }
   if (cardT > 0) { cardT -= dt; if (cardT <= 0) $('#card').classList.remove('on') }
@@ -3622,7 +3757,7 @@ function step(dt) {
   questsToday();
   if (ok3d) {
     if (BT.on && BT.ph !== 'shut' && BT.ph !== 'leave') { updBattle(dt); acc += dt; saveT += dt; if (acc > .12) { acc = 0; tickHud() } if (saveT > 3) { saveT = 0; save() } return } // the city waits while you are in the tower
-    movePlayer(dt); updWorld(dt); for (let i = anims.length - 1; i >= 0; i--) { const a = anims[i]; if (!a) continue; a.t += dt; try { if (a.f(a.t, dt) === false) anims.splice(i, 1) } catch (e) { const j = anims.indexOf(a); if (j >= 0) anims.splice(j, 1); oops('animation', e) } } updCam(dt);
+    movePlayer(dt); updWorld(dt); updBus(dt); for (let i = anims.length - 1; i >= 0; i--) { const a = anims[i]; if (!a) continue; a.t += dt; try { if (a.f(a.t, dt) === false) anims.splice(i, 1) } catch (e) { const j = anims.indexOf(a); if (j >= 0) anims.splice(j, 1); oops('animation', e) } } updCam(dt);
     if (WF) WF.update(dt); waitTick(dt); updPull(dt); updBattle(dt); boardT += dt; if (boardT > 6) { boardT = 0; drawBoards(); updCrowns() }
   }
   acc += dt; if (acc > .12) { acc = 0; tickHud() }
