@@ -86,7 +86,7 @@ function updCam(dt) {
 const sunOff = new T.Vector3(30, 46, 34);
 
 /* ---------- input wiring ---------- */
-const isTyping = () => { const a = document.activeElement; return a && (a.tagName === 'SELECT' || a.tagName === 'INPUT') };
+const isTyping = () => { const a = document.activeElement; return a && (a.tagName === 'SELECT' || a.tagName === 'INPUT' || a.tagName === 'TEXTAREA') };
 addEventListener('keydown', e => {
   if (e.key === 'Escape' && cur) { closePanel(); return } if (cur || isTyping()) return; const k = e.key.toLowerCase();
   if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' ', 'shift'].includes(k)) { keys[k] = true; e.preventDefault() }
@@ -95,7 +95,7 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false });
 addEventListener('blur', () => { Object.keys(keys).forEach(k => keys[k] = false) });
 $('#jump').addEventListener('pointerdown', e => { e.preventDefault(); jump() });
-addEventListener('touchstart', () => { if (!TOUCH) { TOUCH = true; app.classList.add('touch') } }, { once: true, passive: true });
+addEventListener('touchstart', () => { if (!TOUCH) { TOUCH = true; app.classList.add('touch'); fit() } }, { once: true, passive: true });
 const jw = $('#joy'), kn = $('#knob'); let jid = null;
 function jmove(e) { const r = jw.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2; let dx = e.clientX - cx, dy = e.clientY - cy; const mx = r.width * .36, l = Math.hypot(dx, dy); if (l > mx) { dx *= mx / l; dy *= mx / l } joy = { x: dx / mx, y: -dy / mx }; const s = 140 / r.width; kn.style.transform = `translate(${dx * s}px,${dy * s}px)` }
 jw.addEventListener('pointerdown', e => { jid = e.pointerId; jw.setPointerCapture(jid); jmove(e) });

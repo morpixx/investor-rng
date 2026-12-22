@@ -486,7 +486,6 @@ function buildDealTable() {
   part(.1, fh, .1, fr, -1.7, 0, 0, chartG, { sharp: true }); part(.1, fh, .1, fr, 1.7, 0, 0, chartG, { sharp: true }); part(3.5, .1, .1, fr, 0, 0, 0, chartG, { sharp: true });
   chartTop = part(3.5, .12, .12, mat(0x22D3FF, { emissive: 0x22D3FF, emissiveIntensity: .8 }), 0, fh - .06, 0, chartG, { sharp: true });
   mesh(new T.PlaneGeometry(3.4, fh - .1), new T.MeshBasicMaterial({ map: TX.chart, transparent: true, opacity: .85, depthWrite: false }), 0, fh / 2, -.02, chartG, { noCast: true });
-  const [ix, iz] = toW(myPlot, 0, Z + 2.6); INTER.push({ x: ix, z: iz, r: 2.8, label: 'Open a deal', act: () => doDeal(true) });
 }
 function chartBreak(at, col) {
   chartTop.visible = false; SFX.crack(); sparks(at, col, 26); const [x, z] = toW(myPlot, 0, TABLE_Z - .8);

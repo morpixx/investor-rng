@@ -29,9 +29,16 @@ let last = performance.now(), clock = 0, acc = 0, clT = 0, saveT = 0, todT = 0, 
 const DEBUG = location.search.includes('debug');
 // Hugo announces the Wall Street Rush from Friday on
 function rushTell() { if (st.tut < TDONE || !rushSoon() || rushOn()) return; rushT -= 1; if (rushT <= 0) { rushT = 1800; setTimeout(() => hugoPop('Wall Street Rush on Saturday at 19:00 CET: ×10 luck for everyone for 30 minutes!', 7), 4000) } }
+const SAFE = { l: 0, r: 0 }; // room for the camera cut-out
 function fit() {
+  const sc = getComputedStyle($('#safe')); SAFE.l = parseFloat(sc.paddingLeft) || 0; SAFE.r = parseFloat(sc.paddingRight) || 0;
   // HUD is laid out for a 900 x 400 landscape phone (430 x 860 portrait) and scaled to the screen
   const w = app.clientWidth, h = app.clientHeight; const k = w >= h ? clamp(Math.min(w / 900, h / 400), .72, 1.6) : clamp(Math.min(w / 440, h / 860), .72, 1.4); app.style.setProperty('--k', k.toFixed(3));
+  // landscape: the middle column takes only the room that is left between the side groups (phones with a camera cut-out have less)
+  let cw = w >= h ? 400 : 380, bw = 340; if (w >= h) {
+    const L = s => $(s).getBoundingClientRect(), mid = w / 2, room = (a, b, max, min) => Math.floor(clamp((Math.min(mid - a, b - mid) - 7) * 2 / k, min, max));
+    cw = room(L('#cash').right, L('#luck').left, 400, 230); bw = room(TOUCH ? L('#joy').right : 0, L('#multi').left, 340, 230) }
+  app.style.setProperty('--cw', cw + 'px'); app.style.setProperty('--bw', bw + 'px'); app.classList.toggle('slim', cw < 360); app.classList.toggle('slimb', bw < 330);
   if (R) { R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); if (composer) { composer.setSize(w, h); if (bloom) bloom.resolution.set(w / 2, h / 2) } }
 }
 // everything that happens in the game during dt seconds (no drawing)
@@ -42,7 +49,7 @@ function step(dt) {
   Object.keys(st.boost).forEach(k => { if (st.boost[k] > 0) st.boost[k] = Math.max(0, st.boost[k] - dt) });
   if (cool > 0) cool = Math.max(0, cool - dt);
   if (st.up.auto && st.autoOn && cool <= 0 && !cine) doDeal(false);
-  if (hugoT > 0) { hugoT -= dt; if (hugoT <= 0) $('#hugo').hidden = true } if (st.tut < TDONE) spotTick()
+  if (hugoT > 0) { hugoT -= dt; if (hugoT <= 0) $('#hugo').hidden = true } lesTick(); if (st.tut < TDONE || les) spotTick()
   nyTick(dt); stageT += dt; if (stageT > 1) { stageT = 0; drawStage(); rushTell() }
   clT += dt; if (clT >= 60) { clT = 0; cloverTick() }
   newsTick(dt); crashTick(dt); taxTick(dt);
@@ -56,13 +63,27 @@ function step(dt) {
     boardT += dt; if (boardT > 6) { boardT = 0; drawBoards() }
   }
   acc += dt; if (acc > .12) { acc = 0; tickHud() }
-  saveT += dt; if (saveT > 10) { saveT = 0; checkAch(); save() }
+  saveT += dt; if (saveT > 3) { saveT = 0; checkAch(); save() }
+}
+// keep every shader that was built once: building it again during play is a visible hitch on phones
+let keptN = 0; function keepShaders() { const L = R.info.programs; if (!L || L.length === keptN) return; L.forEach(p => { if (!p.kept) { p.kept = true; p.usedTimes++ } }); keptN = L.length }
+// behind the loading screen: draw every kind of material once, then pick the quality this phone can hold
+function warmUp() {
+  step(.016); const g = new T.Group(), px = new Uint8Array(4), gl = R.getContext(), fwd = cam.getWorldDirection(new T.Vector3()); g.position.copy(cam.position).addScaledVector(fwd, 6); S.add(g);
+  const geo = new T.PlaneGeometry(.001, .001), mats = []; const add = o => { const m = new T.Mesh(geo, new T.MeshBasicMaterial(o)); m.frustumCulled = false; mats.push(m.material); g.add(m) }; const hid = []; S.traverse(o => { if (o.frustumCulled && (o.isMesh || o.isSprite)) { o.frustumCulled = false; hid.push(o) } }); // the first frame draws the whole city, so nothing has to be prepared later
+  [null, TX.moon || TX.puff].forEach(map => [true, false].forEach(tm => [T.FrontSide, T.DoubleSide].forEach(side => [true, false].forEach(fog => [true, false].forEach(transparent => add(Object.assign({ toneMapped: tm, side, fog, transparent }, map ? { map } : {}))))))); 
+  [{}, { toneMapped: false }, { fog: false }, { toneMapped: false, fog: false }].forEach(o => { const s = sprite(TX.puff, .001, .001, o); s.frustumCulled = false; mats.push(s.material); g.add(s) });
+  const draw = n => { const t = performance.now(); for (let i = 0; i < n; i++) if (composer) composer.render(); else R.render(S, cam); R.setRenderTarget(null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); return (performance.now() - t) / n }; // readPixels waits for the GPU
+  const auto = TOUCH && !st.set.gfxUser && !DEBUG; if (auto && st.set.gfx !== 'high') { st.set.gfx = 'high'; setupPost(); applySky() }
+  const speed = () => { draw(1); let b = draw(1); if (b < 60) for (let i = 0; i < 4; i++) b = Math.min(b, draw(3)); return b }; draw(1); hid.forEach(o => { o.frustumCulled = true }); keepShaders();
+  if (auto) { if (speed() > 19) { st.set.gfx = 'mid'; setupPost(); applySky(); if (speed() > 24) { st.set.gfx = 'low'; setupPost(); applySky(); draw(1) } } } keepShaders();
+  S.remove(g); geo.dispose(); mats.forEach(m => m.dispose());
 }
 let frozen = false; // tests stop the clock and call step() themselves
 function loop(now) {
   const dt = Math.min(.1, (now - last) / 1000); last = now; if (!frozen) step(dt);
   if (ok3d) {
-    if (composer) composer.render(); else R.render(S, cam);
+    if (composer) composer.render(); else R.render(S, cam); keepShaders();
     fpsT += dt; fpsN++; if (fpsT > 3) { const fps = fpsN / fpsT; fpsT = 0; fpsN = 0; if (!DEBUG && !lowGfx && fps < (gfxLevel === 'high' ? 40 : 26)) { slow++; if (slow >= 2) { slow = 0; st.set.gfx = gfxLevel === 'high' ? 'mid' : 'low'; setupPost(); applySky(); toast('Graphics set to ' + (st.set.gfx === 'mid' ? 'Medium' : 'Low') + ' for a smoother game (Settings)') } } else slow = 0 }
   }
   requestAnimationFrame(loop)
@@ -83,10 +104,11 @@ function start(data) {
   }
   if (!st.daily.last && st.daily.day === 0 && st.deals === 0) { grant(DAILY[0][1]); st.daily.day = 1; st.daily.last = today() } // progress never starts at zero
   restock(); syncDesks(); drawAll(); fit(); updAura();
-  if (ok3d) { $('#load').hidden = true; requestAnimationFrame(t => { last = t; loop(t) }) }
+  if (ok3d) { try { warmUp() } catch (err) { console.error(err) } $('#load').hidden = true; if (!hadSave && STANDALONE && IPHONE) setTimeout(() => openPanel('move'), 700); requestAnimationFrame(t => { last = t; loop(t) }) }
 }
 if (DEBUG) window.__ir = { T, get S() { return S }, makeAvatar, workerAvatar, townie, animAvatar, playAct, setJob, step, doDeal, openPanel, closePanel, keys, freeze: v => { frozen = v }, get anims() { return anims.length }, get cur() { return cur }, get news() { return news }, startNews, teamReact, doEmote, say, get PLY() { return PLY }, jump: () => { P.buf = .12 }, get runners() { return runners }, get COL() { return COL }, groundAt, applyPose, sampleClip, CLIP, get pAv() { return pAv }, get deskVis() { return deskVis }, teleport, P, applySky, doIPO, get cine() { return cine }, get fx() { return fxMode }, lootFx, dropPackage, rideSubway, rideElevator, get floor() { return curFloor }, rebuild: () => { buildPlayerBuilding(); buildDesks(); buildDecor() }, camAt: (a, b2) => { cine = a ? { cp: new T.Vector3(...a), lp: new T.Vector3(...b2), cut: true, drift: 0 } : null }, get busy() { return busy }, get dbg() { return { lamps: LAMPS.length, pool: poolMat && poolMat.opacity, halo: haloMat && haloMat.opacity, dayF, dyn: dynL.map(l => +l.intensity.toFixed(1)), ol: officeLight && officeLight.intensity, calls: R.info.render.calls } }, get st() { return st }, setYaw: v => yaw = v, setPitch: v => pitch = v, setDist: v => { dist = camD = v }, info: () => ({ calls: R.info.render.calls, tris: R.info.render.triangles, geos: R.info.memory.geometries, tex: R.info.memory.textures }) };
 window.claude?.hot?.snapshot?.(() => { save(); return JSON.parse(JSON.stringify(st)) });
-addEventListener('visibilitychange', () => { if (document.hidden) save() });
+document.addEventListener('visibilitychange', () => { if (document.hidden) save(); else saveCheck() }); addEventListener('pagehide', save); document.addEventListener('freeze', save);
+try { navigator.storage?.persist?.() } catch (e) { } // ask the browser not to clear the save
 const boot = d => { const go = () => start(d); const f = document.fonts && document.fonts.ready; if (f) Promise.race([f, new Promise(r => setTimeout(r, 1500))]).then(go); else go() };
 window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data ?? null);

@@ -11,24 +11,57 @@ const fresh = () => ({
   stats: { dfound: 0, rainbow: 0, merges: 0 },
   boost: { coffee: 0, energy: 0, potion: 0, umbrella: 0, star: 0, crash: 0, rush: 0, sl2: 0, sl5: 0, ny: 0 },
   gp: {}, starter: false, newsHist: [],
-  tut: 0, tutEpic: false, autoOn: true, autoSell: {},
+  tut: 0, tutEpic: false, taught: {}, autoOn: true, autoSell: {},
   daily: { day: 0, last: '' }, q: { date: '', list: [], prog: {}, got: [], bonus: false, earn0: 0 },
   set: { mus: .4, sfx: .8, anim: 6, skip: false, autoPlace: true, zones: false, time: 'auto', preview: 0, gfx: 'high' },
   last: Date.now(), tod: .32, pos: null
 });
 let st = fresh();
-function load(data) {
-  let d = data && data.v === 2 ? data : null;
-  if (!d) { try { d = JSON.parse(localStorage.getItem(KEY) || 'null') } catch (e) { d = null } }
-  if (d && typeof d === 'object' && d.v === 2) {
-    const f = fresh(); st = Object.assign(f, d);
-    ['up', 'sup', 'items', 'cl', 'boost', 'daily', 'q', 'set', 'stats', 'charms', 'gp'].forEach(k => st[k] = Object.assign(f[k], d[k] || {}));
-    if (d.mapv !== 2) { st.mapv = 2; st.pos = null } // the map changed: start at your office
-    if (!d.tv) { st.tv = 2; st.tut = d.tut >= 6 ? TDONE : Math.min(d.tut || 0, 2) } // saves from the first prototype
-    if (typeof d.set?.sound === 'boolean' && !d.set.sound) { st.set.mus = 0; st.set.sfx = 0 }
-  }
+// a save can come from an old version or from a pasted code, so check everything before using it
+function tidy(d) {
+  if (!d || typeof d !== 'object' || d.v !== 2) return null; const f = fresh();
+  const walk = (v, n) => {
+    if (typeof v === 'number') return isFinite(v) ? v : 0; if (typeof v === 'boolean' || v === null) return v; if (typeof v === 'string') return v.slice(0, 80).replace(/[<>"]/g, '');
+    if (typeof v !== 'object' || n > 5) return null; if (Array.isArray(v)) return v.slice(0, 400).map(x => walk(x, n + 1));
+    const o = {}; Object.keys(v).slice(0, 4000).forEach(k => { if (/^[\w|:. -]{1,60}$/.test(k) && k !== '__proto__') o[k] = walk(v[k], n + 1) }); return o };
+  const o = walk(d, 0), kind = v => Array.isArray(v) ? 'list' : v === null ? 'null' : typeof v;
+  Object.keys(f).forEach(k => { if (k in o && f[k] !== null && kind(o[k]) !== kind(f[k])) delete o[k] });
+  ['up', 'sup', 'items', 'cl', 'boost', 'daily', 'q', 'set', 'stats', 'charms', 'gp'].forEach(k => { if (o[k]) Object.keys(f[k]).forEach(j => { if (j in o[k] && kind(o[k][j]) !== kind(f[k][j])) delete o[k][j] }) });
+  const okKey = k => { const [a, b, c] = String(k).split('|'); return !!UNITS[+a] && !!MUT[+b] && +c >= 0 && +c <= 3 };
+  if (o.inv) Object.keys(o.inv).forEach(k => { if (!okKey(k) || !(o.inv[k] > 0)) delete o.inv[k]; else o.inv[k] = Math.floor(o.inv[k]) });
+  if (o.desks) o.desks = o.desks.filter(okKey); if (o.feed) o.feed = o.feed.filter(e => Array.isArray(e) && (TIERS[e[0]] || /^#[0-9a-f]{6}$/i.test(e[0])) && typeof e[1] === 'string');
+  if (o.up) UPG.forEach(u => { if (u.id in o.up) o.up[u.id] = clamp(Math.floor(o.up[u.id]), 0, u.max) }); if (o.sup) SUPG.forEach(u => { if (u.id in o.sup) o.sup[u.id] = clamp(Math.floor(o.sup[u.id]), 0, u.max) });
+  ['cash', 'earned', 'deals', 'ipo', 'shares', 'tut'].forEach(k => { if (k in o) o[k] = Math.max(0, o[k]) }); if (o.ipo) o.ipo = Math.floor(o.ipo); if (o.last > Date.now()) o.last = Date.now();
+  if (o.pos && !(Array.isArray(o.pos) && o.pos.length === 3 && o.pos.every(v => typeof v === 'number' && Math.abs(v) < 500))) o.pos = null;
+  return o;
 }
-function save() { st.last = Date.now(); if (player) st.pos = [P.x, P.y, P.z]; try { localStorage.setItem(KEY, JSON.stringify(st)) } catch (e) { } }
+const BAK = KEY + '-bak', SID = Math.random().toString(36).slice(2); // SID: which open page wrote the save
+let noSave = false, hadSave = false, saveBad = false;
+const readSave = k => { try { return tidy(JSON.parse(localStorage.getItem(k) || 'null')) } catch (e) { return null } };
+function load(data) {
+  const d = tidy(data) || readSave(KEY) || readSave(BAK); if (!d) return; hadSave = true;
+  const f = fresh(); st = Object.assign(f, d);
+  ['up', 'sup', 'items', 'cl', 'boost', 'daily', 'q', 'set', 'stats', 'charms', 'gp'].forEach(k => st[k] = Object.assign(fresh()[k], d[k] || {}));
+  if (d.mapv !== 2) { st.mapv = 2; st.pos = null } // the map changed: start at your office
+  if (!d.tv) { st.tv = 2; st.tut = d.tut >= 6 ? TDONE : Math.min(d.tut || 0, 2) } // saves from the first prototype
+  if (typeof d.set?.sound === 'boolean' && !d.set.sound) { st.set.mus = 0; st.set.sfx = 0 }
+  try { localStorage.setItem(BAK, JSON.stringify(st)) } catch (e) { } // second copy, used when the first one is damaged
+}
+function save() {
+  if (noSave) return; st.last = Date.now(); st.sid = SID; if (player) st.pos = [P.x, P.y, P.z];
+  try { localStorage.setItem(KEY, JSON.stringify(st)); saveBad = false } catch (e) { if (!saveBad) { saveBad = true; toast('This browser blocks saving. Private tab? Copy your save code in Settings.', 'pink') } }
+}
+// the game is open twice: the page you come back to takes over the newer progress
+function saveCheck() { const d = readSave(KEY); if (d && d.sid && d.sid !== SID && d.last > st.last + 1500) { noSave = true; location.reload() } }
+// save code: the whole progress as text, to move it to another device or into the iPhone icon
+const b64 = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 8192) s += String.fromCharCode(...u8.subarray(i, i + 8192)); return btoa(s) };
+const pipe = async (u8, tr) => new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(tr)).arrayBuffer());
+async function codeOut() { save(); const u = new TextEncoder().encode(JSON.stringify(st)); try { if (window.CompressionStream) return 'IRNG2.' + b64(await pipe(u, new CompressionStream('deflate-raw'))) } catch (e) { } return 'IRNG1.' + b64(u) }
+async function codeIn(t) {
+  const m = String(t).replace(/\s+/g, '').match(/IRNG([12])\.([A-Za-z0-9+/=]+)/); if (!m || m[2].length > 400000) return null;
+  try { let u = Uint8Array.from(atob(m[2]), c => c.charCodeAt(0)); if (m[1] === '2') u = await pipe(u, new DecompressionStream('deflate-raw')); return tidy(JSON.parse(new TextDecoder().decode(u))) } catch (e) { return null }
+}
+function takeSave(d) { d.last = Date.now(); try { save(); localStorage.setItem(BAK, localStorage.getItem(KEY) || ''); localStorage.setItem(KEY, JSON.stringify(d)); noSave = true; location.reload() } catch (e) { toast('This browser blocks saving', 'pink') } }
 
 /* ================= FORMULAS ================= */
 const keyOf = (id, m, s) => id + '|' + m + '|' + (s || 0);
@@ -69,7 +102,8 @@ function luckNow() { return Math.min(luckRaw(), luckCap()) }
 const serverLuck = () => Math.max(st.boost.star > 0 ? 2 : 1, st.boost.sl2 > 0 ? 2 : 1, st.boost.sl5 > 0 ? 5 : 1);
 function evMult() { let m = 1; if (news && news.k === 'luck') m *= news.m; m *= serverLuck(); if (rushOn()) m *= 10; if (st.boost.ny > 0) m *= 5; return m }
 function secMult(sec) { if (!news || news.k === 'luck' || news.k === 'gold') return 1; if (news.m < 1 && (st.boost.umbrella > 0 || onDeskId(35))) return 1; if (news.k === '*' || sec === 'All' || news.k === sec) return news.m; return 1 }
-function eff(k, withNews) { const { u, m, s } = parseK(k); return u.inc * MUT[m].m * Math.pow(4, s) * (withNews ? secMult(u.sec) : 1) }
+const STAR = 4; // every star: ×4 income
+function eff(k, withNews) { const { u, m, s } = parseK(k); return u.inc * MUT[m].m * Math.pow(STAR, s) * (withNews ? secMult(u.sec) : 1) }
 function mult() { return (1 + .1 * st.sup.inc) * (1 + charm('inc')) * (1 + decorInc()) * (st.gp.vip ? 1.5 : 1) * (st.gp.cash2 ? 2 : 1) }
 function deskSum(withNews) { const sb = setBonus(), wh = deskKeys().filter(k => +k.split('|')[0] === 25).length * .1; let s = 0; deskKeys().forEach(k => { const u = parseK(k).u; s += eff(k, withNews) * (1 + (sb[u.sec] || 0) + (u.sec === 'Leisure' ? wh : 0)) }); return s * (bullBear() ? 1.5 : 1) }
 function income() { return deskSum(true) * mult() * (st.boost.coffee > 0 ? 2 : 1) * (st.boost.crash > 0 ? .75 : 1) }
@@ -107,7 +141,7 @@ function bestPlace(withNews) { const all = []; Object.keys(st.inv).forEach(k => 
 function merge(k, quiet) {
   const { u, m, s } = parseK(k); if (s >= 3 || (st.inv[k] || 0) < 3 || st.locks[k]) return null;
   removeUnit(k, 3); const nk = keyOf(u.id, m, s + 1); st.inv[nk] = (st.inv[nk] || 0) + 1; placeNew(nk);
-  st.stats.merges++; qProg('merge', 1); SFX.fan(); mergeFx(u, m, s + 1); if (!quiet) toast('Merged into ' + u.name + ' ' + '★'.repeat(s + 1), 'gold'); syncDesks(); checkAch(); return nk
+  st.stats.merges++; qProg('merge', 1); SFX.fan(); mergeFx(u, m, s + 1); if (!quiet) toast('Merged into ' + u.name + ' ' + '★'.repeat(s + 1), 'gold'); syncDesks(); checkAch(); if (les === 'merge2') lesGo('lock'); return nk
 }
 function sell(k) { if (st.locks[k] || !st.inv[k]) return; const g = eff(k) * 60 * mult(); removeUnit(k, 1); st.cash += g; SFX.coin(); toast('Sold for $' + fmt(g)); syncDesks() }
 function mutate(k, item, to) { const { u, m, s } = parseK(k); if (m >= to || !st.items[item] || !st.inv[k]) return; st.items[item]--; const wasDesk = onDesk(k) >= st.inv[k]; removeUnit(k, 1); const nk = keyOf(u.id, to, s); st.inv[nk] = (st.inv[nk] || 0) + 1; if (to === 3) st.stats.rainbow++; placeNew(nk); if (wasDesk) bestPlace(false); SFX.fan(); syncDesks(); mutateFx(nk, to); checkAch() }

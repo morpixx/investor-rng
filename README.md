@@ -2,11 +2,11 @@
 
 Playable 3D browser prototype of **Investor RNG**, a Roblox-style RNG tycoon set in a made-up New York. Start in a Brooklyn garage, open deal briefcases to hire random workers, buy upgrades, find lucky clovers, react to market news, ride the subway to the Wall Street plaza and ring the IPO bell to move up to Midtown and Wall Street.
 
-Built with [three.js](https://threejs.org/) 0.160 (loaded from jsdelivr). Progress is saved in your browser.
+Built with [three.js](https://threejs.org/) 0.160 (loaded from jsdelivr). Every player has their own progress: it is saved in their browser every few seconds. **Settings → Save code** moves it to another device or into the iPhone icon.
 
 ## Play
 
-Open the GitHub Pages link of this repository. On iPhone, open it in Safari, tap **Share → Add to Home Screen**, then start the game from the new icon to play full screen.
+Open the GitHub Pages link of this repository. On iPhone, open it in Safari, copy your save code (full screen button), tap **Share → Add to Home Screen**, then start the game from the new icon and paste the code.
 
 ## Controls
 

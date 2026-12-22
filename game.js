@@ -134,24 +134,57 @@ const fresh = () => ({
   stats: { dfound: 0, rainbow: 0, merges: 0 },
   boost: { coffee: 0, energy: 0, potion: 0, umbrella: 0, star: 0, crash: 0, rush: 0, sl2: 0, sl5: 0, ny: 0 },
   gp: {}, starter: false, newsHist: [],
-  tut: 0, tutEpic: false, autoOn: true, autoSell: {},
+  tut: 0, tutEpic: false, taught: {}, autoOn: true, autoSell: {},
   daily: { day: 0, last: '' }, q: { date: '', list: [], prog: {}, got: [], bonus: false, earn0: 0 },
   set: { mus: .4, sfx: .8, anim: 6, skip: false, autoPlace: true, zones: false, time: 'auto', preview: 0, gfx: 'high' },
   last: Date.now(), tod: .32, pos: null
 });
 let st = fresh();
-function load(data) {
-  let d = data && data.v === 2 ? data : null;
-  if (!d) { try { d = JSON.parse(localStorage.getItem(KEY) || 'null') } catch (e) { d = null } }
-  if (d && typeof d === 'object' && d.v === 2) {
-    const f = fresh(); st = Object.assign(f, d);
-    ['up', 'sup', 'items', 'cl', 'boost', 'daily', 'q', 'set', 'stats', 'charms', 'gp'].forEach(k => st[k] = Object.assign(f[k], d[k] || {}));
-    if (d.mapv !== 2) { st.mapv = 2; st.pos = null } // the map changed: start at your office
-    if (!d.tv) { st.tv = 2; st.tut = d.tut >= 6 ? TDONE : Math.min(d.tut || 0, 2) } // saves from the first prototype
-    if (typeof d.set?.sound === 'boolean' && !d.set.sound) { st.set.mus = 0; st.set.sfx = 0 }
-  }
+// a save can come from an old version or from a pasted code, so check everything before using it
+function tidy(d) {
+  if (!d || typeof d !== 'object' || d.v !== 2) return null; const f = fresh();
+  const walk = (v, n) => {
+    if (typeof v === 'number') return isFinite(v) ? v : 0; if (typeof v === 'boolean' || v === null) return v; if (typeof v === 'string') return v.slice(0, 80).replace(/[<>"]/g, '');
+    if (typeof v !== 'object' || n > 5) return null; if (Array.isArray(v)) return v.slice(0, 400).map(x => walk(x, n + 1));
+    const o = {}; Object.keys(v).slice(0, 4000).forEach(k => { if (/^[\w|:. -]{1,60}$/.test(k) && k !== '__proto__') o[k] = walk(v[k], n + 1) }); return o };
+  const o = walk(d, 0), kind = v => Array.isArray(v) ? 'list' : v === null ? 'null' : typeof v;
+  Object.keys(f).forEach(k => { if (k in o && f[k] !== null && kind(o[k]) !== kind(f[k])) delete o[k] });
+  ['up', 'sup', 'items', 'cl', 'boost', 'daily', 'q', 'set', 'stats', 'charms', 'gp'].forEach(k => { if (o[k]) Object.keys(f[k]).forEach(j => { if (j in o[k] && kind(o[k][j]) !== kind(f[k][j])) delete o[k][j] }) });
+  const okKey = k => { const [a, b, c] = String(k).split('|'); return !!UNITS[+a] && !!MUT[+b] && +c >= 0 && +c <= 3 };
+  if (o.inv) Object.keys(o.inv).forEach(k => { if (!okKey(k) || !(o.inv[k] > 0)) delete o.inv[k]; else o.inv[k] = Math.floor(o.inv[k]) });
+  if (o.desks) o.desks = o.desks.filter(okKey); if (o.feed) o.feed = o.feed.filter(e => Array.isArray(e) && (TIERS[e[0]] || /^#[0-9a-f]{6}$/i.test(e[0])) && typeof e[1] === 'string');
+  if (o.up) UPG.forEach(u => { if (u.id in o.up) o.up[u.id] = clamp(Math.floor(o.up[u.id]), 0, u.max) }); if (o.sup) SUPG.forEach(u => { if (u.id in o.sup) o.sup[u.id] = clamp(Math.floor(o.sup[u.id]), 0, u.max) });
+  ['cash', 'earned', 'deals', 'ipo', 'shares', 'tut'].forEach(k => { if (k in o) o[k] = Math.max(0, o[k]) }); if (o.ipo) o.ipo = Math.floor(o.ipo); if (o.last > Date.now()) o.last = Date.now();
+  if (o.pos && !(Array.isArray(o.pos) && o.pos.length === 3 && o.pos.every(v => typeof v === 'number' && Math.abs(v) < 500))) o.pos = null;
+  return o;
 }
-function save() { st.last = Date.now(); if (player) st.pos = [P.x, P.y, P.z]; try { localStorage.setItem(KEY, JSON.stringify(st)) } catch (e) { } }
+const BAK = KEY + '-bak', SID = Math.random().toString(36).slice(2); // SID: which open page wrote the save
+let noSave = false, hadSave = false, saveBad = false;
+const readSave = k => { try { return tidy(JSON.parse(localStorage.getItem(k) || 'null')) } catch (e) { return null } };
+function load(data) {
+  const d = tidy(data) || readSave(KEY) || readSave(BAK); if (!d) return; hadSave = true;
+  const f = fresh(); st = Object.assign(f, d);
+  ['up', 'sup', 'items', 'cl', 'boost', 'daily', 'q', 'set', 'stats', 'charms', 'gp'].forEach(k => st[k] = Object.assign(fresh()[k], d[k] || {}));
+  if (d.mapv !== 2) { st.mapv = 2; st.pos = null } // the map changed: start at your office
+  if (!d.tv) { st.tv = 2; st.tut = d.tut >= 6 ? TDONE : Math.min(d.tut || 0, 2) } // saves from the first prototype
+  if (typeof d.set?.sound === 'boolean' && !d.set.sound) { st.set.mus = 0; st.set.sfx = 0 }
+  try { localStorage.setItem(BAK, JSON.stringify(st)) } catch (e) { } // second copy, used when the first one is damaged
+}
+function save() {
+  if (noSave) return; st.last = Date.now(); st.sid = SID; if (player) st.pos = [P.x, P.y, P.z];
+  try { localStorage.setItem(KEY, JSON.stringify(st)); saveBad = false } catch (e) { if (!saveBad) { saveBad = true; toast('This browser blocks saving. Private tab? Copy your save code in Settings.', 'pink') } }
+}
+// the game is open twice: the page you come back to takes over the newer progress
+function saveCheck() { const d = readSave(KEY); if (d && d.sid && d.sid !== SID && d.last > st.last + 1500) { noSave = true; location.reload() } }
+// save code: the whole progress as text, to move it to another device or into the iPhone icon
+const b64 = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 8192) s += String.fromCharCode(...u8.subarray(i, i + 8192)); return btoa(s) };
+const pipe = async (u8, tr) => new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(tr)).arrayBuffer());
+async function codeOut() { save(); const u = new TextEncoder().encode(JSON.stringify(st)); try { if (window.CompressionStream) return 'IRNG2.' + b64(await pipe(u, new CompressionStream('deflate-raw'))) } catch (e) { } return 'IRNG1.' + b64(u) }
+async function codeIn(t) {
+  const m = String(t).replace(/\s+/g, '').match(/IRNG([12])\.([A-Za-z0-9+/=]+)/); if (!m || m[2].length > 400000) return null;
+  try { let u = Uint8Array.from(atob(m[2]), c => c.charCodeAt(0)); if (m[1] === '2') u = await pipe(u, new DecompressionStream('deflate-raw')); return tidy(JSON.parse(new TextDecoder().decode(u))) } catch (e) { return null }
+}
+function takeSave(d) { d.last = Date.now(); try { save(); localStorage.setItem(BAK, localStorage.getItem(KEY) || ''); localStorage.setItem(KEY, JSON.stringify(d)); noSave = true; location.reload() } catch (e) { toast('This browser blocks saving', 'pink') } }
 
 /* ================= FORMULAS ================= */
 const keyOf = (id, m, s) => id + '|' + m + '|' + (s || 0);
@@ -192,7 +225,8 @@ function luckNow() { return Math.min(luckRaw(), luckCap()) }
 const serverLuck = () => Math.max(st.boost.star > 0 ? 2 : 1, st.boost.sl2 > 0 ? 2 : 1, st.boost.sl5 > 0 ? 5 : 1);
 function evMult() { let m = 1; if (news && news.k === 'luck') m *= news.m; m *= serverLuck(); if (rushOn()) m *= 10; if (st.boost.ny > 0) m *= 5; return m }
 function secMult(sec) { if (!news || news.k === 'luck' || news.k === 'gold') return 1; if (news.m < 1 && (st.boost.umbrella > 0 || onDeskId(35))) return 1; if (news.k === '*' || sec === 'All' || news.k === sec) return news.m; return 1 }
-function eff(k, withNews) { const { u, m, s } = parseK(k); return u.inc * MUT[m].m * Math.pow(4, s) * (withNews ? secMult(u.sec) : 1) }
+const STAR = 4; // every star: ×4 income
+function eff(k, withNews) { const { u, m, s } = parseK(k); return u.inc * MUT[m].m * Math.pow(STAR, s) * (withNews ? secMult(u.sec) : 1) }
 function mult() { return (1 + .1 * st.sup.inc) * (1 + charm('inc')) * (1 + decorInc()) * (st.gp.vip ? 1.5 : 1) * (st.gp.cash2 ? 2 : 1) }
 function deskSum(withNews) { const sb = setBonus(), wh = deskKeys().filter(k => +k.split('|')[0] === 25).length * .1; let s = 0; deskKeys().forEach(k => { const u = parseK(k).u; s += eff(k, withNews) * (1 + (sb[u.sec] || 0) + (u.sec === 'Leisure' ? wh : 0)) }); return s * (bullBear() ? 1.5 : 1) }
 function income() { return deskSum(true) * mult() * (st.boost.coffee > 0 ? 2 : 1) * (st.boost.crash > 0 ? .75 : 1) }
@@ -230,7 +264,7 @@ function bestPlace(withNews) { const all = []; Object.keys(st.inv).forEach(k => 
 function merge(k, quiet) {
   const { u, m, s } = parseK(k); if (s >= 3 || (st.inv[k] || 0) < 3 || st.locks[k]) return null;
   removeUnit(k, 3); const nk = keyOf(u.id, m, s + 1); st.inv[nk] = (st.inv[nk] || 0) + 1; placeNew(nk);
-  st.stats.merges++; qProg('merge', 1); SFX.fan(); mergeFx(u, m, s + 1); if (!quiet) toast('Merged into ' + u.name + ' ' + '★'.repeat(s + 1), 'gold'); syncDesks(); checkAch(); return nk
+  st.stats.merges++; qProg('merge', 1); SFX.fan(); mergeFx(u, m, s + 1); if (!quiet) toast('Merged into ' + u.name + ' ' + '★'.repeat(s + 1), 'gold'); syncDesks(); checkAch(); if (les === 'merge2') lesGo('lock'); return nk
 }
 function sell(k) { if (st.locks[k] || !st.inv[k]) return; const g = eff(k) * 60 * mult(); removeUnit(k, 1); st.cash += g; SFX.coin(); toast('Sold for $' + fmt(g)); syncDesks() }
 function mutate(k, item, to) { const { u, m, s } = parseK(k); if (m >= to || !st.items[item] || !st.inv[k]) return; st.items[item]--; const wasDesk = onDesk(k) >= st.inv[k]; removeUnit(k, 1); const nk = keyOf(u.id, to, s); st.inv[nk] = (st.inv[nk] || 0) + 1; if (to === 3) st.stats.rainbow++; placeNew(nk); if (wasDesk) bestPlace(false); SFX.fan(); syncDesks(); mutateFx(nk, to); checkAch() }
@@ -1389,7 +1423,6 @@ function buildDealTable() {
   part(.1, fh, .1, fr, -1.7, 0, 0, chartG, { sharp: true }); part(.1, fh, .1, fr, 1.7, 0, 0, chartG, { sharp: true }); part(3.5, .1, .1, fr, 0, 0, 0, chartG, { sharp: true });
   chartTop = part(3.5, .12, .12, mat(0x22D3FF, { emissive: 0x22D3FF, emissiveIntensity: .8 }), 0, fh - .06, 0, chartG, { sharp: true });
   mesh(new T.PlaneGeometry(3.4, fh - .1), new T.MeshBasicMaterial({ map: TX.chart, transparent: true, opacity: .85, depthWrite: false }), 0, fh / 2, -.02, chartG, { noCast: true });
-  const [ix, iz] = toW(myPlot, 0, Z + 2.6); INTER.push({ x: ix, z: iz, r: 2.8, label: 'Open a deal', act: () => doDeal(true) });
 }
 function chartBreak(at, col) {
   chartTop.visible = false; SFX.crack(); sparks(at, col, 26); const [x, z] = toW(myPlot, 0, TABLE_Z - .8);
@@ -1853,7 +1886,7 @@ function updCam(dt) {
 const sunOff = new T.Vector3(30, 46, 34);
 
 /* ---------- input wiring ---------- */
-const isTyping = () => { const a = document.activeElement; return a && (a.tagName === 'SELECT' || a.tagName === 'INPUT') };
+const isTyping = () => { const a = document.activeElement; return a && (a.tagName === 'SELECT' || a.tagName === 'INPUT' || a.tagName === 'TEXTAREA') };
 addEventListener('keydown', e => {
   if (e.key === 'Escape' && cur) { closePanel(); return } if (cur || isTyping()) return; const k = e.key.toLowerCase();
   if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' ', 'shift'].includes(k)) { keys[k] = true; e.preventDefault() }
@@ -1862,7 +1895,7 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false });
 addEventListener('blur', () => { Object.keys(keys).forEach(k => keys[k] = false) });
 $('#jump').addEventListener('pointerdown', e => { e.preventDefault(); jump() });
-addEventListener('touchstart', () => { if (!TOUCH) { TOUCH = true; app.classList.add('touch') } }, { once: true, passive: true });
+addEventListener('touchstart', () => { if (!TOUCH) { TOUCH = true; app.classList.add('touch'); fit() } }, { once: true, passive: true });
 const jw = $('#joy'), kn = $('#knob'); let jid = null;
 function jmove(e) { const r = jw.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2; let dx = e.clientX - cx, dy = e.clientY - cy; const mx = r.width * .36, l = Math.hypot(dx, dy); if (l > mx) { dx *= mx / l; dy *= mx / l } joy = { x: dx / mx, y: -dy / mx }; const s = 140 / r.width; kn.style.transform = `translate(${dx * s}px,${dy * s}px)` }
 jw.addEventListener('pointerdown', e => { jid = e.pointerId; jw.setPointerCapture(jid); jmove(e) });
@@ -2148,7 +2181,7 @@ function drawFeed() { $('#feed').innerHTML = st.feed.slice(0, 3).reverse().map((
 function drawNews() { if (ok3d) updNewsMarks(); const nw = $('#news'); nw.classList.toggle('up', !!(news && news.m > 1)); nw.classList.toggle('down', !!(news && news.m < 1)); $('#nw').textContent = news ? news.t : nextNews ? 'Insider: ' + nextNews[0] : 'Market calm' }
 function drawBoosts() {
   const b = st.boost, L = []; if (b.coffee > 0) L.push(['Coffee ×2', b.coffee, '#8A5A2B']); if (b.energy > 0) L.push(['Speed ×2', b.energy, '#0EA5E0']); if (b.potion > 0) L.push(['Luck ×2', b.potion, '#A24CFF']); if (b.star > 0) L.push(['Server luck ×2', b.star, '#FFB000']); if (b.sl2 > 0) L.push(['Server luck ×2', b.sl2, '#FFB000']); if (b.sl5 > 0) L.push(['Server luck ×5', b.sl5, '#FFB000']); if (b.ny > 0) L.push(['New Year ×5 luck', b.ny, '#22D3FF']); if (b.umbrella > 0) L.push(['Umbrella', b.umbrella, '#FF4F8B']); if (b.crash > 0) L.push(['Crash ×0.75', b.crash, '#C21E5C']); if (rushOn()) L.push(['Rush ×10 luck', b.rush || 0, '#FFB000']); if (st.luckyArmed) L.push(['Lucky Deal', 0, '#3FB523']);
-  if (L.length > 2) { L.sort((a, c) => (a[1] || 1e9) - (c[1] || 1e9)); const r = L.splice(2).length; L.push(['+' + r, 0, '#7CC3E8']) } // one row: the two that end first
+  const mx = app.classList.contains('slim') ? 1 : 2; if (L.length > mx) { L.sort((a, c) => (a[1] || 1e9) - (c[1] || 1e9)); const r = L.splice(mx).length; L.push(['+' + r, 0, '#7CC3E8']) } // one row: the ones that end first
   const h = L.map(([n, t, c]) => `<div class="chip g" style="box-shadow:0 0 0 1.5px ${c},0 3px 0 rgba(5,48,86,.2)">${n}${t ? ' ' + fmtT(t) : ''}</div>`).join(''); const el = $('#boosts'); if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h }
 }
 function drawEvent() {
@@ -2158,7 +2191,7 @@ function drawEvent() {
   else if (rushOn()) h = `<div class="gold evbox">WALL STREET RUSH · ×10 LUCK${st.boost.rush ? ' (' + fmtT(st.boost.rush) + ')' : ''}</div>`;
   if (e.dataset.h !== h) { e.dataset.h = h; e.innerHTML = h; const b = $('#evtax'); if (b) b.onclick = shooTax }
 }
-function drawStatic() { $('#sign').textContent = SIGNS[Math.min(st.ipo, 10)] + (curFloor ? ' · ' + floorName(curFloor) : ''); $('#lc').textContent = 'max ×' + luckCap(); app.classList.toggle('zones', !!st.set.zones); updVip() }
+function drawStatic() { $('#sign').textContent = (SIGNS[Math.min(st.ipo, 10)] + (curFloor ? ' · ' + floorName(curFloor) : '')).replaceAll(' · ', ' – '); $('#lc').textContent = 'max ×' + luckCap(); app.classList.toggle('zones', !!st.set.zones); updVip() }
 function drawAll() { drawClovers(); drawFeed(); drawNews(); drawBoosts(); drawStatic(); drawTut(); tickHud() }
 function nextUp() { let b = null; UPG.forEach(u => { if (st.up[u.id] < u.max) { const c = cost(u); if (!b || c < b.c) b = { u, c } } }); return b }
 function tickHud() {
@@ -2204,32 +2237,48 @@ function tutGo(n) {
   if (n === TDONE) finishTut();
   drawTut(); drawClovers()
 }
-function finishTut() { if (!st.idx[4]) { [4, 5, 9].forEach(id => addUnit(UNITS[id], 0)); syncDesks() } checkAch(); if (st.charms.owned.horseshoe && !st.charms.eq.includes('horseshoe') && st.charms.eq.length < charmSlots()) st.charms.eq.push('horseshoe'); newsT = 120; $('#spot').hidden = true; drawAll(); setTimeout(() => { if (!st.visited) hugoPop('Take the SUBWAY to Wall Street: green globes in your yard!', 8) }, 2500) }
-function tutStep() { const s = TUT[st.tut]; if (!s) return null; if (s.seq) { const q = s.seq[tsub]; return { t: q[0], at: q[1], next: tsub < 3 ? 'Next' : "Let's go!", show: true } } return { t: typeof s.t === 'function' ? s.t() : s.t, at: s.at ? s.at() : null, next: s.next } }
-function drawTut() { if (st.tut >= TDONE) { $('#spot').hidden = true; if (hugoBang) hugoBang.visible = false; return } if (hugoBang) hugoBang.visible = true; spotTick(true) }
-// every frame while the tutorial runs: keep the hole on the target, the hand and Hugo's line next to it
-function spotTick(force) {
-  const sp = $('#spot'); if (st.tut >= TDONE) { sp.hidden = true; return } if (cine || app.classList.contains('riding')) { sp.hidden = true; return }
-  const s = tutStep(); if (!s) return; let sel = s.at, txt = s.t;
+function finishTut() { if (!st.idx[4]) { [4, 5, 9].forEach(id => addUnit(UNITS[id], 0)); syncDesks() } checkAch(); if (st.charms.owned.horseshoe && !st.charms.eq.includes('horseshoe') && st.charms.eq.length < charmSlots()) st.charms.eq.push('horseshoe'); newsT = 120; drawAll(); setTimeout(() => { if (!st.visited) hugoPop('Take the SUBWAY to Wall Street: green globes in your yard!', 8) }, 2500) }
+/* short lessons after the tutorial: each one comes once, at the moment it is useful */
+let les = '', lesK = '';
+const canMerge = () => Object.keys(st.inv).filter(k => st.inv[k] >= 3 && parseK(k).s < 3 && !st.locks[k]).sort((a, b) => eff(b, false) - eff(a, false))[0];
+const LES = {
+  merge: { t: () => `You have 3 × ${parseK(lesK).u.name}! Open your TEAM.`, at: () => '[data-open=workers]' },
+  merge2: { t: () => `Tap MERGE: 3 become 1 worker with a star. Each star earns ×${STAR}!`, at: () => `#wb [data-act=merge][data-k="${lesK}"]` },
+  lock: { t: 'LOCK keeps a worker safe: nobody can sell or merge them by accident.', at: () => '#wb [data-act=lock]', next: 'Got it', show: true } };
+function lesGo(n) { les = n; if (!n) SP.on = false; drawTut() }
+function lesTick() {
+  if (!les) { if (st.tut < TDONE || st.taught.merge || cur || cine || busy || st.gp.amerge || app.classList.contains('riding') || !$('#hugo').hidden) return; const k = canMerge(); if (!k) return; lesK = k; st.taught.merge = true; if (hugoAv) playAct(hugoAv, 'wave'); lesGo('merge'); return }
+  if (les === 'merge' && cur === 'workers') lesGo('merge2'); if (les === 'merge2' && cur !== 'workers') lesGo(''); if (les === 'lock' && cur !== 'workers') lesGo(''); if ((les === 'merge' || les === 'merge2') && !((st.inv[lesK] || 0) >= 3)) { lesK = canMerge() || ''; if (!lesK) lesGo('') }
+}
+function tutStep() { const s = les ? LES[les] : TUT[st.tut]; if (!s) return null; if (s.seq) { const q = s.seq[tsub]; return { t: q[0], at: q[1], next: tsub < 3 ? 'Next' : "Let's go!", show: true } } return { t: typeof s.t === 'function' ? s.t() : s.t, at: s.at ? s.at() : null, next: s.next, show: s.show } }
+function drawTut() { if (hugoBang) hugoBang.visible = st.tut < TDONE; spotTick() }
+// every frame while the tutorial runs: keep the hole on the target, the hand and Hugo's line next to it.
+// The page is only touched when something really changed, otherwise phones redraw the whole overlay all the time.
+const SP = { v: {}, on: false, x: 0, y: 0, w: 0, h: 0, c: 0 };
+const spSet = (k, v, f) => { if (SP.v[k] !== v) { SP.v[k] = v; f(v) } };
+const spBox = (id, x, y, w, h) => { w = Math.max(0, w); h = Math.max(0, h); spSet(id, x + ',' + y + ',' + w + ',' + h, () => Object.assign($(id).style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' })) };
+function spotTick() {
+  const sp = $('#spot'), off = (st.tut >= TDONE && !les) || cine || cur === 'move' || app.classList.contains('riding'), s = off ? null : tutStep();
+  if (!s) { spSet('hid', true, v => { sp.hidden = v }); SP.on = false; return } let sel = s.at, txt = s.t;
   if (sel && cur && !sel.startsWith('#wb')) { sel = '#wx'; txt = 'Close this window first.' }
-  sp.hidden = false; $('#tipT').textContent = txt; const tb = $('#tipB'); tb.hidden = !s.next && st.tut < 3; $('#tipN').hidden = !s.next; $('#tipN').textContent = s.next || ''; $('#tipS').hidden = st.tut < 3;
-  const el = sel && document.querySelector(sel), W = app.clientWidth, H = app.clientHeight;
+  spSet('hid', false, v => { sp.hidden = v }); spSet('txt', txt, v => { $('#tipT').textContent = v }); spSet('nx', s.next || '', v => { $('#tipN').hidden = !v; $('#tipN').textContent = v }); spSet('skt', les ? 'Skip' : 'Skip tutorial', v => { $('#tipS').textContent = v }); spSet('sk', st.tut < 3 || !!s.next && !!les, v => { $('#tipS').hidden = v }); spSet('bt', !s.next && st.tut < 3, v => { $('#tipB').hidden = v });
+  const el = sel && document.querySelector(sel), W = app.clientWidth, H = app.clientHeight, tip = $('#tip');
   let r = null; if (el) { const b = el.getBoundingClientRect(); if (b.width > 0 && b.height > 0) r = b }
   if (sel !== spotSel) { spotSel = sel; if (el && sel.startsWith('#wb')) el.scrollIntoView({ block: 'center', behavior: 'smooth' }) }
-  sp.classList.toggle('nohole', !r); const hole = $('#hole'), hand = $('#hand'), tip = $('#tip'), pad = 8;
-  const hx = r ? r.left - pad : W / 2, hy = r ? r.top - pad : H / 2, hw = r ? r.width + pad * 2 : 0, hh = r ? r.height + pad * 2 : 0;
-  Object.assign(hole.style, { left: hx + 'px', top: hy + 'px', width: hw + 'px', height: hh + 'px', borderRadius: el && el.matches('#go,.orb') ? '50%' : '18px' });
-  const blk = (id, x, y, w, h) => Object.assign($(id).style, { left: x + 'px', top: y + 'px', width: Math.max(0, w) + 'px', height: Math.max(0, h) + 'px' });
-  const open = r && !s.show; // in "show" steps the button is only shown, not pressed
-  if (open) { blk('#sbT', 0, 0, W, hy); blk('#sbB', 0, hy + hh, W, H - hy - hh); blk('#sbL', 0, hy, hx, hh); blk('#sbR', hx + hw, hy, W - hx - hw, hh) } else { blk('#sbT', 0, 0, W, H); blk('#sbB', 0, 0, 0, 0); blk('#sbL', 0, 0, 0, 0); blk('#sbR', 0, 0, 0, 0) }
-  hand.style.display = r ? '' : 'none'; if (r) { hand.style.left = (hx + hw - 26) + 'px'; hand.style.top = (hy + hh - 18) + 'px' }
+  const pad = 8, go = r ? { x: r.left - pad, y: r.top - pad, w: r.width + pad * 2, h: r.height + pad * 2 } : null, had = SP.on; SP.on = !!r;
+  if (go) { const f = had ? 1 - Math.exp(-16 * clamp(clock - SP.c, 0, .1)) : 1; ['x', 'y', 'w', 'h'].forEach(k => { const d = go[k] - SP[k]; SP[k] = Math.abs(d) < 1 || f === 1 ? go[k] : SP[k] + d * f }) } SP.c = clock;
+  const x = Math.round(SP.x), y = Math.round(SP.y), w = Math.round(SP.w), h = Math.round(SP.h);
+  spSet('nohole', !r, v => sp.classList.toggle('nohole', v)); spSet('show', !!s.show, v => sp.classList.toggle('show', v)); spSet('lost', !!sel && !r, v => sp.classList.toggle('lost', v)); // lost: never lock the screen when the target is missing
+  if (r) { spBox('#hole', x, y, w, h); spSet('rd', el.matches('#go,.orb') ? '50%' : '18px', v => $('#hole').style.setProperty('--r', v)); spBox('#sbT', 0, 0, W, y); spBox('#sbB', 0, y + h, W, H - y - h); spBox('#sbL', 0, y, x, h); spBox('#sbR', x + w, y, W - x - w, h) }
+  else { spBox('#sbT', 0, 0, W, H); ['#sbB', '#sbL', '#sbR'].forEach(id => spBox(id, 0, 0, 0, 0)) }
+  if (r) { const hx = Math.round(go.x + go.w - 26), hy = Math.round(go.y + go.h - 18); spSet('hand', hx + ',' + hy, () => { $('#hand').style.transform = `translate(${hx}px,${hy}px)` }) }
   const tw = tip.offsetWidth, th = tip.offsetHeight; let tx, ty;
-  if (!r) { tx = (W - tw) / 2; ty = (H - th) / 2 } else { tx = clamp(hx + hw / 2 - tw / 2, 10, W - tw - 10); ty = hy + hh + 54 + th < H - 8 ? hy + hh + 50 : hy - th - 18; if (ty < 8) { ty = clamp(hy + hh / 2 - th / 2, 8, H - th - 8); tx = hx > W / 2 ? hx - tw - 24 : hx + hw + 24; tx = clamp(tx, 10, W - tw - 10) } }
-  tip.style.left = tx + 'px'; tip.style.top = ty + 'px';
+  if (!r) { tx = (W - tw) / 2; ty = (H - th) / 2 } else { const { x: hx, y: hy, w: hw, h: hh } = go; tx = clamp(hx + hw / 2 - tw / 2, 10 + SAFE.l, W - tw - 10 - SAFE.r); ty = hy + hh + 54 + th < H - 8 ? hy + hh + 50 : hy - th - 18; if (ty < 8) { ty = clamp(hy + hh / 2 - th / 2, 8, H - th - 8); tx = hx > W / 2 ? hx - tw - 24 : hx + hw + 24; tx = clamp(tx, 10 + SAFE.l, W - tw - 10 - SAFE.r) } }
+  tx = Math.round(tx); ty = Math.round(ty); const [ox, oy] = (SP.v.tip || '-9,-9').split(',').map(Number); if (Math.abs(tx - ox) + Math.abs(ty - oy) > 2) spSet('tip', tx + ',' + ty, () => { tip.style.transform = `translate(${tx}px,${ty}px)` });
 }
 function hugoPop(t, sec) { if (st.tut < TDONE) return; const h = $('#hugo'); h.hidden = false; h.style.animation = 'none'; void h.offsetWidth; h.style.animation = ''; $('#hugoT').textContent = t; hugoT = sec || 5 }
-$('#tipN').addEventListener('click', () => { SFX.click(); if (st.tut === 1) tutGo(2); else if (st.tut === 9) tutGo(10); else if (st.tut === 10) { if (tsub < 3) { tsub++; drawTut() } else tutGo(TDONE) } });
-$('#tipS').addEventListener('click', () => { if (st.tut < 1) tutGo(1); if (st.tut < 7) st.cl.g += 1; if (news && news.practice) news = null; tutGo(TDONE) });
+$('#tipN').addEventListener('click', () => { SFX.click(); if (les) lesGo(''); else if (st.tut === 1) tutGo(2); else if (st.tut === 9) tutGo(10); else if (st.tut === 10) { if (tsub < 3) { tsub++; drawTut() } else tutGo(TDONE) } });
+$('#tipS').addEventListener('click', () => { if (les) { lesGo(''); return } if (st.tut < 1) tutGo(1); if (st.tut < 7) st.cl.g += 1; if (news && news.practice) news = null; tutGo(TDONE) });
 
 /* ================= PANELS ================= */
 const UI_ = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
@@ -2237,7 +2286,7 @@ const UICON = { auto: UI_('<path d="M4 12a8 8 0 0 1 14-5l2 2"/><path d="M20 4v5h
 let cur = null, tab = { ranks: 'deals', up: 'cash', idx: 'all', it: 'items' }, resetArm = false, awayHtml = '';
 const IPHONE = /iPhone|iPod/.test(navigator.userAgent), FRAMED = window.top !== window.self, STANDALONE = navigator.standalone === true || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
 const SHARE = '<svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px"><path d="M12 15V3M8 6.5L12 3l4 3.5M7 10H5v11h14V10h-2"/></svg>';
-const TITLES = { ipodone: 'IPO complete', subway: 'Subway', elevator: 'Elevator', workers: 'Your team', upgrades: 'Upgrades', items: 'Items and charms', index: 'Index', ranks: 'Leaderboards', shop: 'Shop', daily: 'Daily reward', quests: 'Daily quests', settings: 'Settings', odds: 'Luck and odds', market: "Hugo's Hot Dogs & Deals", ipo: 'IPO bell', away: 'Welcome back', fs: 'Full screen' };
+const TITLES = { ipodone: 'IPO complete', subway: 'Subway', elevator: 'Elevator', workers: 'Your team', upgrades: 'Upgrades', items: 'Items and charms', index: 'Index', ranks: 'Leaderboards', shop: 'Shop', daily: 'Daily reward', quests: 'Daily quests', settings: 'Settings', odds: 'Luck and odds', market: "Hugo's Hot Dogs & Deals", ipo: 'IPO bell', away: 'Welcome back', fs: 'Full screen', move: 'Your progress' };
 function openPanel(id) { if (cine) return; hideLoot(); cur = id; app.classList.add('panel'); $('#layer').hidden = false; $('#wt').textContent = TITLES[id]; render(id); tickHud(); SFX.click(); if (!TOUCH) setTimeout(() => $('#wx').focus(), 0) }
 function closePanel() { cur = null; app.classList.remove('panel'); $('#layer').hidden = true; resetArm = false; cv.focus() }
 $('#wx').addEventListener('click', closePanel); $('#scrim').addEventListener('click', closePanel);
@@ -2251,10 +2300,10 @@ function render(id) {
     const muts = [['paint', 1, 'Gold'], ['dust', 2, 'Diamond'], ['rainbow', 3, 'Rainbow']].filter(x => st.items[x[0]]);
     const sb = setBonus(), SB = Object.keys(sb).map(k => k + ' +20%'); if (bullBear()) SB.push('Bull & Bear +50%');
     h = `<div class="bar2"><div class="stat"><small>Income</small><b>$${fmt(income())}/s</b></div><div class="stat"><small>Desks · room ${deskCap()}</small><b>${Math.min(st.desks.length, deskN())}/${deskN()}</b></div>${floorsFor(st.ipo) ? `<div class="stat"><small>Floors</small><b>${floorsFor(st.ipo) + 1}</b></div>` : ''}<div class="stat"><small>Team</small><b>${totalUnits()}/500</b></div><button class="btn lime" data-act="best">Place best</button></div>
-  <p class="note">${SB.length ? 'Set bonus: ' + SB.join(' · ') : 'Tip: 5 workers of one sector at desks = +20% for that sector.'}${muts.length ? ' · Tap Gold, Diamond or Rainbow on a worker to use your items.' : ''}</p><div class="cards">` +
+  <p class="note">${SB.length ? 'Set bonus: ' + SB.join(' · ') : 'Tip: 5 workers of one sector at desks = +20% for that sector.'}${muts.length ? ' · Tap Gold, Diamond or Rainbow on a worker to use your items.' : ''}</p><div class="how"><span><b>Merge</b> 3 the same → 1 with a ★, earns ×${STAR}</span><span><b>Lock</b> safe from selling and merging</span><span><b>Sell</b> 1 minute of their income</span></div><div class="cards">` +
       (keysAll.map(k => { const { u, m, s } = parseK(k); const od = onDesk(k), n = st.inv[k], lk = !!st.locks[k], c = TIERS[u.t].c;
         return `<div class="card wk${od ? ' on' : ''}" style="--rc:${c}"><div class="wh"><b>IR:${u.tk}</b><span>${TIERS[u.t].n}</span></div><h3>${esc(u.name)}${s ? ' <span class="st">' + '★'.repeat(s) + '</span>' : ''}</h3><small>${m ? '<b class="mu m' + m + '">' + MUT[m].n + '</b> · ' : ''}$${fmt(eff(k))}/s · ×${n}${od ? ' · ' + od + ' at desk' + (od > 1 ? 's' : '') : ''}${ABIL[u.id] ? '<br>★ ' + ABIL[u.id][0] : ''}</small>
-        <div class="cb">${n >= 3 && s < 3 && !lk ? `<button class="btn gold sm" data-act="merge" data-k="${k}">Merge 3</button>` : ''}${muts.filter(x => x[1] > m).map(x => `<button class="btn aqua sm" data-act="mut" data-k="${k}" data-i="${x[0]}" data-to="${x[1]}">${x[2]}</button>`).join('')}<button class="btn g sm" data-act="lock" data-k="${k}" aria-pressed="${lk}" aria-label="${lk ? 'Unlock' : 'Lock'}">${lk ? '🔒' : '🔓'}</button>${!lk ? `<button class="btn g sm" data-act="sell" data-k="${k}">Sell $${fmt(eff(k) * 60 * mult())}</button>` : ''}</div></div>` }).join('') || '<p>No workers yet. Press INVEST!</p>') + '</div>'
+        <div class="cb">${n >= 3 && s < 3 && !lk ? `<button class="btn gold sm" data-act="merge" data-k="${k}">Merge 3 → ★ ×${STAR}</button>` : ''}${muts.filter(x => x[1] > m).map(x => `<button class="btn aqua sm" data-act="mut" data-k="${k}" data-i="${x[0]}" data-to="${x[1]}">${x[2]}</button>`).join('')}<button class="btn g sm" data-act="lock" data-k="${k}" aria-pressed="${lk}" >${lk ? 'Locked' : 'Lock'}</button>${!lk ? `<button class="btn g sm" data-act="sell" data-k="${k}">Sell $${fmt(eff(k) * 60 * mult())}</button>` : ''}</div></div>` }).join('') || '<p>No workers yet. Press INVEST!</p>') + '</div>'
   }
   if (id === 'upgrades') {
     h = tabsH('up', [['cash', 'Money'], ['shares', 'Shares (' + st.shares + ')']]);
@@ -2302,6 +2351,7 @@ function render(id) {
   <div class="row"><div class="grow"><h3>Add things</h3></div><div class="acts"><button class="btn lime" data-act="cheat" data-v="m">+$1M</button><button class="btn lime" data-act="cheat" data-v="c">+3 clovers</button><button class="btn lime" data-act="cheat" data-v="i">+1 of each item</button></div></div>
   <div class="row"><div class="grow"><h3>Add things</h3></div><div class="acts"><button class="btn lime" data-act="cheat" data-v="ipo">Money for the next IPO</button></div></div>
   <div class="row"><div class="grow"><h3>Start an event now</h3></div><div class="acts"><button class="btn gold" data-act="cheat" data-v="rush">Wall Street Rush</button><button class="btn gold" data-act="cheat" data-v="crash">Big crash</button><button class="btn gold" data-act="cheat" data-v="tax">Tax inspector</button><button class="btn gold" data-act="cheat" data-v="news">Market news</button><button class="btn gold" data-act="cheat" data-v="ny">New Year ball drop (20 s)</button></div></div>
+  <div class="row"><div class="grow"><h3>Your progress</h3><small>${saveBad ? 'This browser blocks saving. Copy your code.' : 'Saved on this device. Move it to another phone or into the iPhone icon with a code'}</small></div><button class="btn aqua" data-act="gomove">Save code</button></div>
   <div class="row"><div class="grow"><h3>Start over</h3><small>Deletes your progress in this browser</small></div><button class="btn pink" data-act="reset">${resetArm ? 'Press again to confirm' : 'Reset'}</button></div>`
   }
   if (id === 'market') h = `<p class="note">New stock every 5 minutes, six slots, each one once per player. You see what you buy. Prices are seconds of your income. Next restock in ${fmtT(marketT)}.</p>` + market.map((o, i) => { const [nm, ds] = marketName(o.id); const c = Math.max(50, Math.ceil(baseIncome() * o.sec)); const owned = (o.id.startsWith('c:') && st.charms.owned[o.id.slice(2)]) || (o.id.startsWith('d:') && st.decor[o.id.slice(2)]); return `<div class="row"><div class="grow"><h3>${nm}</h3><small>${ds}</small></div>${o.sold ? '<span class="note">Sold</span>' : owned ? '<span class="note">Already yours</span>' : `<button class="btn lime" data-act="buym" data-i="${i}" data-cost="${c}">$${fmt(c)}</button>`}</div>` }).join('');
@@ -2319,20 +2369,36 @@ function render(id) {
       h += `<div class="row"><div class="grow"><h3>${floorName(f)}</h3><small>${d.own ? d.used + ' of ' + d.own + ' desks taken' + (d.own < d.tot ? ' · ' + (d.tot - d.own) + ' more to buy' : '') : d.tot + ' desks to buy in Upgrades'}${b ? ' · best: <b style="color:' + (b.t <= 1 ? '#5E6B7A' : TIERS[b.t].c) + '">' + esc(b.name) + '</b>' : ''}</small></div>${f === curFloor ? '<span class="note">You are here</span>' : `<button class="btn ${f ? 'aqua' : 'lime'}" data-act="floor" data-f="${f}">Go</button>`}</div>` }
     const nx = floorsFor(st.ipo + 1); if (st.ipo < 10 && nx > nf) h += `<p class="note">Next IPO: ${nx} floors, room for ${deskCap(st.ipo + 1)} desks.</p>` }
   if (id === 'away') h = awayHtml; if (id === 'ipodone') h = ipoDoneHtml;
+  if (id === 'move') h = `<p>The game saves by itself on this device every few seconds. Closing the page is fine.</p>
+  <div class="row"><div class="grow"><h3>Got a code?</h3><small>${st.deals < 1 ? 'Played before, for example in Safari? Paste your code to go on there. New here? Close this window.' : 'Loading a code replaces the progress on this device.'}</small><textarea id="cin" rows="2" placeholder="IRNG2…" aria-label="Paste your save code" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea><p class="note" id="cinfo" hidden></p></div><div class="acts"><button class="btn aqua" data-act="pastecode">Paste</button><button class="btn lime" data-act="loadcode">Load</button></div></div>
+  <div class="row"><div class="grow"><h3>Take your progress with you</h3><small>For another phone, a computer or the iPhone icon. Keep the code to yourself.</small><textarea id="cout" rows="2" readonly aria-label="Your save code"></textarea></div><button class="btn lime" data-act="copycode">Copy code</button></div>`;
   if (id === 'fs') {
-    const row = (n, t, d) => `<div class="row"><b class="stepn">${n}</b><div class="grow"><h3>${t}</h3><small>${d}</small></div></div>`;
-    h = IPHONE ? `<p>Apple doesn't let websites go full screen on iPhone. Start the game from an icon instead, then it fills the whole screen:</p>${FRAMED ? row('!', 'Open it in Safari first', 'morpixx.github.io/investor-rng') : ''}${row(1, 'Tap Share ' + SHARE, 'The square with the arrow. It can also be inside the menu next to the address.')}${row(2, 'Add to Home Screen', 'Scroll down in the list to find it.')}${row(3, 'Open the new icon', 'Turn the phone sideways for the best view.')}<p class="note">The icon has its own save, so the game starts from the beginning there.</p>`
+    const row = (n, t, d, x) => `<div class="row"><b class="stepn">${n}</b><div class="grow"><h3>${t}</h3><small>${d}</small></div>${x || ''}</div>`;
+    h = IPHONE ? `<p>Apple doesn't let websites go full screen on iPhone. Start the game from an icon instead, then it fills the whole screen:</p>${FRAMED ? row('!', 'Open it in Safari first', 'morpixx.github.io/investor-rng') : ''}${row(1, 'Copy your progress', 'The icon has its own save, so take your code with you.', '<button class="btn aqua" data-act="copycode">Copy code</button>')}${row(2, 'Tap Share ' + SHARE, 'The square with the arrow. It can also be inside the menu next to the address.')}${row(3, 'Add to Home Screen', 'Scroll down in the list to find it.')}${row(4, 'Open the new icon', 'Paste the code there and turn the phone sideways.')}`
       : `<p>This browser blocks full screen here.</p>${row(1, 'Open the game in its own tab', 'Chrome, Edge, Firefox or Safari on a computer, Android or iPad.')}${row(2, 'Press the full screen button again', 'Many in-app browsers block it.')}`;
     h += '<button class="btn lime" data-act="close">Back to the game</button>';
   }
   wb.innerHTML = h; wb.scrollTop = sc;
+  if (id === 'move' || id === 'fs') makeCode();
   const on = (sid, f) => { const el = $('#' + sid); if (el) el.onchange = e => f(e.target.value) };
-  on('sa', v => st.set.anim = +v); on('stime', v => { st.set.time = v; applySky() }); on('spv', v => st.set.preview = +v); on('sgfx', v => { st.set.gfx = v; setupPost(); applySky() });
+  on('sa', v => st.set.anim = +v); on('stime', v => { st.set.time = v; applySky() }); on('spv', v => st.set.preview = +v); on('sgfx', v => { st.set.gfx = v; st.set.gfxUser = true; setupPost(); applySky() });
   ['smus', 'ssfx'].forEach(sid => { const el = $('#' + sid); if (el) el.oninput = e => { st.set[sid === 'smus' ? 'mus' : 'sfx'] = e.target.value / 100; startMusic(); setVol() } });
   refreshCosts();
 }
+let codeNow = '', codeFor = null;
+function makeCode() { codeNow = ''; codeOut().then(c => { codeNow = c; const f = $('#cout'); if (f) f.value = c }) }
+function copyCode() {
+  const ok = () => { SFX.coin(); toast('Code copied', 'lime') }, old = () => { const f = document.createElement('textarea'); f.value = codeNow; f.style.cssText = 'position:fixed;left:0;top:0;opacity:0'; document.body.append(f); f.select(); f.setSelectionRange(0, codeNow.length); let y = false; try { y = document.execCommand('copy') } catch (e) { } f.remove(); y ? ok() : toast('Hold the code to copy it', 'pink') };
+  if (!codeNow) return; try { navigator.clipboard.writeText(codeNow).then(ok, old) } catch (e) { old() }
+}
+// first press shows what is inside the code, second press loads it
+async function loadCode(press) {
+  const f = $('#cin'), t = f && f.value.trim(); if (!t) { if (press) f?.focus(); return } const d = await codeIn(t), i = $('#cinfo'); if (!i) return; i.hidden = false;
+  if (!d) { codeFor = null; i.textContent = 'This code is not complete. Copy all of it and try again.'; if (press) SFX.no(); return }
+  if (press && codeFor === t) { takeSave(d); return } codeFor = t; i.textContent = `Found: $${fmt(d.cash || 0)}, ${Math.floor(d.deals || 0)} deals, IPO ${d.ipo || 0}. Press Load${press ? ' again' : ''} to go on with it.`;
+}
 $('#wb').addEventListener('click', e => {
-  const b = e.target.closest('[data-act]'); if (!b || b.disabled) return; const a = b.dataset.act;
+  const b = e.target.closest('[data-act]'); if (!b || b.disabled) return; const a = b.dataset.act; saveT = 9; // save right after every press
   if (a === 'up') buyUp(b.dataset.id); if (a === 'sup') buySup(b.dataset.id); if (a === 'use') useItem(b.dataset.id);
   if (a === 'best') { bestPlace(true); if (news && news.m !== 1) qProg('news', 1); SFX.coin(); toast('Best workers placed'); render('workers'); if (st.tut === 4) tutGo(5); if (st.tut === 8 && news && news.practice) { news = null; drawNews(); updNewsMarks(); tutGo(9) } }
   if (a === 'merge') { merge(b.dataset.k); render('workers') } if (a === 'sell') { sell(b.dataset.k); render('workers') }
@@ -2347,7 +2413,8 @@ $('#wb').addEventListener('click', e => {
   if (a === 'set') { st.set[b.dataset.k] = !st.set[b.dataset.k]; drawStatic(); render('settings') }
   if (a === 'asell') { const t = +b.dataset.t; st.autoSell[t] = !st.autoSell[t]; render('settings') }
   if (a === 'cheat') { const v = b.dataset.v; if (v === 'm') st.cash += 1e6; if (v === 'c') st.cl.g += 3; if (v === 'i') Object.keys(st.items).forEach(k => st.items[k]++); if (v === 'rush') st.boost.rush = 180; if (v === 'crash') crashT = 0; if (v === 'tax') taxT = 0; if (v === 'news') { if (news) news.left = 0; newsT = 0; if (st.tut < TDONE) { toast('Market news starts after the tutorial'); } } if (v === 'ipo') st.cash = Math.max(st.cash, ipoReq()); if (v === 'ny') { nyTest = 20; drawStage() } SFX.coin(); drawAll(); if (['crash', 'tax', 'news', 'rush', 'ny'].includes(v)) closePanel() }
-  if (a === 'reset') { if (!resetArm) { resetArm = true; render('settings'); return } resetArm = false; try { localStorage.removeItem(KEY) } catch (err) { } location.reload() }
+  if (a === 'reset') { if (!resetArm) { resetArm = true; render('settings'); return } resetArm = false; noSave = true; try { localStorage.removeItem(KEY); localStorage.removeItem(BAK) } catch (err) { } location.reload() }
+  if (a === 'gomove') openPanel('move'); if (a === 'copycode') copyCode(); if (a === 'pastecode') { const f = $('#cin'); navigator.clipboard?.readText ? navigator.clipboard.readText().then(t => { f.value = t.slice(0, 400000); loadCode(false) }, () => f.focus()) : f.focus() } if (a === 'loadcode') loadCode(true)
   if (a === 'buym') { const o = market[+b.dataset.i], c = +b.dataset.cost; if (st.cash < c || o.sold) return; st.cash -= c; o.sold = true; if (o.id === 'cg') st.cl.g++; else if (o.id.startsWith('c:')) st.charms.owned[o.id.slice(2)] = true; else if (o.id.startsWith('d:')) { st.decor[o.id.slice(2)] = true; buildDecor() } else st.items[o.id]++; SFX.coin(); drawAll(); render('market') }
   if (a === 'ipo') doIPO(); if (a === 'close') closePanel(); if (a === 'goitems') openPanel('items'); if (a === 'ride') rideSubway(b.dataset.id); if (a === 'floor') rideElevator(+b.dataset.f); if (a === 'goshares') { tab.up = 'shares'; openPanel('upgrades') }
   if (a === 'aura') { st.aura = st.aura === b.dataset.t ? '' : b.dataset.t; updAura(); render('index') }
@@ -2400,9 +2467,16 @@ let last = performance.now(), clock = 0, acc = 0, clT = 0, saveT = 0, todT = 0, 
 const DEBUG = location.search.includes('debug');
 // Hugo announces the Wall Street Rush from Friday on
 function rushTell() { if (st.tut < TDONE || !rushSoon() || rushOn()) return; rushT -= 1; if (rushT <= 0) { rushT = 1800; setTimeout(() => hugoPop('Wall Street Rush on Saturday at 19:00 CET: ×10 luck for everyone for 30 minutes!', 7), 4000) } }
+const SAFE = { l: 0, r: 0 }; // room for the camera cut-out
 function fit() {
+  const sc = getComputedStyle($('#safe')); SAFE.l = parseFloat(sc.paddingLeft) || 0; SAFE.r = parseFloat(sc.paddingRight) || 0;
   // HUD is laid out for a 900 x 400 landscape phone (430 x 860 portrait) and scaled to the screen
   const w = app.clientWidth, h = app.clientHeight; const k = w >= h ? clamp(Math.min(w / 900, h / 400), .72, 1.6) : clamp(Math.min(w / 440, h / 860), .72, 1.4); app.style.setProperty('--k', k.toFixed(3));
+  // landscape: the middle column takes only the room that is left between the side groups (phones with a camera cut-out have less)
+  let cw = w >= h ? 400 : 380, bw = 340; if (w >= h) {
+    const L = s => $(s).getBoundingClientRect(), mid = w / 2, room = (a, b, max, min) => Math.floor(clamp((Math.min(mid - a, b - mid) - 7) * 2 / k, min, max));
+    cw = room(L('#cash').right, L('#luck').left, 400, 230); bw = room(TOUCH ? L('#joy').right : 0, L('#multi').left, 340, 230) }
+  app.style.setProperty('--cw', cw + 'px'); app.style.setProperty('--bw', bw + 'px'); app.classList.toggle('slim', cw < 360); app.classList.toggle('slimb', bw < 330);
   if (R) { R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); if (composer) { composer.setSize(w, h); if (bloom) bloom.resolution.set(w / 2, h / 2) } }
 }
 // everything that happens in the game during dt seconds (no drawing)
@@ -2413,7 +2487,7 @@ function step(dt) {
   Object.keys(st.boost).forEach(k => { if (st.boost[k] > 0) st.boost[k] = Math.max(0, st.boost[k] - dt) });
   if (cool > 0) cool = Math.max(0, cool - dt);
   if (st.up.auto && st.autoOn && cool <= 0 && !cine) doDeal(false);
-  if (hugoT > 0) { hugoT -= dt; if (hugoT <= 0) $('#hugo').hidden = true } if (st.tut < TDONE) spotTick()
+  if (hugoT > 0) { hugoT -= dt; if (hugoT <= 0) $('#hugo').hidden = true } lesTick(); if (st.tut < TDONE || les) spotTick()
   nyTick(dt); stageT += dt; if (stageT > 1) { stageT = 0; drawStage(); rushTell() }
   clT += dt; if (clT >= 60) { clT = 0; cloverTick() }
   newsTick(dt); crashTick(dt); taxTick(dt);
@@ -2427,13 +2501,27 @@ function step(dt) {
     boardT += dt; if (boardT > 6) { boardT = 0; drawBoards() }
   }
   acc += dt; if (acc > .12) { acc = 0; tickHud() }
-  saveT += dt; if (saveT > 10) { saveT = 0; checkAch(); save() }
+  saveT += dt; if (saveT > 3) { saveT = 0; checkAch(); save() }
+}
+// keep every shader that was built once: building it again during play is a visible hitch on phones
+let keptN = 0; function keepShaders() { const L = R.info.programs; if (!L || L.length === keptN) return; L.forEach(p => { if (!p.kept) { p.kept = true; p.usedTimes++ } }); keptN = L.length }
+// behind the loading screen: draw every kind of material once, then pick the quality this phone can hold
+function warmUp() {
+  step(.016); const g = new T.Group(), px = new Uint8Array(4), gl = R.getContext(), fwd = cam.getWorldDirection(new T.Vector3()); g.position.copy(cam.position).addScaledVector(fwd, 6); S.add(g);
+  const geo = new T.PlaneGeometry(.001, .001), mats = []; const add = o => { const m = new T.Mesh(geo, new T.MeshBasicMaterial(o)); m.frustumCulled = false; mats.push(m.material); g.add(m) }; const hid = []; S.traverse(o => { if (o.frustumCulled && (o.isMesh || o.isSprite)) { o.frustumCulled = false; hid.push(o) } }); // the first frame draws the whole city, so nothing has to be prepared later
+  [null, TX.moon || TX.puff].forEach(map => [true, false].forEach(tm => [T.FrontSide, T.DoubleSide].forEach(side => [true, false].forEach(fog => [true, false].forEach(transparent => add(Object.assign({ toneMapped: tm, side, fog, transparent }, map ? { map } : {}))))))); 
+  [{}, { toneMapped: false }, { fog: false }, { toneMapped: false, fog: false }].forEach(o => { const s = sprite(TX.puff, .001, .001, o); s.frustumCulled = false; mats.push(s.material); g.add(s) });
+  const draw = n => { const t = performance.now(); for (let i = 0; i < n; i++) if (composer) composer.render(); else R.render(S, cam); R.setRenderTarget(null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); return (performance.now() - t) / n }; // readPixels waits for the GPU
+  const auto = TOUCH && !st.set.gfxUser && !DEBUG; if (auto && st.set.gfx !== 'high') { st.set.gfx = 'high'; setupPost(); applySky() }
+  const speed = () => { draw(1); let b = draw(1); if (b < 60) for (let i = 0; i < 4; i++) b = Math.min(b, draw(3)); return b }; draw(1); hid.forEach(o => { o.frustumCulled = true }); keepShaders();
+  if (auto) { if (speed() > 19) { st.set.gfx = 'mid'; setupPost(); applySky(); if (speed() > 24) { st.set.gfx = 'low'; setupPost(); applySky(); draw(1) } } } keepShaders();
+  S.remove(g); geo.dispose(); mats.forEach(m => m.dispose());
 }
 let frozen = false; // tests stop the clock and call step() themselves
 function loop(now) {
   const dt = Math.min(.1, (now - last) / 1000); last = now; if (!frozen) step(dt);
   if (ok3d) {
-    if (composer) composer.render(); else R.render(S, cam);
+    if (composer) composer.render(); else R.render(S, cam); keepShaders();
     fpsT += dt; fpsN++; if (fpsT > 3) { const fps = fpsN / fpsT; fpsT = 0; fpsN = 0; if (!DEBUG && !lowGfx && fps < (gfxLevel === 'high' ? 40 : 26)) { slow++; if (slow >= 2) { slow = 0; st.set.gfx = gfxLevel === 'high' ? 'mid' : 'low'; setupPost(); applySky(); toast('Graphics set to ' + (st.set.gfx === 'mid' ? 'Medium' : 'Low') + ' for a smoother game (Settings)') } } else slow = 0 }
   }
   requestAnimationFrame(loop)
@@ -2454,10 +2542,11 @@ function start(data) {
   }
   if (!st.daily.last && st.daily.day === 0 && st.deals === 0) { grant(DAILY[0][1]); st.daily.day = 1; st.daily.last = today() } // progress never starts at zero
   restock(); syncDesks(); drawAll(); fit(); updAura();
-  if (ok3d) { $('#load').hidden = true; requestAnimationFrame(t => { last = t; loop(t) }) }
+  if (ok3d) { try { warmUp() } catch (err) { console.error(err) } $('#load').hidden = true; if (!hadSave && STANDALONE && IPHONE) setTimeout(() => openPanel('move'), 700); requestAnimationFrame(t => { last = t; loop(t) }) }
 }
 if (DEBUG) window.__ir = { T, get S() { return S }, makeAvatar, workerAvatar, townie, animAvatar, playAct, setJob, step, doDeal, openPanel, closePanel, keys, freeze: v => { frozen = v }, get anims() { return anims.length }, get cur() { return cur }, get news() { return news }, startNews, teamReact, doEmote, say, get PLY() { return PLY }, jump: () => { P.buf = .12 }, get runners() { return runners }, get COL() { return COL }, groundAt, applyPose, sampleClip, CLIP, get pAv() { return pAv }, get deskVis() { return deskVis }, teleport, P, applySky, doIPO, get cine() { return cine }, get fx() { return fxMode }, lootFx, dropPackage, rideSubway, rideElevator, get floor() { return curFloor }, rebuild: () => { buildPlayerBuilding(); buildDesks(); buildDecor() }, camAt: (a, b2) => { cine = a ? { cp: new T.Vector3(...a), lp: new T.Vector3(...b2), cut: true, drift: 0 } : null }, get busy() { return busy }, get dbg() { return { lamps: LAMPS.length, pool: poolMat && poolMat.opacity, halo: haloMat && haloMat.opacity, dayF, dyn: dynL.map(l => +l.intensity.toFixed(1)), ol: officeLight && officeLight.intensity, calls: R.info.render.calls } }, get st() { return st }, setYaw: v => yaw = v, setPitch: v => pitch = v, setDist: v => { dist = camD = v }, info: () => ({ calls: R.info.render.calls, tris: R.info.render.triangles, geos: R.info.memory.geometries, tex: R.info.memory.textures }) };
 window.claude?.hot?.snapshot?.(() => { save(); return JSON.parse(JSON.stringify(st)) });
-addEventListener('visibilitychange', () => { if (document.hidden) save() });
+document.addEventListener('visibilitychange', () => { if (document.hidden) save(); else saveCheck() }); addEventListener('pagehide', save); document.addEventListener('freeze', save);
+try { navigator.storage?.persist?.() } catch (e) { } // ask the browser not to clear the save
 const boot = d => { const go = () => start(d); const f = document.fonts && document.fonts.ready; if (f) Promise.race([f, new Promise(r => setTimeout(r, 1500))]).then(go); else go() };
 window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data ?? null);

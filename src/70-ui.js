@@ -18,7 +18,7 @@ function drawFeed() { $('#feed').innerHTML = st.feed.slice(0, 3).reverse().map((
 function drawNews() { if (ok3d) updNewsMarks(); const nw = $('#news'); nw.classList.toggle('up', !!(news && news.m > 1)); nw.classList.toggle('down', !!(news && news.m < 1)); $('#nw').textContent = news ? news.t : nextNews ? 'Insider: ' + nextNews[0] : 'Market calm' }
 function drawBoosts() {
   const b = st.boost, L = []; if (b.coffee > 0) L.push(['Coffee ×2', b.coffee, '#8A5A2B']); if (b.energy > 0) L.push(['Speed ×2', b.energy, '#0EA5E0']); if (b.potion > 0) L.push(['Luck ×2', b.potion, '#A24CFF']); if (b.star > 0) L.push(['Server luck ×2', b.star, '#FFB000']); if (b.sl2 > 0) L.push(['Server luck ×2', b.sl2, '#FFB000']); if (b.sl5 > 0) L.push(['Server luck ×5', b.sl5, '#FFB000']); if (b.ny > 0) L.push(['New Year ×5 luck', b.ny, '#22D3FF']); if (b.umbrella > 0) L.push(['Umbrella', b.umbrella, '#FF4F8B']); if (b.crash > 0) L.push(['Crash ×0.75', b.crash, '#C21E5C']); if (rushOn()) L.push(['Rush ×10 luck', b.rush || 0, '#FFB000']); if (st.luckyArmed) L.push(['Lucky Deal', 0, '#3FB523']);
-  if (L.length > 2) { L.sort((a, c) => (a[1] || 1e9) - (c[1] || 1e9)); const r = L.splice(2).length; L.push(['+' + r, 0, '#7CC3E8']) } // one row: the two that end first
+  const mx = app.classList.contains('slim') ? 1 : 2; if (L.length > mx) { L.sort((a, c) => (a[1] || 1e9) - (c[1] || 1e9)); const r = L.splice(mx).length; L.push(['+' + r, 0, '#7CC3E8']) } // one row: the ones that end first
   const h = L.map(([n, t, c]) => `<div class="chip g" style="box-shadow:0 0 0 1.5px ${c},0 3px 0 rgba(5,48,86,.2)">${n}${t ? ' ' + fmtT(t) : ''}</div>`).join(''); const el = $('#boosts'); if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h }
 }
 function drawEvent() {
@@ -28,7 +28,7 @@ function drawEvent() {
   else if (rushOn()) h = `<div class="gold evbox">WALL STREET RUSH · ×10 LUCK${st.boost.rush ? ' (' + fmtT(st.boost.rush) + ')' : ''}</div>`;
   if (e.dataset.h !== h) { e.dataset.h = h; e.innerHTML = h; const b = $('#evtax'); if (b) b.onclick = shooTax }
 }
-function drawStatic() { $('#sign').textContent = SIGNS[Math.min(st.ipo, 10)] + (curFloor ? ' · ' + floorName(curFloor) : ''); $('#lc').textContent = 'max ×' + luckCap(); app.classList.toggle('zones', !!st.set.zones); updVip() }
+function drawStatic() { $('#sign').textContent = (SIGNS[Math.min(st.ipo, 10)] + (curFloor ? ' · ' + floorName(curFloor) : '')).replaceAll(' · ', ' – '); $('#lc').textContent = 'max ×' + luckCap(); app.classList.toggle('zones', !!st.set.zones); updVip() }
 function drawAll() { drawClovers(); drawFeed(); drawNews(); drawBoosts(); drawStatic(); drawTut(); tickHud() }
 function nextUp() { let b = null; UPG.forEach(u => { if (st.up[u.id] < u.max) { const c = cost(u); if (!b || c < b.c) b = { u, c } } }); return b }
 function tickHud() {
@@ -74,32 +74,48 @@ function tutGo(n) {
   if (n === TDONE) finishTut();
   drawTut(); drawClovers()
 }
-function finishTut() { if (!st.idx[4]) { [4, 5, 9].forEach(id => addUnit(UNITS[id], 0)); syncDesks() } checkAch(); if (st.charms.owned.horseshoe && !st.charms.eq.includes('horseshoe') && st.charms.eq.length < charmSlots()) st.charms.eq.push('horseshoe'); newsT = 120; $('#spot').hidden = true; drawAll(); setTimeout(() => { if (!st.visited) hugoPop('Take the SUBWAY to Wall Street: green globes in your yard!', 8) }, 2500) }
-function tutStep() { const s = TUT[st.tut]; if (!s) return null; if (s.seq) { const q = s.seq[tsub]; return { t: q[0], at: q[1], next: tsub < 3 ? 'Next' : "Let's go!", show: true } } return { t: typeof s.t === 'function' ? s.t() : s.t, at: s.at ? s.at() : null, next: s.next } }
-function drawTut() { if (st.tut >= TDONE) { $('#spot').hidden = true; if (hugoBang) hugoBang.visible = false; return } if (hugoBang) hugoBang.visible = true; spotTick(true) }
-// every frame while the tutorial runs: keep the hole on the target, the hand and Hugo's line next to it
-function spotTick(force) {
-  const sp = $('#spot'); if (st.tut >= TDONE) { sp.hidden = true; return } if (cine || app.classList.contains('riding')) { sp.hidden = true; return }
-  const s = tutStep(); if (!s) return; let sel = s.at, txt = s.t;
+function finishTut() { if (!st.idx[4]) { [4, 5, 9].forEach(id => addUnit(UNITS[id], 0)); syncDesks() } checkAch(); if (st.charms.owned.horseshoe && !st.charms.eq.includes('horseshoe') && st.charms.eq.length < charmSlots()) st.charms.eq.push('horseshoe'); newsT = 120; drawAll(); setTimeout(() => { if (!st.visited) hugoPop('Take the SUBWAY to Wall Street: green globes in your yard!', 8) }, 2500) }
+/* short lessons after the tutorial: each one comes once, at the moment it is useful */
+let les = '', lesK = '';
+const canMerge = () => Object.keys(st.inv).filter(k => st.inv[k] >= 3 && parseK(k).s < 3 && !st.locks[k]).sort((a, b) => eff(b, false) - eff(a, false))[0];
+const LES = {
+  merge: { t: () => `You have 3 × ${parseK(lesK).u.name}! Open your TEAM.`, at: () => '[data-open=workers]' },
+  merge2: { t: () => `Tap MERGE: 3 become 1 worker with a star. Each star earns ×${STAR}!`, at: () => `#wb [data-act=merge][data-k="${lesK}"]` },
+  lock: { t: 'LOCK keeps a worker safe: nobody can sell or merge them by accident.', at: () => '#wb [data-act=lock]', next: 'Got it', show: true } };
+function lesGo(n) { les = n; if (!n) SP.on = false; drawTut() }
+function lesTick() {
+  if (!les) { if (st.tut < TDONE || st.taught.merge || cur || cine || busy || st.gp.amerge || app.classList.contains('riding') || !$('#hugo').hidden) return; const k = canMerge(); if (!k) return; lesK = k; st.taught.merge = true; if (hugoAv) playAct(hugoAv, 'wave'); lesGo('merge'); return }
+  if (les === 'merge' && cur === 'workers') lesGo('merge2'); if (les === 'merge2' && cur !== 'workers') lesGo(''); if (les === 'lock' && cur !== 'workers') lesGo(''); if ((les === 'merge' || les === 'merge2') && !((st.inv[lesK] || 0) >= 3)) { lesK = canMerge() || ''; if (!lesK) lesGo('') }
+}
+function tutStep() { const s = les ? LES[les] : TUT[st.tut]; if (!s) return null; if (s.seq) { const q = s.seq[tsub]; return { t: q[0], at: q[1], next: tsub < 3 ? 'Next' : "Let's go!", show: true } } return { t: typeof s.t === 'function' ? s.t() : s.t, at: s.at ? s.at() : null, next: s.next, show: s.show } }
+function drawTut() { if (hugoBang) hugoBang.visible = st.tut < TDONE; spotTick() }
+// every frame while the tutorial runs: keep the hole on the target, the hand and Hugo's line next to it.
+// The page is only touched when something really changed, otherwise phones redraw the whole overlay all the time.
+const SP = { v: {}, on: false, x: 0, y: 0, w: 0, h: 0, c: 0 };
+const spSet = (k, v, f) => { if (SP.v[k] !== v) { SP.v[k] = v; f(v) } };
+const spBox = (id, x, y, w, h) => { w = Math.max(0, w); h = Math.max(0, h); spSet(id, x + ',' + y + ',' + w + ',' + h, () => Object.assign($(id).style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' })) };
+function spotTick() {
+  const sp = $('#spot'), off = (st.tut >= TDONE && !les) || cine || cur === 'move' || app.classList.contains('riding'), s = off ? null : tutStep();
+  if (!s) { spSet('hid', true, v => { sp.hidden = v }); SP.on = false; return } let sel = s.at, txt = s.t;
   if (sel && cur && !sel.startsWith('#wb')) { sel = '#wx'; txt = 'Close this window first.' }
-  sp.hidden = false; $('#tipT').textContent = txt; const tb = $('#tipB'); tb.hidden = !s.next && st.tut < 3; $('#tipN').hidden = !s.next; $('#tipN').textContent = s.next || ''; $('#tipS').hidden = st.tut < 3;
-  const el = sel && document.querySelector(sel), W = app.clientWidth, H = app.clientHeight;
+  spSet('hid', false, v => { sp.hidden = v }); spSet('txt', txt, v => { $('#tipT').textContent = v }); spSet('nx', s.next || '', v => { $('#tipN').hidden = !v; $('#tipN').textContent = v }); spSet('skt', les ? 'Skip' : 'Skip tutorial', v => { $('#tipS').textContent = v }); spSet('sk', st.tut < 3 || !!s.next && !!les, v => { $('#tipS').hidden = v }); spSet('bt', !s.next && st.tut < 3, v => { $('#tipB').hidden = v });
+  const el = sel && document.querySelector(sel), W = app.clientWidth, H = app.clientHeight, tip = $('#tip');
   let r = null; if (el) { const b = el.getBoundingClientRect(); if (b.width > 0 && b.height > 0) r = b }
   if (sel !== spotSel) { spotSel = sel; if (el && sel.startsWith('#wb')) el.scrollIntoView({ block: 'center', behavior: 'smooth' }) }
-  sp.classList.toggle('nohole', !r); const hole = $('#hole'), hand = $('#hand'), tip = $('#tip'), pad = 8;
-  const hx = r ? r.left - pad : W / 2, hy = r ? r.top - pad : H / 2, hw = r ? r.width + pad * 2 : 0, hh = r ? r.height + pad * 2 : 0;
-  Object.assign(hole.style, { left: hx + 'px', top: hy + 'px', width: hw + 'px', height: hh + 'px', borderRadius: el && el.matches('#go,.orb') ? '50%' : '18px' });
-  const blk = (id, x, y, w, h) => Object.assign($(id).style, { left: x + 'px', top: y + 'px', width: Math.max(0, w) + 'px', height: Math.max(0, h) + 'px' });
-  const open = r && !s.show; // in "show" steps the button is only shown, not pressed
-  if (open) { blk('#sbT', 0, 0, W, hy); blk('#sbB', 0, hy + hh, W, H - hy - hh); blk('#sbL', 0, hy, hx, hh); blk('#sbR', hx + hw, hy, W - hx - hw, hh) } else { blk('#sbT', 0, 0, W, H); blk('#sbB', 0, 0, 0, 0); blk('#sbL', 0, 0, 0, 0); blk('#sbR', 0, 0, 0, 0) }
-  hand.style.display = r ? '' : 'none'; if (r) { hand.style.left = (hx + hw - 26) + 'px'; hand.style.top = (hy + hh - 18) + 'px' }
+  const pad = 8, go = r ? { x: r.left - pad, y: r.top - pad, w: r.width + pad * 2, h: r.height + pad * 2 } : null, had = SP.on; SP.on = !!r;
+  if (go) { const f = had ? 1 - Math.exp(-16 * clamp(clock - SP.c, 0, .1)) : 1; ['x', 'y', 'w', 'h'].forEach(k => { const d = go[k] - SP[k]; SP[k] = Math.abs(d) < 1 || f === 1 ? go[k] : SP[k] + d * f }) } SP.c = clock;
+  const x = Math.round(SP.x), y = Math.round(SP.y), w = Math.round(SP.w), h = Math.round(SP.h);
+  spSet('nohole', !r, v => sp.classList.toggle('nohole', v)); spSet('show', !!s.show, v => sp.classList.toggle('show', v)); spSet('lost', !!sel && !r, v => sp.classList.toggle('lost', v)); // lost: never lock the screen when the target is missing
+  if (r) { spBox('#hole', x, y, w, h); spSet('rd', el.matches('#go,.orb') ? '50%' : '18px', v => $('#hole').style.setProperty('--r', v)); spBox('#sbT', 0, 0, W, y); spBox('#sbB', 0, y + h, W, H - y - h); spBox('#sbL', 0, y, x, h); spBox('#sbR', x + w, y, W - x - w, h) }
+  else { spBox('#sbT', 0, 0, W, H); ['#sbB', '#sbL', '#sbR'].forEach(id => spBox(id, 0, 0, 0, 0)) }
+  if (r) { const hx = Math.round(go.x + go.w - 26), hy = Math.round(go.y + go.h - 18); spSet('hand', hx + ',' + hy, () => { $('#hand').style.transform = `translate(${hx}px,${hy}px)` }) }
   const tw = tip.offsetWidth, th = tip.offsetHeight; let tx, ty;
-  if (!r) { tx = (W - tw) / 2; ty = (H - th) / 2 } else { tx = clamp(hx + hw / 2 - tw / 2, 10, W - tw - 10); ty = hy + hh + 54 + th < H - 8 ? hy + hh + 50 : hy - th - 18; if (ty < 8) { ty = clamp(hy + hh / 2 - th / 2, 8, H - th - 8); tx = hx > W / 2 ? hx - tw - 24 : hx + hw + 24; tx = clamp(tx, 10, W - tw - 10) } }
-  tip.style.left = tx + 'px'; tip.style.top = ty + 'px';
+  if (!r) { tx = (W - tw) / 2; ty = (H - th) / 2 } else { const { x: hx, y: hy, w: hw, h: hh } = go; tx = clamp(hx + hw / 2 - tw / 2, 10 + SAFE.l, W - tw - 10 - SAFE.r); ty = hy + hh + 54 + th < H - 8 ? hy + hh + 50 : hy - th - 18; if (ty < 8) { ty = clamp(hy + hh / 2 - th / 2, 8, H - th - 8); tx = hx > W / 2 ? hx - tw - 24 : hx + hw + 24; tx = clamp(tx, 10 + SAFE.l, W - tw - 10 - SAFE.r) } }
+  tx = Math.round(tx); ty = Math.round(ty); const [ox, oy] = (SP.v.tip || '-9,-9').split(',').map(Number); if (Math.abs(tx - ox) + Math.abs(ty - oy) > 2) spSet('tip', tx + ',' + ty, () => { tip.style.transform = `translate(${tx}px,${ty}px)` });
 }
 function hugoPop(t, sec) { if (st.tut < TDONE) return; const h = $('#hugo'); h.hidden = false; h.style.animation = 'none'; void h.offsetWidth; h.style.animation = ''; $('#hugoT').textContent = t; hugoT = sec || 5 }
-$('#tipN').addEventListener('click', () => { SFX.click(); if (st.tut === 1) tutGo(2); else if (st.tut === 9) tutGo(10); else if (st.tut === 10) { if (tsub < 3) { tsub++; drawTut() } else tutGo(TDONE) } });
-$('#tipS').addEventListener('click', () => { if (st.tut < 1) tutGo(1); if (st.tut < 7) st.cl.g += 1; if (news && news.practice) news = null; tutGo(TDONE) });
+$('#tipN').addEventListener('click', () => { SFX.click(); if (les) lesGo(''); else if (st.tut === 1) tutGo(2); else if (st.tut === 9) tutGo(10); else if (st.tut === 10) { if (tsub < 3) { tsub++; drawTut() } else tutGo(TDONE) } });
+$('#tipS').addEventListener('click', () => { if (les) { lesGo(''); return } if (st.tut < 1) tutGo(1); if (st.tut < 7) st.cl.g += 1; if (news && news.practice) news = null; tutGo(TDONE) });
 
 /* ================= PANELS ================= */
 const UI_ = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
@@ -107,7 +123,7 @@ const UICON = { auto: UI_('<path d="M4 12a8 8 0 0 1 14-5l2 2"/><path d="M20 4v5h
 let cur = null, tab = { ranks: 'deals', up: 'cash', idx: 'all', it: 'items' }, resetArm = false, awayHtml = '';
 const IPHONE = /iPhone|iPod/.test(navigator.userAgent), FRAMED = window.top !== window.self, STANDALONE = navigator.standalone === true || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
 const SHARE = '<svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px"><path d="M12 15V3M8 6.5L12 3l4 3.5M7 10H5v11h14V10h-2"/></svg>';
-const TITLES = { ipodone: 'IPO complete', subway: 'Subway', elevator: 'Elevator', workers: 'Your team', upgrades: 'Upgrades', items: 'Items and charms', index: 'Index', ranks: 'Leaderboards', shop: 'Shop', daily: 'Daily reward', quests: 'Daily quests', settings: 'Settings', odds: 'Luck and odds', market: "Hugo's Hot Dogs & Deals", ipo: 'IPO bell', away: 'Welcome back', fs: 'Full screen' };
+const TITLES = { ipodone: 'IPO complete', subway: 'Subway', elevator: 'Elevator', workers: 'Your team', upgrades: 'Upgrades', items: 'Items and charms', index: 'Index', ranks: 'Leaderboards', shop: 'Shop', daily: 'Daily reward', quests: 'Daily quests', settings: 'Settings', odds: 'Luck and odds', market: "Hugo's Hot Dogs & Deals", ipo: 'IPO bell', away: 'Welcome back', fs: 'Full screen', move: 'Your progress' };
 function openPanel(id) { if (cine) return; hideLoot(); cur = id; app.classList.add('panel'); $('#layer').hidden = false; $('#wt').textContent = TITLES[id]; render(id); tickHud(); SFX.click(); if (!TOUCH) setTimeout(() => $('#wx').focus(), 0) }
 function closePanel() { cur = null; app.classList.remove('panel'); $('#layer').hidden = true; resetArm = false; cv.focus() }
 $('#wx').addEventListener('click', closePanel); $('#scrim').addEventListener('click', closePanel);
@@ -121,10 +137,10 @@ function render(id) {
     const muts = [['paint', 1, 'Gold'], ['dust', 2, 'Diamond'], ['rainbow', 3, 'Rainbow']].filter(x => st.items[x[0]]);
     const sb = setBonus(), SB = Object.keys(sb).map(k => k + ' +20%'); if (bullBear()) SB.push('Bull & Bear +50%');
     h = `<div class="bar2"><div class="stat"><small>Income</small><b>$${fmt(income())}/s</b></div><div class="stat"><small>Desks · room ${deskCap()}</small><b>${Math.min(st.desks.length, deskN())}/${deskN()}</b></div>${floorsFor(st.ipo) ? `<div class="stat"><small>Floors</small><b>${floorsFor(st.ipo) + 1}</b></div>` : ''}<div class="stat"><small>Team</small><b>${totalUnits()}/500</b></div><button class="btn lime" data-act="best">Place best</button></div>
-  <p class="note">${SB.length ? 'Set bonus: ' + SB.join(' · ') : 'Tip: 5 workers of one sector at desks = +20% for that sector.'}${muts.length ? ' · Tap Gold, Diamond or Rainbow on a worker to use your items.' : ''}</p><div class="cards">` +
+  <p class="note">${SB.length ? 'Set bonus: ' + SB.join(' · ') : 'Tip: 5 workers of one sector at desks = +20% for that sector.'}${muts.length ? ' · Tap Gold, Diamond or Rainbow on a worker to use your items.' : ''}</p><div class="how"><span><b>Merge</b> 3 the same → 1 with a ★, earns ×${STAR}</span><span><b>Lock</b> safe from selling and merging</span><span><b>Sell</b> 1 minute of their income</span></div><div class="cards">` +
       (keysAll.map(k => { const { u, m, s } = parseK(k); const od = onDesk(k), n = st.inv[k], lk = !!st.locks[k], c = TIERS[u.t].c;
         return `<div class="card wk${od ? ' on' : ''}" style="--rc:${c}"><div class="wh"><b>IR:${u.tk}</b><span>${TIERS[u.t].n}</span></div><h3>${esc(u.name)}${s ? ' <span class="st">' + '★'.repeat(s) + '</span>' : ''}</h3><small>${m ? '<b class="mu m' + m + '">' + MUT[m].n + '</b> · ' : ''}$${fmt(eff(k))}/s · ×${n}${od ? ' · ' + od + ' at desk' + (od > 1 ? 's' : '') : ''}${ABIL[u.id] ? '<br>★ ' + ABIL[u.id][0] : ''}</small>
-        <div class="cb">${n >= 3 && s < 3 && !lk ? `<button class="btn gold sm" data-act="merge" data-k="${k}">Merge 3</button>` : ''}${muts.filter(x => x[1] > m).map(x => `<button class="btn aqua sm" data-act="mut" data-k="${k}" data-i="${x[0]}" data-to="${x[1]}">${x[2]}</button>`).join('')}<button class="btn g sm" data-act="lock" data-k="${k}" aria-pressed="${lk}" aria-label="${lk ? 'Unlock' : 'Lock'}">${lk ? '🔒' : '🔓'}</button>${!lk ? `<button class="btn g sm" data-act="sell" data-k="${k}">Sell $${fmt(eff(k) * 60 * mult())}</button>` : ''}</div></div>` }).join('') || '<p>No workers yet. Press INVEST!</p>') + '</div>'
+        <div class="cb">${n >= 3 && s < 3 && !lk ? `<button class="btn gold sm" data-act="merge" data-k="${k}">Merge 3 → ★ ×${STAR}</button>` : ''}${muts.filter(x => x[1] > m).map(x => `<button class="btn aqua sm" data-act="mut" data-k="${k}" data-i="${x[0]}" data-to="${x[1]}">${x[2]}</button>`).join('')}<button class="btn g sm" data-act="lock" data-k="${k}" aria-pressed="${lk}" >${lk ? 'Locked' : 'Lock'}</button>${!lk ? `<button class="btn g sm" data-act="sell" data-k="${k}">Sell $${fmt(eff(k) * 60 * mult())}</button>` : ''}</div></div>` }).join('') || '<p>No workers yet. Press INVEST!</p>') + '</div>'
   }
   if (id === 'upgrades') {
     h = tabsH('up', [['cash', 'Money'], ['shares', 'Shares (' + st.shares + ')']]);
@@ -172,6 +188,7 @@ function render(id) {
   <div class="row"><div class="grow"><h3>Add things</h3></div><div class="acts"><button class="btn lime" data-act="cheat" data-v="m">+$1M</button><button class="btn lime" data-act="cheat" data-v="c">+3 clovers</button><button class="btn lime" data-act="cheat" data-v="i">+1 of each item</button></div></div>
   <div class="row"><div class="grow"><h3>Add things</h3></div><div class="acts"><button class="btn lime" data-act="cheat" data-v="ipo">Money for the next IPO</button></div></div>
   <div class="row"><div class="grow"><h3>Start an event now</h3></div><div class="acts"><button class="btn gold" data-act="cheat" data-v="rush">Wall Street Rush</button><button class="btn gold" data-act="cheat" data-v="crash">Big crash</button><button class="btn gold" data-act="cheat" data-v="tax">Tax inspector</button><button class="btn gold" data-act="cheat" data-v="news">Market news</button><button class="btn gold" data-act="cheat" data-v="ny">New Year ball drop (20 s)</button></div></div>
+  <div class="row"><div class="grow"><h3>Your progress</h3><small>${saveBad ? 'This browser blocks saving. Copy your code.' : 'Saved on this device. Move it to another phone or into the iPhone icon with a code'}</small></div><button class="btn aqua" data-act="gomove">Save code</button></div>
   <div class="row"><div class="grow"><h3>Start over</h3><small>Deletes your progress in this browser</small></div><button class="btn pink" data-act="reset">${resetArm ? 'Press again to confirm' : 'Reset'}</button></div>`
   }
   if (id === 'market') h = `<p class="note">New stock every 5 minutes, six slots, each one once per player. You see what you buy. Prices are seconds of your income. Next restock in ${fmtT(marketT)}.</p>` + market.map((o, i) => { const [nm, ds] = marketName(o.id); const c = Math.max(50, Math.ceil(baseIncome() * o.sec)); const owned = (o.id.startsWith('c:') && st.charms.owned[o.id.slice(2)]) || (o.id.startsWith('d:') && st.decor[o.id.slice(2)]); return `<div class="row"><div class="grow"><h3>${nm}</h3><small>${ds}</small></div>${o.sold ? '<span class="note">Sold</span>' : owned ? '<span class="note">Already yours</span>' : `<button class="btn lime" data-act="buym" data-i="${i}" data-cost="${c}">$${fmt(c)}</button>`}</div>` }).join('');
@@ -189,20 +206,36 @@ function render(id) {
       h += `<div class="row"><div class="grow"><h3>${floorName(f)}</h3><small>${d.own ? d.used + ' of ' + d.own + ' desks taken' + (d.own < d.tot ? ' · ' + (d.tot - d.own) + ' more to buy' : '') : d.tot + ' desks to buy in Upgrades'}${b ? ' · best: <b style="color:' + (b.t <= 1 ? '#5E6B7A' : TIERS[b.t].c) + '">' + esc(b.name) + '</b>' : ''}</small></div>${f === curFloor ? '<span class="note">You are here</span>' : `<button class="btn ${f ? 'aqua' : 'lime'}" data-act="floor" data-f="${f}">Go</button>`}</div>` }
     const nx = floorsFor(st.ipo + 1); if (st.ipo < 10 && nx > nf) h += `<p class="note">Next IPO: ${nx} floors, room for ${deskCap(st.ipo + 1)} desks.</p>` }
   if (id === 'away') h = awayHtml; if (id === 'ipodone') h = ipoDoneHtml;
+  if (id === 'move') h = `<p>The game saves by itself on this device every few seconds. Closing the page is fine.</p>
+  <div class="row"><div class="grow"><h3>Got a code?</h3><small>${st.deals < 1 ? 'Played before, for example in Safari? Paste your code to go on there. New here? Close this window.' : 'Loading a code replaces the progress on this device.'}</small><textarea id="cin" rows="2" placeholder="IRNG2…" aria-label="Paste your save code" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea><p class="note" id="cinfo" hidden></p></div><div class="acts"><button class="btn aqua" data-act="pastecode">Paste</button><button class="btn lime" data-act="loadcode">Load</button></div></div>
+  <div class="row"><div class="grow"><h3>Take your progress with you</h3><small>For another phone, a computer or the iPhone icon. Keep the code to yourself.</small><textarea id="cout" rows="2" readonly aria-label="Your save code"></textarea></div><button class="btn lime" data-act="copycode">Copy code</button></div>`;
   if (id === 'fs') {
-    const row = (n, t, d) => `<div class="row"><b class="stepn">${n}</b><div class="grow"><h3>${t}</h3><small>${d}</small></div></div>`;
-    h = IPHONE ? `<p>Apple doesn't let websites go full screen on iPhone. Start the game from an icon instead, then it fills the whole screen:</p>${FRAMED ? row('!', 'Open it in Safari first', 'morpixx.github.io/investor-rng') : ''}${row(1, 'Tap Share ' + SHARE, 'The square with the arrow. It can also be inside the menu next to the address.')}${row(2, 'Add to Home Screen', 'Scroll down in the list to find it.')}${row(3, 'Open the new icon', 'Turn the phone sideways for the best view.')}<p class="note">The icon has its own save, so the game starts from the beginning there.</p>`
+    const row = (n, t, d, x) => `<div class="row"><b class="stepn">${n}</b><div class="grow"><h3>${t}</h3><small>${d}</small></div>${x || ''}</div>`;
+    h = IPHONE ? `<p>Apple doesn't let websites go full screen on iPhone. Start the game from an icon instead, then it fills the whole screen:</p>${FRAMED ? row('!', 'Open it in Safari first', 'morpixx.github.io/investor-rng') : ''}${row(1, 'Copy your progress', 'The icon has its own save, so take your code with you.', '<button class="btn aqua" data-act="copycode">Copy code</button>')}${row(2, 'Tap Share ' + SHARE, 'The square with the arrow. It can also be inside the menu next to the address.')}${row(3, 'Add to Home Screen', 'Scroll down in the list to find it.')}${row(4, 'Open the new icon', 'Paste the code there and turn the phone sideways.')}`
       : `<p>This browser blocks full screen here.</p>${row(1, 'Open the game in its own tab', 'Chrome, Edge, Firefox or Safari on a computer, Android or iPad.')}${row(2, 'Press the full screen button again', 'Many in-app browsers block it.')}`;
     h += '<button class="btn lime" data-act="close">Back to the game</button>';
   }
   wb.innerHTML = h; wb.scrollTop = sc;
+  if (id === 'move' || id === 'fs') makeCode();
   const on = (sid, f) => { const el = $('#' + sid); if (el) el.onchange = e => f(e.target.value) };
-  on('sa', v => st.set.anim = +v); on('stime', v => { st.set.time = v; applySky() }); on('spv', v => st.set.preview = +v); on('sgfx', v => { st.set.gfx = v; setupPost(); applySky() });
+  on('sa', v => st.set.anim = +v); on('stime', v => { st.set.time = v; applySky() }); on('spv', v => st.set.preview = +v); on('sgfx', v => { st.set.gfx = v; st.set.gfxUser = true; setupPost(); applySky() });
   ['smus', 'ssfx'].forEach(sid => { const el = $('#' + sid); if (el) el.oninput = e => { st.set[sid === 'smus' ? 'mus' : 'sfx'] = e.target.value / 100; startMusic(); setVol() } });
   refreshCosts();
 }
+let codeNow = '', codeFor = null;
+function makeCode() { codeNow = ''; codeOut().then(c => { codeNow = c; const f = $('#cout'); if (f) f.value = c }) }
+function copyCode() {
+  const ok = () => { SFX.coin(); toast('Code copied', 'lime') }, old = () => { const f = document.createElement('textarea'); f.value = codeNow; f.style.cssText = 'position:fixed;left:0;top:0;opacity:0'; document.body.append(f); f.select(); f.setSelectionRange(0, codeNow.length); let y = false; try { y = document.execCommand('copy') } catch (e) { } f.remove(); y ? ok() : toast('Hold the code to copy it', 'pink') };
+  if (!codeNow) return; try { navigator.clipboard.writeText(codeNow).then(ok, old) } catch (e) { old() }
+}
+// first press shows what is inside the code, second press loads it
+async function loadCode(press) {
+  const f = $('#cin'), t = f && f.value.trim(); if (!t) { if (press) f?.focus(); return } const d = await codeIn(t), i = $('#cinfo'); if (!i) return; i.hidden = false;
+  if (!d) { codeFor = null; i.textContent = 'This code is not complete. Copy all of it and try again.'; if (press) SFX.no(); return }
+  if (press && codeFor === t) { takeSave(d); return } codeFor = t; i.textContent = `Found: $${fmt(d.cash || 0)}, ${Math.floor(d.deals || 0)} deals, IPO ${d.ipo || 0}. Press Load${press ? ' again' : ''} to go on with it.`;
+}
 $('#wb').addEventListener('click', e => {
-  const b = e.target.closest('[data-act]'); if (!b || b.disabled) return; const a = b.dataset.act;
+  const b = e.target.closest('[data-act]'); if (!b || b.disabled) return; const a = b.dataset.act; saveT = 9; // save right after every press
   if (a === 'up') buyUp(b.dataset.id); if (a === 'sup') buySup(b.dataset.id); if (a === 'use') useItem(b.dataset.id);
   if (a === 'best') { bestPlace(true); if (news && news.m !== 1) qProg('news', 1); SFX.coin(); toast('Best workers placed'); render('workers'); if (st.tut === 4) tutGo(5); if (st.tut === 8 && news && news.practice) { news = null; drawNews(); updNewsMarks(); tutGo(9) } }
   if (a === 'merge') { merge(b.dataset.k); render('workers') } if (a === 'sell') { sell(b.dataset.k); render('workers') }
@@ -217,7 +250,8 @@ $('#wb').addEventListener('click', e => {
   if (a === 'set') { st.set[b.dataset.k] = !st.set[b.dataset.k]; drawStatic(); render('settings') }
   if (a === 'asell') { const t = +b.dataset.t; st.autoSell[t] = !st.autoSell[t]; render('settings') }
   if (a === 'cheat') { const v = b.dataset.v; if (v === 'm') st.cash += 1e6; if (v === 'c') st.cl.g += 3; if (v === 'i') Object.keys(st.items).forEach(k => st.items[k]++); if (v === 'rush') st.boost.rush = 180; if (v === 'crash') crashT = 0; if (v === 'tax') taxT = 0; if (v === 'news') { if (news) news.left = 0; newsT = 0; if (st.tut < TDONE) { toast('Market news starts after the tutorial'); } } if (v === 'ipo') st.cash = Math.max(st.cash, ipoReq()); if (v === 'ny') { nyTest = 20; drawStage() } SFX.coin(); drawAll(); if (['crash', 'tax', 'news', 'rush', 'ny'].includes(v)) closePanel() }
-  if (a === 'reset') { if (!resetArm) { resetArm = true; render('settings'); return } resetArm = false; try { localStorage.removeItem(KEY) } catch (err) { } location.reload() }
+  if (a === 'reset') { if (!resetArm) { resetArm = true; render('settings'); return } resetArm = false; noSave = true; try { localStorage.removeItem(KEY); localStorage.removeItem(BAK) } catch (err) { } location.reload() }
+  if (a === 'gomove') openPanel('move'); if (a === 'copycode') copyCode(); if (a === 'pastecode') { const f = $('#cin'); navigator.clipboard?.readText ? navigator.clipboard.readText().then(t => { f.value = t.slice(0, 400000); loadCode(false) }, () => f.focus()) : f.focus() } if (a === 'loadcode') loadCode(true)
   if (a === 'buym') { const o = market[+b.dataset.i], c = +b.dataset.cost; if (st.cash < c || o.sold) return; st.cash -= c; o.sold = true; if (o.id === 'cg') st.cl.g++; else if (o.id.startsWith('c:')) st.charms.owned[o.id.slice(2)] = true; else if (o.id.startsWith('d:')) { st.decor[o.id.slice(2)] = true; buildDecor() } else st.items[o.id]++; SFX.coin(); drawAll(); render('market') }
   if (a === 'ipo') doIPO(); if (a === 'close') closePanel(); if (a === 'goitems') openPanel('items'); if (a === 'ride') rideSubway(b.dataset.id); if (a === 'floor') rideElevator(+b.dataset.f); if (a === 'goshares') { tab.up = 'shares'; openPanel('upgrades') }
   if (a === 'aura') { st.aura = st.aura === b.dataset.t ? '' : b.dataset.t; updAura(); render('index') }
