@@ -73,6 +73,15 @@ Most clips are retargeted from two CC0 packs by `tools/bake_clips.py`:
 
 The dance is our own and is built in `src/32-anim.js`. `tools/clips.json` has the baked clips as plain numbers for the Roblox version.
 
+## Everything for the Roblox version
+
+- [CLAUDE.md](CLAUDE.md): where an AI session starts
+- [docs/HANDOFF.md](docs/HANDOFF.md): state, rules, mechanics, scenes, plan (Ukrainian)
+- [docs/game-data.json](docs/game-data.json): every worker, chance, price, item, rival and recipe, exported from the running game
+- [docs/Investor_RNG_Spielkonzept.md](docs/Investor_RNG_Spielkonzept.md): the full design document (German)
+
+The 64 item icons are in `icons.webp`, built by `tools/icons/build.js`.
+
 ## Design for Roblox
 
 The browser version is about the mechanics. All wishes for the look of the Roblox version are in [docs/roblox-design.md](docs/roblox-design.md).

@@ -1,0 +1,2505 @@
+{
+ "_about": "Investor RNG, all tables exported from the running browser prototype, version 6e4bee2c. Formulas: src/10-state.js in the repository. pity: Epic every 50 deals (minus 3 per level), Legendary every 1000.",
+ "rarities": [
+  {
+   "tier": 1,
+   "name": "Common",
+   "color": "#9AA6B5",
+   "oneIn": null,
+   "note": "the rest"
+  },
+  {
+   "tier": 2,
+   "name": "Uncommon",
+   "color": "#45C25B",
+   "oneIn": 4
+  },
+  {
+   "tier": 3,
+   "name": "Rare",
+   "color": "#2E8BFF",
+   "oneIn": 16
+  },
+  {
+   "tier": 4,
+   "name": "Epic",
+   "color": "#A24CFF",
+   "oneIn": 150
+  },
+  {
+   "tier": 5,
+   "name": "Legendary",
+   "color": "#FFB000",
+   "oneIn": 3000
+  },
+  {
+   "tier": 6,
+   "name": "Mythic",
+   "color": "#FF3B6B",
+   "oneIn": 100000
+  },
+  {
+   "tier": 7,
+   "name": "Secret",
+   "color": "#2B2F3A",
+   "oneIn": 1500000
+  },
+  {
+   "tier": 8,
+   "name": "Divine",
+   "color": "#F2C200",
+   "oneIn": 20000000
+  },
+  {
+   "tier": 9,
+   "name": "Cosmic",
+   "color": "#5A3DFF",
+   "oneIn": 200000000
+  },
+  {
+   "tier": 10,
+   "name": "Eternal",
+   "color": "#8FA3C0",
+   "oneIn": 2000000000
+  },
+  {
+   "tier": 11,
+   "name": "???",
+   "color": "#FF2BD6",
+   "oneIn": 20000000000
+  }
+ ],
+ "workers": [
+  {
+   "id": 0,
+   "name": "Coffee Intern",
+   "ticker": "IR:COFE",
+   "tier": 1,
+   "rarity": "Common",
+   "incomePerSec": 1,
+   "sector": "Tech",
+   "look": "human"
+  },
+  {
+   "id": 1,
+   "name": "Mail Carrier",
+   "ticker": "IR:PSTM",
+   "tier": 1,
+   "rarity": "Common",
+   "incomePerSec": 1,
+   "sector": "Real estate",
+   "look": "cap"
+  },
+  {
+   "id": 2,
+   "name": "Janitor",
+   "ticker": "IR:MOPP",
+   "tier": 1,
+   "rarity": "Common",
+   "incomePerSec": 2,
+   "sector": "Energy",
+   "look": "human"
+  },
+  {
+   "id": 3,
+   "name": "Bank Teller",
+   "ticker": "IR:TELR",
+   "tier": 1,
+   "rarity": "Common",
+   "incomePerSec": 3,
+   "sector": "Finance",
+   "look": "human"
+  },
+  {
+   "id": 4,
+   "name": "Accountant",
+   "ticker": "IR:ACCT",
+   "tier": 2,
+   "rarity": "Uncommon",
+   "incomePerSec": 5,
+   "sector": "Finance",
+   "look": "glasses"
+  },
+  {
+   "id": 5,
+   "name": "Call Center Agent",
+   "ticker": "IR:CALL",
+   "tier": 2,
+   "rarity": "Uncommon",
+   "incomePerSec": 6,
+   "sector": "Tech",
+   "look": "headset"
+  },
+  {
+   "id": 6,
+   "name": "Warehouse Worker",
+   "ticker": "IR:BOXX",
+   "tier": 2,
+   "rarity": "Uncommon",
+   "incomePerSec": 8,
+   "sector": "Energy",
+   "look": "hardhat"
+  },
+  {
+   "id": 7,
+   "name": "Salesperson",
+   "ticker": "IR:SELL",
+   "tier": 2,
+   "rarity": "Uncommon",
+   "incomePerSec": 10,
+   "sector": "Leisure",
+   "look": "human"
+  },
+  {
+   "id": 8,
+   "name": "Hamster Trader",
+   "ticker": "IR:HMST",
+   "tier": 3,
+   "rarity": "Rare",
+   "incomePerSec": 25,
+   "sector": "Finance",
+   "look": "hamster"
+  },
+  {
+   "id": 9,
+   "name": "Spreadsheet Nerd",
+   "ticker": "IR:GRID",
+   "tier": 3,
+   "rarity": "Rare",
+   "incomePerSec": 30,
+   "sector": "Tech",
+   "look": "glasses"
+  },
+  {
+   "id": 10,
+   "name": "Influencer Parrot",
+   "ticker": "IR:PRRT",
+   "tier": 3,
+   "rarity": "Rare",
+   "incomePerSec": 40,
+   "sector": "Leisure",
+   "look": "parrot"
+  },
+  {
+   "id": 11,
+   "name": "Pizza Tycoon",
+   "ticker": "IR:PIZZ",
+   "tier": 3,
+   "rarity": "Rare",
+   "incomePerSec": 50,
+   "sector": "Leisure",
+   "look": "chef"
+  },
+  {
+   "id": 12,
+   "name": "Stockbroker",
+   "ticker": "IR:BRKR",
+   "tier": 4,
+   "rarity": "Epic",
+   "incomePerSec": 150,
+   "sector": "Finance",
+   "look": "human"
+  },
+  {
+   "id": 13,
+   "name": "Lawyer Fox",
+   "ticker": "IR:LAWF",
+   "tier": 4,
+   "rarity": "Epic",
+   "incomePerSec": 200,
+   "sector": "Real estate",
+   "look": "fox"
+  },
+  {
+   "id": 14,
+   "name": "Real Estate Agent",
+   "ticker": "IR:RLTR",
+   "tier": 4,
+   "rarity": "Epic",
+   "incomePerSec": 250,
+   "sector": "Real estate",
+   "look": "human"
+  },
+  {
+   "id": 15,
+   "name": "Startup Founder",
+   "ticker": "IR:IDEA",
+   "tier": 4,
+   "rarity": "Epic",
+   "incomePerSec": 300,
+   "sector": "Tech",
+   "look": "cap"
+  },
+  {
+   "id": 16,
+   "name": "Banker Cat",
+   "ticker": "IR:MEOW",
+   "tier": 5,
+   "rarity": "Legendary",
+   "incomePerSec": 3000,
+   "sector": "Finance",
+   "look": "cat"
+  },
+  {
+   "id": 17,
+   "name": "Hedge Fund Shark",
+   "ticker": "IR:SHRK",
+   "tier": 5,
+   "rarity": "Legendary",
+   "incomePerSec": 4000,
+   "sector": "Finance",
+   "look": "shark"
+  },
+  {
+   "id": 18,
+   "name": "Penguin Auditor",
+   "ticker": "IR:PNGU",
+   "tier": 5,
+   "rarity": "Legendary",
+   "incomePerSec": 5000,
+   "sector": "Energy",
+   "look": "penguin"
+  },
+  {
+   "id": 19,
+   "name": "Yacht Captain",
+   "ticker": "IR:YACH",
+   "tier": 5,
+   "rarity": "Legendary",
+   "incomePerSec": 6000,
+   "sector": "Leisure",
+   "look": "captain"
+  },
+  {
+   "id": 20,
+   "name": "Oil Baron",
+   "ticker": "IR:OILB",
+   "tier": 6,
+   "rarity": "Mythic",
+   "incomePerSec": 80000,
+   "sector": "Energy",
+   "look": "tophat"
+  },
+  {
+   "id": 21,
+   "name": "Tech Billionaire Bot",
+   "ticker": "IR:BOTS",
+   "tier": 6,
+   "rarity": "Mythic",
+   "incomePerSec": 120000,
+   "sector": "Tech",
+   "look": "robot"
+  },
+  {
+   "id": 22,
+   "name": "Gold Rush Grandpa",
+   "ticker": "IR:NUGG",
+   "tier": 6,
+   "rarity": "Mythic",
+   "incomePerSec": 160000,
+   "sector": "Real estate",
+   "look": "hardhat"
+  },
+  {
+   "id": 23,
+   "name": "Golden Bull",
+   "ticker": "IR:GBUL",
+   "tier": 7,
+   "rarity": "Secret",
+   "incomePerSec": 2000000,
+   "sector": "Finance",
+   "look": "bull"
+  },
+  {
+   "id": 24,
+   "name": "Bear Boss",
+   "ticker": "IR:BRBS",
+   "tier": 7,
+   "rarity": "Secret",
+   "incomePerSec": 2400000,
+   "sector": "Finance",
+   "look": "bear"
+  },
+  {
+   "id": 25,
+   "name": "The Whale",
+   "ticker": "IR:WHAL",
+   "tier": 7,
+   "rarity": "Secret",
+   "incomePerSec": 2800000,
+   "sector": "Leisure",
+   "look": "whale"
+  },
+  {
+   "id": 26,
+   "name": "The Insider",
+   "ticker": "IR:INSD",
+   "tier": 7,
+   "rarity": "Secret",
+   "incomePerSec": 3200000,
+   "sector": "Tech",
+   "look": "shades"
+  },
+  {
+   "id": 27,
+   "name": "Vault Golem",
+   "ticker": "IR:VLTG",
+   "tier": 7,
+   "rarity": "Secret",
+   "incomePerSec": 3600000,
+   "sector": "Real estate",
+   "look": "golem"
+  },
+  {
+   "id": 28,
+   "name": "Compound Interest Wizard",
+   "ticker": "IR:WZRD",
+   "tier": 7,
+   "rarity": "Secret",
+   "incomePerSec": 4000000,
+   "sector": "Energy",
+   "look": "wizard"
+  },
+  {
+   "id": 29,
+   "name": "Mercury, God of Trade",
+   "ticker": "IR:MRKR",
+   "tier": 8,
+   "rarity": "Divine",
+   "incomePerSec": 40000000,
+   "sector": "Finance",
+   "look": "winged"
+  },
+  {
+   "id": 30,
+   "name": "King Midas",
+   "ticker": "IR:MIDA",
+   "tier": 8,
+   "rarity": "Divine",
+   "incomePerSec": 50000000,
+   "sector": "Real estate",
+   "look": "crown"
+  },
+  {
+   "id": 31,
+   "name": "Golden Dragon",
+   "ticker": "IR:DRGN",
+   "tier": 8,
+   "rarity": "Divine",
+   "incomePerSec": 60000000,
+   "sector": "Energy",
+   "look": "dragon"
+  },
+  {
+   "id": 32,
+   "name": "Moon Property Shark",
+   "ticker": "IR:MOON",
+   "tier": 9,
+   "rarity": "Cosmic",
+   "incomePerSec": 800000000,
+   "sector": "Real estate",
+   "look": "astro"
+  },
+  {
+   "id": 33,
+   "name": "Planet Broker",
+   "ticker": "IR:ORBT",
+   "tier": 9,
+   "rarity": "Cosmic",
+   "incomePerSec": 1000000000,
+   "sector": "Tech",
+   "look": "astro"
+  },
+  {
+   "id": 34,
+   "name": "Black Hole Bank",
+   "ticker": "IR:HOLE",
+   "tier": 9,
+   "rarity": "Cosmic",
+   "incomePerSec": 1200000000,
+   "sector": "Finance",
+   "look": "void"
+  },
+  {
+   "id": 35,
+   "name": "The Invisible Hand",
+   "ticker": "IR:HAND",
+   "tier": 10,
+   "rarity": "Eternal",
+   "incomePerSec": 20000000000,
+   "sector": "Finance",
+   "look": "ghost"
+  },
+  {
+   "id": 36,
+   "name": "Time-Traveling Investor",
+   "ticker": "IR:TMTX",
+   "tier": 10,
+   "rarity": "Eternal",
+   "incomePerSec": 25000000000,
+   "sector": "Tech",
+   "look": "tophat"
+  },
+  {
+   "id": 37,
+   "name": "The Megacorp",
+   "ticker": "IR:MEGA",
+   "tier": 11,
+   "rarity": "???",
+   "incomePerSec": 500000000000,
+   "sector": "All",
+   "look": "mega"
+  },
+  {
+   "id": 38,
+   "name": "Christmas Elf Accountant",
+   "ticker": "IR:ELFA",
+   "tier": 5,
+   "rarity": "Legendary",
+   "incomePerSec": 5500,
+   "sector": "Leisure",
+   "look": "elf",
+   "onlyInMonth": 12
+  },
+  {
+   "id": 39,
+   "name": "Vampire Banker",
+   "ticker": "IR:VAMP",
+   "tier": 6,
+   "rarity": "Mythic",
+   "incomePerSec": 140000,
+   "sector": "Finance",
+   "look": "vampire",
+   "onlyInMonth": 10
+  },
+  {
+   "id": 40,
+   "name": "Easter Bunny Broker",
+   "ticker": "IR:BUNY",
+   "tier": 5,
+   "rarity": "Legendary",
+   "incomePerSec": 5200,
+   "sector": "Finance",
+   "look": "bunny",
+   "onlyInMonth": 4
+  },
+  {
+   "id": 41,
+   "name": "Surf Investor",
+   "ticker": "IR:SURF",
+   "tier": 6,
+   "rarity": "Mythic",
+   "incomePerSec": 130000,
+   "sector": "Leisure",
+   "look": "surfer",
+   "onlyInMonth": 7
+  },
+  {
+   "id": 42,
+   "name": "Podcast Parrot",
+   "ticker": "IR:PODC",
+   "tier": 4,
+   "rarity": "Epic",
+   "incomePerSec": 450,
+   "sector": "Leisure",
+   "look": "parrot",
+   "fusionOnly": true
+  },
+  {
+   "id": 43,
+   "name": "Pizza Drone",
+   "ticker": "IR:PZDR",
+   "tier": 4,
+   "rarity": "Epic",
+   "incomePerSec": 700,
+   "sector": "Tech",
+   "look": "robot",
+   "fusionOnly": true
+  },
+  {
+   "id": 44,
+   "name": "Landlord Fox",
+   "ticker": "IR:RENT",
+   "tier": 5,
+   "rarity": "Legendary",
+   "incomePerSec": 3500,
+   "sector": "Real estate",
+   "look": "fox",
+   "fusionOnly": true
+  },
+  {
+   "id": 45,
+   "name": "Hamster Banker",
+   "ticker": "IR:HBNK",
+   "tier": 5,
+   "rarity": "Legendary",
+   "incomePerSec": 12000,
+   "sector": "Finance",
+   "look": "hamster",
+   "fusionOnly": true
+  },
+  {
+   "id": 46,
+   "name": "Court Shark",
+   "ticker": "IR:LAWS",
+   "tier": 6,
+   "rarity": "Mythic",
+   "incomePerSec": 90000,
+   "sector": "Finance",
+   "look": "shark",
+   "fusionOnly": true
+  },
+  {
+   "id": 47,
+   "name": "Oil Admiral",
+   "ticker": "IR:NAVY",
+   "tier": 6,
+   "rarity": "Mythic",
+   "incomePerSec": 220000,
+   "sector": "Energy",
+   "look": "captain",
+   "fusionOnly": true
+  },
+  {
+   "id": 48,
+   "name": "Treasure Golem",
+   "ticker": "IR:TRSR",
+   "tier": 7,
+   "rarity": "Secret",
+   "incomePerSec": 7000000,
+   "sector": "Real estate",
+   "look": "golem",
+   "fusionOnly": true
+  },
+  {
+   "id": 49,
+   "name": "Market Mech",
+   "ticker": "IR:MECH",
+   "tier": 7,
+   "rarity": "Secret",
+   "incomePerSec": 9000000,
+   "sector": "Tech",
+   "look": "robot",
+   "fusionOnly": true
+  },
+  {
+   "id": 50,
+   "name": "Dragon Hamster",
+   "ticker": "IR:HMDR",
+   "tier": 8,
+   "rarity": "Divine",
+   "incomePerSec": 220000000,
+   "sector": "Energy",
+   "look": "hamster",
+   "fusionOnly": true
+  }
+ ],
+ "fusionRecipes": [
+  {
+   "result": "Podcast Parrot",
+   "resultId": 42,
+   "ingredients": [
+    "Coffee Intern",
+    "Call Center Agent",
+    "Influencer Parrot"
+   ],
+   "ingredientIds": [
+    0,
+    5,
+    10
+   ],
+   "hint": "Fresh coffee, a headset and a beak"
+  },
+  {
+   "result": "Pizza Drone",
+   "resultId": 43,
+   "ingredients": [
+    "Mail Carrier",
+    "Spreadsheet Nerd",
+    "Pizza Tycoon"
+   ],
+   "ingredientIds": [
+    1,
+    9,
+    11
+   ],
+   "hint": "Somebody delivers, somebody codes, somebody bakes"
+  },
+  {
+   "result": "Landlord Fox",
+   "resultId": 44,
+   "ingredients": [
+    "Salesperson",
+    "Lawyer Fox",
+    "Real Estate Agent"
+   ],
+   "ingredientIds": [
+    7,
+    13,
+    14
+   ],
+   "hint": "A good talker, a clever lawyer and a house key"
+  },
+  {
+   "result": "Hamster Banker",
+   "resultId": 45,
+   "ingredients": [
+    "Hamster Trader",
+    "Stockbroker",
+    "Banker Cat"
+   ],
+   "ingredientIds": [
+    8,
+    12,
+    16
+   ],
+   "hint": "Something small that trades, a broker and a purr"
+  },
+  {
+   "result": "Court Shark",
+   "resultId": 46,
+   "ingredients": [
+    "Lawyer Fox",
+    "Hedge Fund Shark",
+    "Penguin Auditor"
+   ],
+   "ingredientIds": [
+    13,
+    17,
+    18
+   ],
+   "hint": "A lawyer, sharp teeth and a man in black and white"
+  },
+  {
+   "result": "Oil Admiral",
+   "resultId": 47,
+   "ingredients": [
+    "Warehouse Worker",
+    "Yacht Captain",
+    "Oil Baron"
+   ],
+   "ingredientIds": [
+    6,
+    19,
+    20
+   ],
+   "hint": "Heavy boxes, a ship and a lot of oil"
+  },
+  {
+   "result": "Treasure Golem",
+   "resultId": 48,
+   "ingredients": [
+    "Janitor",
+    "Gold Rush Grandpa",
+    "Vault Golem"
+   ],
+   "ingredientIds": [
+    2,
+    22,
+    27
+   ],
+   "hint": "One cleans, one digs, one guards"
+  },
+  {
+   "result": "Market Mech",
+   "resultId": 49,
+   "ingredients": [
+    "Tech Billionaire Bot",
+    "Golden Bull",
+    "Bear Boss"
+   ],
+   "ingredientIds": [
+    21,
+    23,
+    24
+   ],
+   "hint": "Two old rivals climb into one machine"
+  },
+  {
+   "result": "Dragon Hamster",
+   "resultId": 50,
+   "ingredients": [
+    "Hamster Trader",
+    "King Midas",
+    "Golden Dragon"
+   ],
+   "ingredientIds": [
+    8,
+    30,
+    31
+   ],
+   "hint": "Something tiny between a king and a fire"
+  }
+ ],
+ "mutations": [
+  {
+   "name": "Gold",
+   "incomeFactor": 2,
+   "chance": 0.02
+  },
+  {
+   "name": "Diamond",
+   "incomeFactor": 5,
+   "chance": 0.002
+  },
+  {
+   "name": "Rainbow",
+   "incomeFactor": 10,
+   "chance": 0.0002
+  }
+ ],
+ "starIncomeFactor": 4,
+ "maxStars": 3,
+ "clovers": [
+  {
+   "id": "g",
+   "name": "Green clover",
+   "color": "#3FB523",
+   "luckFactor": 250,
+   "alwaysAtLeast": "Epic"
+  },
+  {
+   "id": "o",
+   "name": "Golden clover",
+   "color": "#E0A000",
+   "luckFactor": 5000,
+   "alwaysAtLeast": "Legendary"
+  },
+  {
+   "id": "d",
+   "name": "Diamond clover",
+   "color": "#22B0E0",
+   "luckFactor": 100000,
+   "alwaysAtLeast": "Mythic"
+  },
+  {
+   "id": "m",
+   "name": "Mythical clover",
+   "color": "#FF2338",
+   "luckFactor": 1000000,
+   "alwaysAtLeast": "Secret"
+  }
+ ],
+ "cloverChancePerMinutePerDeskWorker": {
+  "1": [
+   0.0005,
+   5e-05,
+   5e-06,
+   5e-07
+  ],
+  "2": [
+   0.001,
+   0.0001,
+   1e-05,
+   1e-06
+  ],
+  "3": [
+   0.002,
+   0.0002,
+   2e-05,
+   2e-06
+  ],
+  "4": [
+   0.004,
+   0.0004,
+   4e-05,
+   4e-06
+  ],
+  "5": [
+   0.007,
+   0.0007,
+   7.000000000000001e-05,
+   7e-06
+  ],
+  "6": [
+   0.015,
+   0.0015,
+   0.00015,
+   1.4999999999999999e-05
+  ],
+  "7": [
+   0.025,
+   0.0025,
+   0.00025,
+   2.5e-05
+  ],
+  "8": [
+   0.04,
+   0.004,
+   0.0004,
+   4e-05
+  ],
+  "9": [
+   0.06,
+   0.006,
+   0.0006,
+   5.9999999999999995e-05
+  ],
+  "10": [
+   0.09,
+   0.009,
+   0.0009,
+   8.999999999999999e-05
+  ],
+  "11": [
+   0.12,
+   0.012,
+   0.0012,
+   0.00011999999999999999
+  ]
+ },
+ "briefcases": [
+  {
+   "name": "Leather",
+   "fromIPO": 0,
+   "baseLuck": 1,
+   "luckCap": 10
+  },
+  {
+   "name": "Aluminium",
+   "fromIPO": 1,
+   "baseLuck": 1.5,
+   "luckCap": 25
+  },
+  {
+   "name": "Gold",
+   "fromIPO": 3,
+   "baseLuck": 2,
+   "luckCap": 100
+  },
+  {
+   "name": "Diamond",
+   "fromIPO": 6,
+   "baseLuck": 3,
+   "luckCap": 300
+  },
+  {
+   "name": "Wall Street",
+   "fromIPO": 10,
+   "baseLuck": 5,
+   "luckCap": 1000
+  }
+ ],
+ "moneyUpgrades": [
+  {
+   "id": "auto",
+   "name": "Auto-Invest",
+   "max": 1,
+   "basePrice": 1000,
+   "factor": 1,
+   "textAtLevel0": "Your team invests by itself"
+  },
+  {
+   "id": "luck",
+   "name": "Luck",
+   "max": 50,
+   "basePrice": 100,
+   "factor": 1.37,
+   "textAtLevel0": "Rarer workers · now +0%"
+  },
+  {
+   "id": "speed",
+   "name": "Deal speed",
+   "max": 20,
+   "basePrice": 150,
+   "factor": 1.85,
+   "textAtLevel0": "Faster deals · now 1.50 s"
+  },
+  {
+   "id": "desks",
+   "name": "Desks",
+   "max": "building capacity - ready desks, see formulas",
+   "basePrice": 300,
+   "factor": 1.3,
+   "factorUntilLevel": 30,
+   "factorAfter": 1.06,
+   "textAtLevel0": "More workers earn"
+  },
+  {
+   "id": "multi",
+   "name": "Multi-Deal",
+   "max": 4,
+   "basePrice": 3000000,
+   "factor": 6,
+   "textAtLevel0": "More workers per deal · now ×1"
+  },
+  {
+   "id": "pity",
+   "name": "Guarantee",
+   "max": 10,
+   "basePrice": 1000,
+   "factor": 2.2,
+   "textAtLevel0": "Epic at least every 50 deals"
+  },
+  {
+   "id": "item",
+   "name": "Item chance",
+   "max": 15,
+   "basePrice": 5000,
+   "factor": 2,
+   "textAtLevel0": "Bonus item chance · now 4.0%"
+  },
+  {
+   "id": "off",
+   "name": "Offline time",
+   "max": 8,
+   "basePrice": 1000,
+   "factor": 3,
+   "textAtLevel0": "Earn while away · up to 2 h"
+  }
+ ],
+ "shareUpgrades": [
+  {
+   "id": "inc",
+   "name": "Income multiplier",
+   "max": 50,
+   "basePrice": 1,
+   "factor": 1.3,
+   "textAtLevel0": "More money · now +0%"
+  },
+  {
+   "id": "clover",
+   "name": "Clover finder",
+   "max": 20,
+   "basePrice": 5,
+   "factor": 1.5,
+   "textAtLevel0": "More clovers · now +0%"
+  },
+  {
+   "id": "mut",
+   "name": "Mutation chance",
+   "max": 20,
+   "basePrice": 3,
+   "factor": 1.4,
+   "textAtLevel0": "More Gold, Diamond, Rainbow · now +0%"
+  },
+  {
+   "id": "start",
+   "name": "Start capital",
+   "max": 10,
+   "basePrice": 2,
+   "factor": 1.6,
+   "textAtLevel0": "Start every IPO with $0"
+  }
+ ],
+ "moneyUpgradePriceFactorPerIPO": 18,
+ "ipoGoal": {
+  "first": 2500000000,
+  "factor": 18
+ },
+ "desks": {
+  "lobby": 12,
+  "perUpperFloor": 8,
+  "readyPerUpperFloor": 4,
+  "readyAtStart": 5,
+  "upperFloorsByIPO": [
+   0,
+   1,
+   2,
+   3,
+   4,
+   5,
+   7,
+   8,
+   9,
+   10,
+   12,
+   13
+  ],
+  "upperFloorsMax": 24
+ },
+ "offices": [
+  "Brooklyn · Garage",
+  "Brooklyn · Pizzeria Office",
+  "Brooklyn · Loft",
+  "Midtown · Office Floor",
+  "Midtown · Green Tower",
+  "Midtown · Art Deco",
+  "Midtown · Glass Tower",
+  "Midtown · Neon Tower",
+  "Midtown · Twist Tower",
+  "Midtown · Black Tower",
+  "Wall Street · HQ"
+ ],
+ "items": {
+  "lucky": {
+   "name": "Lucky Deal",
+   "effect": "Your next deal gets ×10 luck (within the cap)",
+   "dropWeight": 25
+  },
+  "coffee": {
+   "name": "Coffee",
+   "effect": "Double income for 2 min",
+   "dropWeight": 20
+  },
+  "tax": {
+   "name": "Tax Refund",
+   "effect": "Get 10 min of income right now",
+   "dropWeight": 20
+  },
+  "energy": {
+   "name": "Energy Drink",
+   "effect": "Deals twice as fast for 5 min",
+   "dropWeight": 10
+  },
+  "potion": {
+   "name": "Luck Potion",
+   "effect": "×2 luck for 10 min",
+   "dropWeight": 10
+  },
+  "insider": {
+   "name": "Insider Tip",
+   "effect": "Shows the next market news 1 min early",
+   "dropWeight": 5
+  },
+  "umbrella": {
+   "name": "Bailout Umbrella",
+   "effect": "Blocks bad market news for 15 min",
+   "dropWeight": 4
+  },
+  "paint": {
+   "name": "Gold Paint",
+   "effect": "Turns one worker gold (×2)",
+   "dropWeight": 3.5
+  },
+  "dust": {
+   "name": "Diamond Dust",
+   "effect": "Turns one worker diamond (×5)",
+   "dropWeight": 1.5
+  },
+  "star": {
+   "name": "Server Luck Star",
+   "effect": "×2 luck for everyone on the server for 5 min",
+   "dropWeight": 0.8
+  },
+  "rainbow": {
+   "name": "Rainbow Spray",
+   "effect": "Turns one worker rainbow (×10)",
+   "dropWeight": 0.2
+  }
+ },
+ "charms": {
+  "horseshoe": [
+   "Horseshoe",
+   "+10% luck",
+   {
+    "luck": 0.1
+   }
+  ],
+  "cat": [
+   "Lucky Cat",
+   "+10% income",
+   {
+    "inc": 0.1
+   }
+  ],
+  "coin": [
+   "Lucky Coin",
+   "+25% luck",
+   {
+    "luck": 0.25
+   }
+  ],
+  "watch": [
+   "Golden Watch",
+   "+15% deal speed",
+   {
+    "speed": 0.15
+   }
+  ]
+ },
+ "decor": {
+  "aquarium": [
+   "Aquarium",
+   "+3% income",
+   0.03
+  ],
+  "cooler": [
+   "Golden Water Cooler",
+   "+5% income",
+   0.05
+  ],
+  "bull": [
+   "Bull Statue",
+   "+10% income",
+   0.1
+  ]
+ },
+ "workerAbilities": {
+  "13": [
+   "Free deal",
+   "5% chance that a deal makes the next one ready right away"
+  ],
+  "25": [
+   "Big splash",
+   "+10% income for every Leisure worker at a desk"
+  ],
+  "28": [
+   "Compound interest",
+   "+10% offline income"
+  ],
+  "30": [
+   "Golden touch",
+   "+1% Gold chance on every deal"
+  ],
+  "35": [
+   "Invisible hand",
+   "Your desks ignore bad market news"
+  ]
+ },
+ "sectors": [
+  "Tech",
+  "Finance",
+  "Energy",
+  "Real estate",
+  "Leisure"
+ ],
+ "news": [
+  {
+   "text": "Tech boom! Tech workers earn ×3",
+   "target": "Tech",
+   "factor": 3,
+   "seconds": 180,
+   "weight": 15
+  },
+  {
+   "text": "Rate cut! Finance earns ×2",
+   "target": "Finance",
+   "factor": 2,
+   "seconds": 300,
+   "weight": 15
+  },
+  {
+   "text": "Housing rally! Real estate earns ×2",
+   "target": "Real estate",
+   "factor": 2,
+   "seconds": 300,
+   "weight": 15
+  },
+  {
+   "text": "Holiday season! Leisure earns ×3",
+   "target": "Leisure",
+   "factor": 3,
+   "seconds": 180,
+   "weight": 15
+  },
+  {
+   "text": "Bull market! Everyone earns ×1.5",
+   "target": "*",
+   "factor": 1.5,
+   "seconds": 180,
+   "weight": 10
+  },
+  {
+   "text": "Job fair! Luck ×2 for everyone",
+   "target": "luck",
+   "factor": 2,
+   "seconds": 180,
+   "weight": 10
+  },
+  {
+   "text": "Gold rush! Gold chance ×2",
+   "target": "gold",
+   "factor": 2,
+   "seconds": 300,
+   "weight": 5
+  },
+  {
+   "text": "Energy crisis! Energy earns ×0.5",
+   "target": "Energy",
+   "factor": 0.5,
+   "seconds": 180,
+   "weight": 10
+  },
+  {
+   "text": "Bear market! Everyone earns ×0.75",
+   "target": "*",
+   "factor": 0.75,
+   "seconds": 120,
+   "weight": 5
+  }
+ ],
+ "marketShop": [
+  {
+   "id": "coffee",
+   "weight": 20,
+   "priceInSecondsOfIncome": 120
+  },
+  {
+   "id": "potion",
+   "weight": 18,
+   "priceInSecondsOfIncome": 600
+  },
+  {
+   "id": "energy",
+   "weight": 15,
+   "priceInSecondsOfIncome": 300
+  },
+  {
+   "id": "tax",
+   "weight": 15,
+   "priceInSecondsOfIncome": 500
+  },
+  {
+   "id": "umbrella",
+   "weight": 10,
+   "priceInSecondsOfIncome": 600
+  },
+  {
+   "id": "paint",
+   "weight": 8,
+   "priceInSecondsOfIncome": 1800
+  },
+  {
+   "id": "dust",
+   "weight": 5,
+   "priceInSecondsOfIncome": 7200
+  },
+  {
+   "id": "c:cat",
+   "weight": 3,
+   "priceInSecondsOfIncome": 3600
+  },
+  {
+   "id": "c:watch",
+   "weight": 2,
+   "priceInSecondsOfIncome": 3600
+  },
+  {
+   "id": "d:aquarium",
+   "weight": 1.5,
+   "priceInSecondsOfIncome": 3600
+  },
+  {
+   "id": "c:coin",
+   "weight": 1,
+   "priceInSecondsOfIncome": 14400
+  },
+  {
+   "id": "d:cooler",
+   "weight": 1,
+   "priceInSecondsOfIncome": 7200
+  },
+  {
+   "id": "d:bull",
+   "weight": 0.4,
+   "priceInSecondsOfIncome": 28800
+  },
+  {
+   "id": "cg",
+   "weight": 0.1,
+   "priceInSecondsOfIncome": 3600
+  }
+ ],
+ "dailyRewards": [
+  [
+   "5 Lucky Deals",
+   {
+    "lucky": 5
+   }
+  ],
+  [
+   "3 Coffee and 1 Tax Refund",
+   {
+    "coffee": 3,
+    "tax": 1
+   }
+  ],
+  [
+   "1 Green clover",
+   {
+    "cg": 1
+   }
+  ],
+  [
+   "2 Luck Potions",
+   {
+    "potion": 2
+   }
+  ],
+  [
+   "2 Green clovers",
+   {
+    "cg": 2
+   }
+  ],
+  [
+   "1 Gold Paint",
+   {
+    "paint": 1
+   }
+  ],
+  [
+   "1 Golden clover",
+   {
+    "co": 1
+   }
+  ]
+ ],
+ "questPool": [
+  {
+   "id": "deals",
+   "text": "Make 500 deals",
+   "goal": 500,
+   "reward": {
+    "lucky": 2
+   }
+  },
+  {
+   "id": "epic",
+   "text": "Hire 3 Epic or better",
+   "goal": 3,
+   "reward": {
+    "potion": 1
+   }
+  },
+  {
+   "id": "legend",
+   "text": "Hire 1 Legendary or better",
+   "goal": 1,
+   "reward": {
+    "potion": 1
+   }
+  },
+  {
+   "id": "earn",
+   "text": "Earn 30 minutes of your income",
+   "goal": 1,
+   "reward": {
+    "tax": 1
+   }
+  },
+  {
+   "id": "news",
+   "text": "React to market news with Place best",
+   "goal": 1,
+   "reward": {
+    "coffee": 2
+   }
+  },
+  {
+   "id": "merge",
+   "text": "Merge once",
+   "goal": 1,
+   "reward": {
+    "paint": 1
+   }
+  },
+  {
+   "id": "ups",
+   "text": "Buy 5 upgrades",
+   "goal": 5,
+   "reward": {
+    "energy": 1
+   }
+  },
+  {
+   "id": "clover",
+   "text": "Use 1 clover",
+   "goal": 1,
+   "reward": {
+    "lucky": 3
+   }
+  }
+ ],
+ "achievements": [
+  {
+   "id": "boss",
+   "title": "New Boss",
+   "text": "Finish the tutorial",
+   "reward": {
+    "charm": "horseshoe"
+   },
+   "rewardText": "Horseshoe charm"
+  },
+  {
+   "id": "busy",
+   "title": "Busy Bee",
+   "text": "Make 1,000 deals",
+   "reward": {
+    "lucky": 3
+   },
+   "rewardText": "3 Lucky Deals"
+  },
+  {
+   "id": "machine",
+   "title": "Deal Machine",
+   "text": "Make 100,000 deals",
+   "reward": {
+    "charm": "watch"
+   },
+   "rewardText": "Golden Watch charm"
+  },
+  {
+   "id": "legend",
+   "title": "Deal Legend",
+   "text": "Make 1,000,000 deals",
+   "reward": {
+    "co": 1
+   },
+   "rewardText": "1 Golden clover"
+  },
+  {
+   "id": "purple",
+   "title": "Purple Moment",
+   "text": "Hire your first Epic",
+   "reward": {
+    "coffee": 3
+   },
+   "rewardText": "3 Coffee"
+  },
+  {
+   "id": "goldie",
+   "title": "Golden Touch",
+   "text": "Hire your first Legendary",
+   "reward": {
+    "energy": 2
+   },
+   "rewardText": "2 Energy Drinks"
+  },
+  {
+   "id": "myth",
+   "title": "Myth Hunter",
+   "text": "Hire your first Mythic",
+   "reward": {
+    "potion": 2
+   },
+   "rewardText": "2 Luck Potions"
+  },
+  {
+   "id": "agent",
+   "title": "Secret Agent",
+   "text": "Hire your first Secret",
+   "reward": {
+    "charm": "coin"
+   },
+   "rewardText": "Lucky Coin charm"
+  },
+  {
+   "id": "demi",
+   "title": "Demigod",
+   "text": "Hire your first Divine",
+   "reward": {
+    "dust": 1
+   },
+   "rewardText": "1 Diamond Dust"
+  },
+  {
+   "id": "astro",
+   "title": "Astronaut",
+   "text": "Hire your first Cosmic",
+   "reward": {
+    "rainbow": 1
+   },
+   "rewardText": "1 Rainbow Spray"
+  },
+  {
+   "id": "eternal",
+   "title": "Immortal",
+   "text": "Hire your first Eternal",
+   "reward": {},
+   "rewardText": "Golden aura"
+  },
+  {
+   "id": "mega",
+   "title": "Megacorp Boss",
+   "text": "Hire The Megacorp",
+   "reward": {},
+   "rewardText": "Rainbow aura and the statue"
+  },
+  {
+   "id": "ipo1",
+   "title": "Rookie Trader",
+   "text": "Finish your first IPO",
+   "reward": {
+    "tax": 3
+   },
+   "rewardText": "3 Tax Refunds"
+  },
+  {
+   "id": "ipo10",
+   "title": "Market Pro",
+   "text": "Finish 10 IPOs",
+   "reward": {
+    "decor": "bull"
+   },
+   "rewardText": "Bull Statue"
+  },
+  {
+   "id": "coll50",
+   "title": "Collector",
+   "text": "Find half of the index",
+   "reward": {
+    "decor": "aquarium"
+   },
+   "rewardText": "Aquarium"
+  },
+  {
+   "id": "coll",
+   "title": "Complete",
+   "text": "Find every worker in the index",
+   "reward": {},
+   "rewardText": "Collector aura"
+  },
+  {
+   "id": "lucky",
+   "title": "Lucky Duck",
+   "text": "Find your first Diamond clover",
+   "reward": {
+    "co": 1
+   },
+   "rewardText": "1 Golden clover"
+  },
+  {
+   "id": "rainbow",
+   "title": "Rainbow Kid",
+   "text": "Get your first Rainbow worker",
+   "reward": {
+    "rainbow": 1
+   },
+   "rewardText": "1 Rainbow Spray"
+  },
+  {
+   "id": "tow20",
+   "title": "Tower Climber",
+   "text": "Beat floor 20 of the Rival Tower",
+   "reward": {
+    "potion": 2
+   },
+   "rewardText": "2 Luck Potions"
+  },
+  {
+   "id": "tow100",
+   "title": "King of the Tower",
+   "text": "Beat all 100 floors of the Rival Tower",
+   "reward": {
+    "rainbow": 1
+   },
+   "rewardText": "1 Rainbow Spray"
+  },
+  {
+   "id": "end30",
+   "title": "Never Ending",
+   "text": "Beat wave 30 in Endless",
+   "reward": {
+    "dust": 1
+   },
+   "rewardText": "1 Diamond Dust"
+  },
+  {
+   "id": "fus1",
+   "title": "Mad Scientist",
+   "text": "Find your first fusion",
+   "reward": {
+    "potion": 1
+   },
+   "rewardText": "1 Luck Potion"
+  },
+  {
+   "id": "fusall",
+   "title": "Professor",
+   "text": "Find every fusion recipe",
+   "reward": {
+    "rainbow": 1
+   },
+   "rewardText": "1 Rainbow Spray"
+  },
+  {
+   "id": "hr500",
+   "title": "Head of HR",
+   "text": "Recruiters make 500 deals",
+   "reward": {
+    "lucky": 3
+   },
+   "rewardText": "3 Lucky Deals"
+  },
+  {
+   "id": "hold1",
+   "title": "Tycoon",
+   "text": "Found your first holding",
+   "reward": {
+    "co": 1
+   },
+   "rewardText": "1 Golden clover"
+  },
+  {
+   "id": "mil",
+   "title": "Millionaire",
+   "text": "Earn $1M in total",
+   "reward": {
+    "tax": 3
+   },
+   "rewardText": "3 Tax Refunds"
+  },
+  {
+   "id": "bil",
+   "title": "Billionaire",
+   "text": "Earn $1B in total",
+   "reward": {
+    "decor": "cooler"
+   },
+   "rewardText": "Golden Water Cooler"
+  },
+  {
+   "id": "tril",
+   "title": "Trillionaire",
+   "text": "Earn $1T in total",
+   "reward": {
+    "cd": 1
+   },
+   "rewardText": "1 Diamond clover"
+  }
+ ],
+ "robuxProducts": [
+  {
+   "id": "mega",
+   "name": "Mega-Deal ×10",
+   "effect": "Every deal brings 10 workers (replaces Multi-Deal)",
+   "robux": 600,
+   "kind": "pass"
+  },
+  {
+   "id": "vip",
+   "name": "VIP",
+   "effect": "Income ×1.5, VIP tag, VIP lounge on the plaza",
+   "robux": 133,
+   "kind": "pass"
+  },
+  {
+   "id": "luck15",
+   "name": "Luck ×1.5",
+   "effect": "Permanent ×1.5 luck (within the cap)",
+   "robux": 133,
+   "kind": "pass"
+  },
+  {
+   "id": "cash2",
+   "name": "2× Cash",
+   "effect": "Permanent double income",
+   "robux": 100,
+   "kind": "pass"
+  },
+  {
+   "id": "charm",
+   "name": "+1 Charm slot",
+   "effect": "A third slot for charms",
+   "robux": 66,
+   "kind": "pass"
+  },
+  {
+   "id": "desks5",
+   "name": "+5 Desks",
+   "effect": "Every office starts with 10 desks instead of 5",
+   "robux": 66,
+   "kind": "pass"
+  },
+  {
+   "id": "amerge",
+   "name": "Auto Merge",
+   "effect": "Merges three of a kind for you (locked workers excluded)",
+   "robux": 50,
+   "kind": "pass"
+  },
+  {
+   "id": "off2",
+   "name": "Offline ×2",
+   "effect": "Offline income at 100% instead of 50%",
+   "robux": 50,
+   "kind": "pass"
+  },
+  {
+   "id": "fast",
+   "name": "Fast Deals",
+   "effect": "Wait between deals −30%",
+   "robux": 33,
+   "kind": "pass"
+  },
+  {
+   "id": "hr2",
+   "name": "+2 Recruiter tables",
+   "effect": "Two more recruiters in the HR department (from IPO 1)",
+   "robux": 83,
+   "kind": "pass"
+  },
+  {
+   "id": "ipass",
+   "name": "Invest Pass Premium",
+   "effect": "Second reward row of the Invest Pass, for this season (28 days)",
+   "robux": 100,
+   "kind": "pass"
+  },
+  {
+   "id": "starter",
+   "name": "Starter Pack",
+   "effect": "Lucky Cat charm (+10% income), 3 Luck Potions, 5 Coffee and the Founder title. Once, no timer",
+   "robux": 33,
+   "kind": "once"
+  },
+  {
+   "id": "potion15",
+   "name": "Luck Potion",
+   "effect": "×2 luck for 15 min",
+   "robux": 16,
+   "kind": "dp"
+  },
+  {
+   "id": "sl2",
+   "name": "Server Luck ×2",
+   "effect": "×2 luck for everyone on the server for 15 min",
+   "robux": 33,
+   "kind": "dp"
+  },
+  {
+   "id": "sl5",
+   "name": "Server Luck ×5",
+   "effect": "×5 luck for everyone on the server for 30 min",
+   "robux": 133,
+   "kind": "dp"
+  },
+  {
+   "id": "cashS",
+   "name": "Cash Pack S",
+   "effect": "30 min of your income",
+   "robux": 16,
+   "kind": "dp"
+  },
+  {
+   "id": "cashM",
+   "name": "Cash Pack M",
+   "effect": "2 h of your income",
+   "robux": 50,
+   "kind": "dp"
+  },
+  {
+   "id": "cashL",
+   "name": "Cash Pack L",
+   "effect": "8 h of your income",
+   "robux": 133,
+   "kind": "dp"
+  }
+ ],
+ "tower": {
+  "floors": 100,
+  "endlessAfterFloor": 20,
+  "sectorBeats": {
+   "Tech": "Finance",
+   "Finance": "Real estate",
+   "Real estate": "Leisure",
+   "Leisure": "Energy",
+   "Energy": "Tech"
+  },
+  "sectorSkills": {
+   "Tech": "Hacks: the next attack is weaker",
+   "Finance": "Perfect hits hit harder",
+   "Real estate": "Builds a shield",
+   "Leisure": "Heals the team",
+   "Energy": "Fills ALL IN faster",
+   "All": "Strong against everyone"
+  },
+  "rivals": [
+   {
+    "i": 0,
+    "name": "Penny Pincher",
+    "sector": "Finance",
+    "says": "You want MY pennies?"
+   },
+   {
+    "i": 1,
+    "name": "Landlord Larry",
+    "sector": "Real estate",
+    "says": "Your rent just went up."
+   },
+   {
+    "i": 2,
+    "name": "Spam Caller Sam",
+    "sector": "Tech",
+    "says": "We tried to reach you!"
+   },
+   {
+    "i": 3,
+    "name": "Captain Overdraft",
+    "sector": "Leisure",
+    "says": "My yacht is on credit."
+   },
+   {
+    "i": 4,
+    "name": "The Loan Shark",
+    "sector": "Finance",
+    "says": "Interest is 900 percent."
+   },
+   {
+    "i": 5,
+    "name": "Gas Pump Gus",
+    "sector": "Energy",
+    "says": "Prices only go up!"
+   },
+   {
+    "i": 6,
+    "name": "Pop-up King",
+    "sector": "Tech",
+    "says": "Click here to lose!"
+   },
+   {
+    "i": 7,
+    "name": "Timeshare Tina",
+    "sector": "Leisure",
+    "says": "Only 90 easy payments!"
+   },
+   {
+    "i": 8,
+    "name": "Brick Baroness",
+    "sector": "Real estate",
+    "says": "I own this street."
+   },
+   {
+    "i": 9,
+    "name": "The Big Bear",
+    "sector": "Finance",
+    "says": "The market is falling."
+   },
+   {
+    "i": 10,
+    "name": "Flip the Coin Guy",
+    "sector": "Tech",
+    "says": "To the moon, bro!"
+   },
+   {
+    "i": 11,
+    "name": "Windfall Wilma",
+    "sector": "Energy",
+    "says": "You feel that breeze?"
+   },
+   {
+    "i": 12,
+    "name": "Fat Cat",
+    "sector": "Leisure",
+    "says": "I always land on my feet."
+   },
+   {
+    "i": 13,
+    "name": "Skyscraper Sid",
+    "sector": "Real estate",
+    "says": "I am the building."
+   },
+   {
+    "i": 14,
+    "name": "Robo Trader 9000",
+    "sector": "Tech",
+    "says": "PROFIT. PROFIT. PROFIT."
+   },
+   {
+    "i": 15,
+    "name": "Baron Blackout",
+    "sector": "Energy",
+    "says": "Lights out for you."
+   },
+   {
+    "i": 16,
+    "name": "Island Collector",
+    "sector": "Leisure",
+    "says": "I buy one per week."
+   },
+   {
+    "i": 17,
+    "name": "Count Compound",
+    "sector": "Finance",
+    "says": "I grow every second."
+   },
+   {
+    "i": 18,
+    "name": "The Auditor",
+    "sector": "Energy",
+    "says": "Show me your papers."
+   },
+   {
+    "i": 19,
+    "name": "The Chairman",
+    "sector": "Finance",
+    "says": "So you made it to the top."
+   },
+   {
+    "i": 20,
+    "name": "Warren Buffay",
+    "sector": "Finance",
+    "says": "First lunch, then your money."
+   },
+   {
+    "i": 21,
+    "name": "Bill Gaits",
+    "sector": "Tech",
+    "says": "Did you try to restart?"
+   },
+   {
+    "i": 22,
+    "name": "Mark Zuckerbot",
+    "sector": "Leisure",
+    "says": "I am a normal human. Hello."
+   },
+   {
+    "i": 23,
+    "name": "Jeff Bezoz",
+    "sector": "Real estate",
+    "says": "Your defeat arrives tomorrow."
+   },
+   {
+    "i": 24,
+    "name": "Elom Nusk",
+    "sector": "Energy",
+    "says": "Buy the tower? I bought Mars."
+   },
+   {
+    "i": 25,
+    "name": "Richard Bransom",
+    "sector": "Leisure",
+    "says": "Fun first. Then I win."
+   },
+   {
+    "i": 26,
+    "name": "Steve Jabs",
+    "sector": "Tech",
+    "says": "One more thing: you lose."
+   },
+   {
+    "i": 27,
+    "name": "Rocky Feller",
+    "sector": "Energy",
+    "says": "I built half of New York."
+   },
+   {
+    "i": 28,
+    "name": "Jensen Huge",
+    "sector": "Tech",
+    "says": "The more you fight, the more I earn."
+   }
+  ],
+  "legendFloors": {
+   "30": 25,
+   "40": 26,
+   "50": 27,
+   "60": 20,
+   "70": 21,
+   "75": 28,
+   "80": 22,
+   "90": 23,
+   "100": 24
+  },
+  "rivalPowerSamples": [
+   [
+    1,
+    40
+   ],
+   [
+    5,
+    70
+   ],
+   [
+    10,
+    124
+   ],
+   [
+    20,
+    386
+   ],
+   [
+    50,
+    2777
+   ],
+   [
+    75,
+    14383
+   ],
+   [
+    100,
+    74494
+   ]
+  ]
+ },
+ "coaches": [
+  {
+   "id": "kevin",
+   "name": "Coach Kevin",
+   "tier": 1,
+   "incomeBonus": 0.1,
+   "priceSecondsOfIncome": 2400,
+   "priceMinPartOfIPOGoal": 0.0004,
+   "says": "One more deal! One more!",
+   "look": {
+    "look": "human",
+    "fit": "tee",
+    "shirt": "#E8432F",
+    "pants": "#22252E",
+    "hair": "buzz",
+    "hairc": 0,
+    "skin": "#F2C08B",
+    "shoes": "#FFFFFF"
+   }
+  },
+  {
+   "id": "patty",
+   "name": "Pep Talk Patty",
+   "tier": 2,
+   "incomeBonus": 0.15,
+   "priceSecondsOfIncome": 4800,
+   "priceMinPartOfIPOGoal": 0.002,
+   "says": "You are all winners!",
+   "look": {
+    "look": "cap",
+    "capc": 16732043,
+    "girl": 1,
+    "fit": "polo",
+    "shirt": "#45C25B",
+    "pants": "#FFFFFF",
+    "hair": "pony",
+    "hairc": 4,
+    "skin": "#C68642",
+    "shoes": "#FF4F8B"
+   }
+  },
+  {
+   "id": "sensei",
+   "name": "Sensei Savings",
+   "tier": 3,
+   "incomeBonus": 0.2,
+   "priceSecondsOfIncome": 9000,
+   "priceMinPartOfIPOGoal": 0.01,
+   "says": "Breathe in. Buy low.",
+   "look": {
+    "look": "human",
+    "fit": "suit",
+    "shirt": "#FFFFFF",
+    "tie": "#1B1F2B",
+    "pants": "#FFFFFF",
+    "hair": "bun",
+    "hairc": 7,
+    "skin": "#E8B27A",
+    "shoes": "#8A5A2B"
+   }
+  },
+  {
+   "id": "ninja",
+   "name": "Negotiation Ninja",
+   "tier": 4,
+   "incomeBonus": 0.3,
+   "priceSecondsOfIncome": 18000,
+   "priceMinPartOfIPOGoal": 0.04,
+   "says": "You did not see this offer.",
+   "look": {
+    "look": "human",
+    "fit": "hoodie",
+    "shirt": "#23222E",
+    "pants": "#23222E",
+    "hair": "none",
+    "skin": "#F2C08B",
+    "shoes": "#1B1B22"
+   }
+  },
+  {
+   "id": "hunter",
+   "name": "The Headhunter",
+   "tier": 5,
+   "incomeBonus": 0.45,
+   "priceSecondsOfIncome": 36000,
+   "priceMinPartOfIPOGoal": 0.15,
+   "says": "I only bring you the best.",
+   "look": {
+    "look": "shades",
+    "fit": "suit",
+    "shirt": "#7A4A24",
+    "tie": "#FFC928",
+    "pants": "#3A2618",
+    "hair": "side",
+    "hairc": 1,
+    "skin": "#8D5524"
+   }
+  },
+  {
+   "id": "general",
+   "name": "General Growth",
+   "tier": 6,
+   "incomeBonus": 0.65,
+   "priceSecondsOfIncome": 72000,
+   "priceMinPartOfIPOGoal": 0.4,
+   "says": "Forward! Upward!",
+   "look": {
+    "look": "captain",
+    "fit": "suit",
+    "shirt": "#2F5B3A",
+    "tie": "#FFC928",
+    "pants": "#22402A",
+    "hair": "short",
+    "hairc": 7,
+    "skin": "#F2C08B"
+   }
+  },
+  {
+   "id": "x",
+   "name": "Coach X",
+   "tier": 7,
+   "incomeBonus": 1,
+   "priceSecondsOfIncome": 172800,
+   "priceMinPartOfIPOGoal": 1,
+   "says": "Nobody can know I was here.",
+   "look": {
+    "look": "human",
+    "fit": "suit",
+    "shirt": "#14121F",
+    "tie": "#22FFB0",
+    "pants": "#14121F",
+    "hair": "none",
+    "skin": "#2B2F3A"
+   }
+  }
+ ],
+ "coachBus": {
+  "everySec": 600,
+  "chance": 0.05,
+  "staysSec": 300,
+  "goods": {
+   "cg": [
+    "Green clover",
+    "×250 luck for one deal, always Epic or better",
+    3600,
+    0.002
+   ],
+   "co": [
+    "Golden clover",
+    "×5,000 luck for one deal, always Legendary or better",
+    36000,
+    0.15
+   ],
+   "cd": [
+    "Diamond clover",
+    "×100,000 luck for one deal, always Mythic or better",
+    144000,
+    1,
+    40
+   ],
+   "rainbow": [
+    "Rainbow Spray",
+    "Turns one worker rainbow (×10)",
+    43200,
+    0.2,
+    40
+   ],
+   "star": [
+    "Server Luck Star",
+    "×2 luck for everyone on the server for 5 min",
+    7200,
+    0.01,
+    20
+   ]
+  }
+ },
+ "recruiters": {
+  "everySec": 10,
+  "ownLuckByTier": [
+   0,
+   1,
+   1.3,
+   1.7,
+   2.3,
+   3,
+   5,
+   8,
+   12,
+   18,
+   30,
+   50
+  ],
+  "tablesOpenAtIPO": [
+   1,
+   3,
+   6,
+   9
+  ]
+ },
+ "investPass": {
+  "days": 28,
+  "levels": 30,
+  "xpPerLevel": 500,
+  "rewards": [
+   {
+    "level": 1,
+    "free": {
+     "coffee": 2
+    },
+    "premium": {
+     "tt": "Pass Holder"
+    }
+   },
+   {
+    "level": 2,
+    "free": {
+     "energy": 1
+    },
+    "premium": {
+     "tax": 2
+    }
+   },
+   {
+    "level": 3,
+    "free": {
+     "tax": 1
+    },
+    "premium": {
+     "energy": 2
+    }
+   },
+   {
+    "level": 4,
+    "free": {
+     "lucky": 2
+    },
+    "premium": {
+     "potion": 1
+    }
+   },
+   {
+    "level": 5,
+    "free": {
+     "paint": 1
+    },
+    "premium": {
+     "paint": 2
+    }
+   },
+   {
+    "level": 6,
+    "free": {
+     "energy": 1
+    },
+    "premium": {
+     "tax": 2
+    }
+   },
+   {
+    "level": 7,
+    "free": {
+     "tax": 1
+    },
+    "premium": {
+     "energy": 2
+    }
+   },
+   {
+    "level": 8,
+    "free": {
+     "lucky": 2
+    },
+    "premium": {
+     "potion": 1
+    }
+   },
+   {
+    "level": 9,
+    "free": {
+     "coffee": 2
+    },
+    "premium": {
+     "lucky": 3
+    }
+   },
+   {
+    "level": 10,
+    "free": {
+     "cg": 1
+    },
+    "premium": {
+     "dust": 1
+    }
+   },
+   {
+    "level": 11,
+    "free": {
+     "tax": 1
+    },
+    "premium": {
+     "energy": 2
+    }
+   },
+   {
+    "level": 12,
+    "free": {
+     "lucky": 2
+    },
+    "premium": {
+     "potion": 1
+    }
+   },
+   {
+    "level": 13,
+    "free": {
+     "coffee": 2
+    },
+    "premium": {
+     "lucky": 3
+    }
+   },
+   {
+    "level": 14,
+    "free": {
+     "energy": 1
+    },
+    "premium": {
+     "tax": 2
+    }
+   },
+   {
+    "level": 15,
+    "free": {
+     "dust": 1
+    },
+    "premium": {
+     "paint": 2,
+     "tt": "Dealmaker"
+    }
+   },
+   {
+    "level": 16,
+    "free": {
+     "lucky": 2
+    },
+    "premium": {
+     "potion": 1
+    }
+   },
+   {
+    "level": 17,
+    "free": {
+     "coffee": 2
+    },
+    "premium": {
+     "lucky": 3
+    }
+   },
+   {
+    "level": 18,
+    "free": {
+     "energy": 1
+    },
+    "premium": {
+     "tax": 2
+    }
+   },
+   {
+    "level": 19,
+    "free": {
+     "tax": 1
+    },
+    "premium": {
+     "energy": 2
+    }
+   },
+   {
+    "level": 20,
+    "free": {
+     "cg": 2
+    },
+    "premium": {
+     "dust": 2
+    }
+   },
+   {
+    "level": 21,
+    "free": {
+     "coffee": 2
+    },
+    "premium": {
+     "lucky": 3
+    }
+   },
+   {
+    "level": 22,
+    "free": {
+     "energy": 1
+    },
+    "premium": {
+     "tax": 2
+    }
+   },
+   {
+    "level": 23,
+    "free": {
+     "tax": 1
+    },
+    "premium": {
+     "energy": 2
+    }
+   },
+   {
+    "level": 24,
+    "free": {
+     "lucky": 2
+    },
+    "premium": {
+     "potion": 1
+    }
+   },
+   {
+    "level": 25,
+    "free": {
+     "star": 1
+    },
+    "premium": {
+     "rainbow": 1
+    }
+   },
+   {
+    "level": 26,
+    "free": {
+     "energy": 1
+    },
+    "premium": {
+     "tax": 2
+    }
+   },
+   {
+    "level": 27,
+    "free": {
+     "tax": 1
+    },
+    "premium": {
+     "energy": 2
+    }
+   },
+   {
+    "level": 28,
+    "free": {
+     "lucky": 2
+    },
+    "premium": {
+     "potion": 1
+    }
+   },
+   {
+    "level": 29,
+    "free": {
+     "coffee": 2
+    },
+    "premium": {
+     "lucky": 3
+    }
+   },
+   {
+    "level": 30,
+    "free": {
+     "co": 1,
+     "tt": "Season Finisher"
+    },
+    "premium": {
+     "rainbow": 1,
+     "tt": "Wall Street Legend"
+    }
+   }
+  ]
+ },
+ "holding": {
+  "fromIPO": 10,
+  "incomeFactorEach": 3,
+  "luckPlusEach": 0.5
+ },
+ "takeover": {
+  "fromIPO": 2,
+  "successChance": 0.55
+ }
+}
