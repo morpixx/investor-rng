@@ -35,7 +35,7 @@ function buildWorld() {
   PLOT_X.forEach(cx => { if (cx === -15) { PLOTS.push(myPlot = { cx, cz: PLOT_Z, rot: 1, owner: 'You', ipo: 0, me: true }); return } const b = BOTS[bi++]; PLOTS.push({ cx, cz: PLOT_Z, rot: 1, owner: b[0], ipo: b[1], bot: b }) });
   PLOTS.forEach(p => buildPlot(p));
   B.done(S);
-  buildCars(); buildWalkers(); buildBirds(); buildSky(); buildNightLights();
+  buildCars(); buildWalkers(); buildPlayers(); buildBirds(); buildSky(); buildNightLights();
 }
 
 /* ---------- plaza ---------- */
@@ -52,7 +52,7 @@ function buildExchange(B) {
   // ticker band on the entablature
   tickerTex = new T.CanvasTexture(document.createElement('canvas')); tickerMat = new T.MeshBasicMaterial({ map: tickerTex, toneMapped: false });
   const tk = mesh(new T.PlaneGeometry(22, 1), tickerMat, 17.06, 11.2, 0, S, { noCast: true }); tk.rotation.y = -Math.PI / 2; updTicker();
-  const sg = mesh(new T.PlaneGeometry(9, 1.5), new T.MeshStandardMaterial({ map: signTex('THE EXCHANGE', '#0B3A66', '#FFD24A', 768, 128, '900 76px Overpass, Arial'), roughness: .4 }), 17.15, 13.1, 0, S, { noCast: true }); sg.rotation.y = -Math.PI / 2;
+  const sg = mesh(new T.PlaneGeometry(9, 1.5), signMat(signTex('THE EXCHANGE', '#0B3A66', '#FFD24A', 768, 128, '900 76px Overpass, Arial')), 17.15, 13.1, 0, S, { noCast: true }); sg.rotation.y = -Math.PI / 2;
   // IPO bell on the top step
   bellG = new T.Group(); bellG.position.set(BELL.x, .22, BELL.z); bellG.rotation.y = Math.PI / 2; S.add(bellG); part(2.6, .5, 1.4, mar2, 0, 0, 0, bellG); collide(BELL.x - .8, BELL.x + .8, -1.4, 1.4, 0, .72);
   const wood = mat(0x8A6A20, { roughness: .5 }); part(.16, 3, .16, wood, 0, 0, -1, bellG); part(.16, 3, .16, wood, 0, 0, 1, bellG); part(.2, .2, 2.3, wood, 0, 3, 0, bellG);
@@ -104,14 +104,14 @@ function buildStatue() {
   INTER.push({ x: -3, z: 2.6, r: 2.2, label: 'Read the plaque', act: () => toast(st.best >= 11 ? 'This statue celebrates you: the first to find The Megacorp.' : 'This statue waits for the first boss who finds the ??? worker.', 'g') });
   updStatue();
 }
-function updStatue() { if (!statueG || statueG.userData.done || st.best < 11) return; statueG.userData.done = true; const av = makeAvatar({ shirt: '#FFC928', mat: mat(0xFFC928, { metalness: .9, roughness: .25 }), look: 'crown' }); av.g.position.set(0, 1.9, 0); av.ra.rotation.x = -2.6; statueG.add(av.g); statueG.userData.plaque.material.map = signTex('YOU', '#2B2F3A', '#FFD24A', 512, 128); statueG.userData.plaque.material.needsUpdate = true }
+function updStatue() { if (!statueG || statueG.userData.done || st.best < 11) return; statueG.userData.done = true; const av = makeAvatar({ shirt: '#FFC928', mat: mat(0xFFC928, { metalness: .9, roughness: .25 }), look: 'crown' }); av.g.position.set(0, 1.9, 0); sampleClip(CLIP.cheer, .75, av.A.out); applyPose(av, av.A.out); statueG.add(av.g); statueG.userData.plaque.material.map = signTex('YOU', '#2B2F3A', '#FFD24A', 512, 128); statueG.userData.plaque.material.needsUpdate = true }
 function buildHotDog(B) {
   const x = 7, z = 17; const g = new T.Group(); g.position.set(x, .22, z); g.rotation.y = Math.PI; S.add(g);
   part(2.8, 1.2, 1.4, mat(0xF4F6F8), 0, .35, 0, g); part(2.84, .34, 1.44, mat(0xE8432F), 0, 1.2, 0, g); part(2.9, .12, 1.5, mat(0xC0C8D0, { metalness: .6, roughness: .3 }), 0, 1.54, 0, g);
   [[-1.1, -.55], [1.1, -.55], [-1.1, .55], [1.1, .55]].forEach(([a, b]) => { const w = mesh(geoCyl(.24, .24, .16, 14), mat(0x222222), a, .24, b, g); w.rotation.x = Math.PI / 2 });
   mesh(geoCyl(.05, .05, 2.4, 8), mat(0x999999), 0, 2.8, 0, g);
   const um = new T.ConeGeometry(2.1, .9, 16, 1, true); const umb = mesh(um, new T.MeshStandardMaterial({ map: ctex(256, 64, (c) => { for (let i = 0; i < 8; i++) { c.fillStyle = i % 2 ? '#FFD24A' : '#FF4F8B'; c.fillRect(i * 32, 0, 32, 64) } }), side: T.DoubleSide, roughness: .6 }), 0, 4.2, 0, g);
-  const v = makeAvatar({ shirt: '#FFFFFF', look: 'chef', skin: '#C68642', tie: '#E8432F' }); v.g.position.set(0, 0, -1.4); g.add(v.g); walkers.push({ av: v, still: true });
+  const v = makeAvatar({ shirt: '#E8432F', look: 'chef', fit: 'apron', hair: 'curly', hairc: HAIRC[0], skin: '#C68642', tie: '#E8432F' }); v.g.position.set(0, 0, -1.4); g.add(v.g); walkers.push({ av: v, still: true, hail: true });
   const s = tagSprite("Hugo's Hot Dogs & Deals", '#FF4F8B', 4.6); s.position.set(x, 5.6, z); S.add(s);
   collide(x - 1.5, x + 1.5, z - 1.7, z + .8, 0, 1.6);
   INTER.push({ x, z: z - 2.4, r: 3, label: "Hugo's Hot Dogs & Deals", act: () => openPanel('market') });
@@ -166,8 +166,8 @@ function buildChristmas(B) {
   [[3.4, 3, 2.2], [2.7, 2.8, 4.2], [2, 2.6, 6.1], [1.2, 2.2, 7.8]].forEach(([r, h, y]) => B.add(new T.ConeGeometry(r, h, 10), gr, x, y + h / 2, z));
   const cols = [0xFF4F8B, 0xFFD24A, 0x22D3FF, 0x7EE33E]; for (let i = 0; i < 26; i++) { const a = i * 2.4, y = 2.6 + (i / 26) * 6.5, rr2 = 3.2 * (1 - (y - 2.2) / 7.8) + .2; const m = mat(cols[i % 4], { emissive: cols[i % 4], emissiveIntensity: 1.6 }); B.add(new T.SphereGeometry(.16, 8, 6), m, x + Math.cos(a) * rr2, y, z + Math.sin(a) * rr2) }
   B.add(new T.OctahedronGeometry(.6), mat(0xFFE066, { emissive: 0xFFD24A, emissiveIntensity: 2 }), x, 10.6, z);
-  collide(x - 1.2, x + 1.2, z - 1.2, z + 1.2, 0, 9);
-  for (let i = 0; i < 2; i++) { const av = makeAvatar({ shirt: i ? '#FF4F8B' : '#22D3FF', look: 'human', skin: SKINS[i + 2] }); S.add(av.g); walkers.push({ av, skate: { cx: x, cz: z, r: 4.6 + i * .9, a: i * 3, v: .55 - i * .1 } }) }
+  collide(x - 1.2, x + 1.2, z - 1.2, z + 1.2, 0, 9); collide(x - 2.6, x + 2.6, z - 2.6, z + 2.6, 2.4, 6.5, true);
+  for (let i = 0; i < 2; i++) { const av = makeAvatar(townie(i + 7)); S.add(av.g); walkers.push({ av, skate: { cx: x, cz: z, r: 4.6 + i * .9, a: i * 3, v: .55 - i * .1 } }) }
 }
 
 /* ---------- plots: yard in front (local z 0..-10), a 22 x 22 office behind it (local z -10..-32) ---------- */
@@ -196,7 +196,7 @@ function buildPlot(p) {
   yardInto(B, p); buildShell(B, p, p.ipo, false); B.done(p.g);
   const s = tagSprite(p.owner + (p.ipo ? ' · IPO ' + p.ipo : ''), ['#0EA5E0', '#7EE33E', '#FFB800'][dist], 4.2); const [x, z] = toW(p, 0, -10); s.position.set(x, 11 + floorsFor(p.ipo) * 3.6, z); S.add(s);
   // other offices have a few workers and their lights on
-  const dB = new Batch(), wood = mat(0x8F5E3C, { roughness: .6 }); for (let i = 0; i < 4; i++) { const x = -6 + i * 4; dB.box(3, 1.36, 1.3, wood, x, .26, -17.6); const av = workerAvatar(keyOf(pick(CORE.filter(u => u.t <= 2 + p.ipo)).id, 0, 0)); av.g.position.set(x, .2, -19); p.g.add(av.g); walkers.push({ av, sit: true, w: toW(p, x, -19) }) } dB.done(p.g);
+  const dB = new Batch(), wood = mat(0x8F5E3C, { roughness: .6 }); for (let i = 0; i < 4; i++) { const x = -6 + i * 4; dB.box(3, .12, 1.3, wood, x, 1.2, -17.6); [-1.35, 1.35].forEach(q => dB.box(.12, .95, 1.1, wood, x + q, .26, -17.6)); dB.box(1.1, .7, .07, mat(0x1E2433, { roughness: .4 }), x, 1.52, -17.3); dB.box(1, .14, 1, mat(0x2E3A4E), x, .56, -18.65); dB.box(1, 1, .13, mat(0x2E3A4E), x, .8, -19.15); const av = workerAvatar(keyOf(pick(CORE.filter(u => u.t <= 2 + p.ipo)).id, 0, 0)); av.g.position.set(x, .26, -18.6); p.g.add(av.g); walkers.push({ av, sit: true, w: toW(p, x, -19) }) } dB.done(p.g);
 }
 const floorsFor = ipo => [0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 12][Math.min(ipo, 10)];
 const FLOOR_H = 3.6, SHELL_H = 9;
@@ -255,7 +255,7 @@ function buildShell(B, p, ipo, isMe) {
   colL(p, -11, 11, -32, -31.3, 0, top, true); colL(p, -11, -10.3, -32, -10, 0, top, true); colL(p, 10.3, 11, -32, -10, 0, top, true);
   colL(p, -11, -8, -10.7, -10, 0, top, true); colL(p, 8, 11, -10.7, -10, 0, top, true); colL(p, -8, 8, -10.7, -10, 7, top, true); colL(p, -11, 11, -32, -10, H, isMe ? H + .6 : top, true);
   const name = isMe ? BNAMES[Math.min(ipo, 10)] : (p.owner.split('_')[0].replace(/[^A-Za-z]/g, '').slice(0, 12).toUpperCase() || 'OFFICE');
-  const sg = new T.Mesh(new T.PlaneGeometry(8, 1.8), new T.MeshStandardMaterial({ map: signTex(name, sp.sign, sp.gold ? '#FFD24A' : '#fff'), roughness: .4 })); sg.position.set(0, 8, -9.98); par.add(sg);
+  const sg = new T.Mesh(new T.PlaneGeometry(8, 1.8), signMat(signTex(name, sp.sign, sp.gold ? '#FFD24A' : '#fff'))); sg.position.set(0, 8, -9.98); par.add(sg);
   // warm light spills out of the open door at night
   const spl = new T.Mesh(PLANE_FLAT(16, 9), spillMat); spl.position.set(0, .3, -5.6); spl.renderOrder = 2; par.add(spl);
   if (isMe) { FB.forEach((b, i) => b && b.done(flG[i])); RB.done(roofG) }
@@ -285,7 +285,7 @@ function buildInterior(y) {
   if (y.wall) { const w = mat(y.wall, { roughness: .8 }), sk = y.gold || y.trimGold ? gold : mat(0x8F5E3C, { roughness: .6 }); IB.box(20.4, 8.2, .1, w, 0, .26, -31.2, { sharp: true }); IB.box(.1, 8.2, 20.6, w, -10.2, .26, -21, { sharp: true }); IB.box(.1, 8.2, 20.6, w, 10.2, .26, -21, { sharp: true }); IB.box(20.4, .5, .14, sk, 0, .26, -31.1, { sharp: true }); IB.box(.14, .5, 20.6, sk, -10.1, .26, -21, { sharp: true }); IB.box(.14, .5, 20.6, sk, 10.1, .26, -21, { sharp: true }); if (y.gold || y.trimGold) { IB.box(20.4, .2, .14, gold, 0, 7.8, -31.1, { sharp: true }); IB.box(.14, .2, 20.6, gold, -10.1, 7.8, -21, { sharp: true }); IB.box(.14, .2, 20.6, gold, 10.1, 7.8, -21, { sharp: true }) } }
   if (y.garage) { // a real garage: boxes, tires, a workbench, an oil stain
     const card = mat(0xC9955B, { roughness: .9 }); [[-8.6, -30.2, 0], [-7.4, -30.3, 0], [-8.1, -30.1, 1.1], [8.6, -29.8, 0]].forEach(([x, z, yy]) => IB.box(1.1, 1.1, 1.1, card, x, .26 + yy, z));
-    [0, .42, .84].forEach(h => IB.add(geoCyl(.55, .55, .4, 18), mat(0x1C1C1C, { roughness: .9 }), 8.7, .46 + h, -12.4));
+    [0, .4, .8].forEach((h, i) => { const t = new T.TorusGeometry(.44, .2, 10, 22); t.rotateX(Math.PI / 2); IB.add(t, mat(0x3A3F49, { roughness: .95 }), 8.7 + (i % 2) * .08, .47 + h, -12.4); IB.add(geoCyl(.3, .3, .22, 14), mat(0xAEB6C2, { metalness: .5, roughness: .4 }), 8.7 + (i % 2) * .08, .47 + h, -12.4) });
     IB.box(4, .2, 1.2, mat(0x6E4A2E), 6.5, 1.3, -30.4); IB.box(.15, 1.3, 1, mat(0x555B66), 4.7, .26, -30.4); IB.box(.15, 1.3, 1, mat(0x555B66), 8.3, .26, -30.4);
     const st2 = mesh(new T.CircleGeometry(1.4, 24), new T.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: .25, depthWrite: false }), -4, .27, -15.8, bldG, { noCast: true }); st2.rotation.x = -Math.PI / 2;
     const sg = mesh(new T.PlaneGeometry(6, 1.6), new T.MeshStandardMaterial({ map: signTex('GARAGE INC.', '#8A5A2B', '#FFF3C4'), roughness: .7 }), 0, 6, -31.25, bldG, { noCast: true });
@@ -329,31 +329,59 @@ const ELEV = { x: 9.9, z: -15.2 }; // the elevator door on the right wall, the s
 // desk i: the first 12 are in the lobby, then 8 on each floor going up
 function slotOf(i) { if (i < LOBBY_DESKS) return { fl: 0, x: DESK_X[i % 4], z: DESK_Z[i >> 2] }; const j = i - LOBBY_DESKS; return { fl: 1 + Math.floor(j / PER_FLOOR), x: DESK_X[j % 4], z: UP_DZ[(j % PER_FLOOR) >> 2] } }
 function floorDesks(f) { const a = f ? LOBBY_DESKS + (f - 1) * PER_FLOOR : 0, tot = f ? PER_FLOOR : LOBBY_DESKS, n = deskN(); return { a, tot, own: clamp(n - a, 0, tot), used: clamp(Math.min(st.desks.length, n) - a, 0, tot) } }
+/* one work place, merged into a few meshes: desk with drawers, screens that face the worker, keyboard, mouse, mug, papers, swivel chair */
+let scrT = null, scrB = null; const DESKC = {};
+function screenTex() {
+  if (scrT) return scrT; scrT = ctex(256, 160, g => {
+    g.fillStyle = '#0B1B33'; g.fillRect(0, 0, 256, 160); g.fillStyle = '#12305A'; g.fillRect(0, 0, 256, 20); g.fillStyle = '#7EE33E'; g.fillRect(8, 6, 60, 8); g.fillStyle = '#3B6A92'; for (let i = 0; i < 4; i++) g.fillRect(12, 40 + i * 28, 232, 1);
+    let v = 118; for (let i = 0; i < 19; i++) { const n = clamp(v + rnd(-20, 14), 34, 138), up = n < v; g.fillStyle = up ? '#4BE07A' : '#FF5B6E'; g.fillRect(14 + i * 12, Math.min(v, n), 7, Math.max(4, Math.abs(v - n))); g.fillRect(17 + i * 12, Math.min(v, n) - 6, 1.5, Math.abs(v - n) + 12); v = n }
+    g.strokeStyle = '#22D3FF'; g.lineWidth = 3; g.beginPath(); g.moveTo(14, 126); g.bezierCurveTo(80, 120, 130, 80, 242, 44); g.stroke()
+  }); return scrT;
+}
+function deskMesh(g, y, i, wood, chair) {
+  const key = ostage(st.ipo) + '|' + i % 4, wh = mat(0xF4F6F8, { roughness: .4 }), dk = mat(0x1E2433, { roughness: .4 }), gy = mat(0xAEB8C4, { metalness: .5, roughness: .35 }), old = y.garage;
+  if (!DESKC[key]) {
+    const h = new T.Group(), p = (w, hh, d, m, x, yy, z, r) => part(w, hh, d, m, x, yy, z, h, { r: r === undefined ? .03 : r });
+    p(3, .12, 1.4, wood, 0, .94, 0, .05); if (old) [[-1.35, -.55], [1.35, -.55], [-1.35, .55], [1.35, .55]].forEach(([a, c]) => p(.13, .95, .13, wood, a, 0, c)); else { p(.1, .95, 1.26, wood, -1.42, 0, 0); p(.78, .95, 1.26, wood, 1.08, 0, 0); [.08, .38, .68].forEach(q => { p(.66, .24, .04, gy, 1.08, q, -.65); p(.22, .04, .05, dk, 1.08, q + .11, -.68) }); p(2.2, .5, .06, wood, -.3, .4, .58) }
+    const mon = (x, ry) => { const m = new T.Group(); m.position.set(x, 1.06, .3); m.rotation.y = ry; h.add(m); part(.5, .04, .3, dk, 0, 0, 0, m, { r: .015 }); part(.09, .3, .07, dk, 0, .02, .04, m, { r: .02 }); part(.98, .6, .07, dk, 0, .2, 0, m, { r: .03 }); const s = mesh(new T.PlaneGeometry(.9, .52), scrB || (scrB = new T.MeshBasicMaterial({ map: screenTex(), toneMapped: false })), 0, .5, -.042, m, { noCast: true }); s.rotation.y = Math.PI; part(.16, .16, .02, mat(0x7EE33E, { emissive: 0x7EE33E, emissiveIntensity: .7 }), 0, .42, .037, m, { r: .008 }) };
+    if (y.dual) { mon(-.88, .42); mon(.88, -.42) } else mon(.82, -.4);
+    p(.86, .035, .3, dk, 0, 1.06, -.36, .015); p(.78, .02, .06, wh, 0, 1.09, -.29, .008); p(.78, .02, .06, wh, 0, 1.09, -.36, .008); p(.6, .02, .06, wh, 0, 1.09, -.43, .008); p(.13, .06, .2, wh, -.62, 1.06, -.36, .025);
+    if (i % 4 !== 2) { const c = mesh(geoCyl(.1, .08, .18, 12), mat([0xFF4F8B, 0x0EA5E0, 0xFFB000, 0x45C25B][i % 4], { roughness: .3 }), -.98, 1.15, -.34, h); mesh(geoCyl(.085, .085, .01, 12), mat(0x5A3418), -.98, 1.24, -.34, h) }
+    if (i % 2) { p(.42, .05, .5, wh, .98, 1.06, -.36, .01); p(.4, .04, .48, mat(0xFFE7A8), 1, 1.11, -.34, .01) } else { p(.26, .2, .26, mat(0x9A6A44), y.dual ? 0 : -1.1, 1.06, .42, .04); mesh(new T.IcosahedronGeometry(.2, 1), mat(0x55C24A, { roughness: .8, flatShading: true }), y.dual ? 0 : -1.1, 1.38, .42, h) }
+    // chair: five-star base, seat, back, arm rests
+    const c = new T.Group(); c.position.set(0, 0, -1.08); h.add(c); if (old) { part(1, .1, .95, wood, 0, .33, 0, c, { r: .03 }); [[-.42, -.4], [.42, -.4], [-.42, .4], [.42, .4]].forEach(([a, z]) => part(.1, .34, .1, wood, a, 0, z, c, { r: .02 })); part(1, .9, .1, wood, 0, .5, -.44, c, { r: .03 }) }
+    else { for (let k = 0; k < 5; k++) { const a = k / 5 * 6.283, l = part(.09, .06, .44, dk, Math.sin(a) * .22, .05, Math.cos(a) * .22, c, { r: .02 }); l.rotation.y = a; mesh(new T.SphereGeometry(.06, 8, 6), dk, Math.sin(a) * .42, .06, Math.cos(a) * .42, c) } mesh(geoCyl(.06, .06, .3, 10), gy, 0, .22, 0, c); part(1.06, .14, 1, chair, 0, .3, 0, c, { r: .06 }); const b = part(1.02, 1.12, .13, chair, 0, .52, -.5, c, { r: .06 }); b.rotation.x = -.1 }
+    // merge by material
+    h.updateMatrixWorld(true); const by = new Map(); h.traverse(o => { if (!o.isMesh) return; const gg = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(); gg.applyMatrix4(o.matrixWorld); if (!by.has(o.material)) by.set(o.material, []); by.get(o.material).push(gg) });
+    DESKC[key] = [...by].map(([m, l]) => [mergeGeometries(l, false), m]);
+  }
+  DESKC[key].forEach(([geo, m]) => { const o = new T.Mesh(geo, m); o.castShadow = m !== scrB; o.receiveShadow = true; g.add(o) });
+}
 function buildDesks() {
   if (!myPlot) return; deskSlots.forEach(s => { myPlot.g.remove(s.g) }); deskVis.forEach(v => { if (v) removeDeskVis(v) }); deskSlots = []; deskVis = []; deskCols = [];
-  const y = OSTY[ostage(st.ipo)], wood = mat(y.desk, y.goldDesk ? { metalness: .85, roughness: .25 } : { roughness: .6 }), dark = mat(0x26324A, { roughness: .4 }), chair = mat(y.chair), scr = mat(0x8FDFFF, { emissive: 0x5FC8FF, emissiveIntensity: .7 });
-  if (ghostG) myPlot.g.remove(ghostG); ghostG = new T.Group(); myPlot.g.add(ghostG); const gm = new T.MeshBasicMaterial({ color: 0x7EE33E, transparent: true, opacity: .09, depthWrite: false });
+  const y = OSTY[ostage(st.ipo)], wood = mat(y.desk, y.goldDesk ? { metalness: .85, roughness: .25 } : { roughness: .6 }), chair = mat(y.chair);
+  if (ghostG) { myPlot.g.remove(ghostG); ghostG.traverse(o => { if (o.geometry) { o.geometry.dispose(); o.material.dispose() } }) } ghostG = new T.Group(); myPlot.g.add(ghostG); const gm = new T.MeshBasicMaterial({ color: 0x7EE33E, transparent: true, opacity: .09, depthWrite: false });
   const cap = deskCap(), n = deskN(), idx = [];
   for (let i = 0; i < Math.min(LOBBY_DESKS, cap); i++) idx.push(i);
   if (curFloor) { const a = LOBBY_DESKS + (curFloor - 1) * PER_FLOOR; for (let i = a; i < Math.min(a + PER_FLOOR, cap); i++) idx.push(i) }
   idx.forEach(i => {
     const sl = slotOf(i), b = flBase(sl.fl), x = sl.x, z = sl.z;
-    if (i >= n) { mesh(new T.BoxGeometry(3, 1.36, 1.4), gm, x, b + .26 + .68, z, ghostG, { noCast: true }); mesh(PLANE_FLAT(1.2, 1.2), new T.MeshBasicMaterial({ map: TX.plus, transparent: true, depthWrite: false }), x, b + .29, z - 1.3, ghostG, { noCast: true }); return }
+    if (i >= n) { mesh(new T.BoxGeometry(3, 1.06, 1.4), gm, x, b + .26 + .53, z, ghostG, { noCast: true }); mesh(PLANE_FLAT(1.2, 1.2), new T.MeshBasicMaterial({ map: TX.plus, transparent: true, depthWrite: false }), x, b + .29, z - 1.3, ghostG, { noCast: true }); return }
     const g = new T.Group(); g.position.set(x, b + .26, z); myPlot.g.add(g);
-    part(3, .16, 1.4, wood, 0, 1.2, 0, g); [[-1.35, -.55], [1.35, -.55], [-1.35, .55], [1.35, .55]].forEach(([a, c]) => part(.14, 1.2, .14, wood, a, 0, c, g, { sharp: true }));
-    part(1.2, .76, .1, dark, .55, 1.36, -.45, g); mesh(new T.PlaneGeometry(1.04, .62), scr, .55, 1.74, -.39, g, { noCast: true }); if (y.dual) { part(1.2, .76, .1, dark, -.75, 1.36, -.45, g); mesh(new T.PlaneGeometry(1.04, .62), scr, -.75, 1.74, -.39, g, { noCast: true }) }
-    part(1.2, .16, 1.1, chair, 0, .7, -1.25, g); part(1.2, 1.1, .16, chair, 0, .86, -1.8, g);
+    deskMesh(g, y, i, wood, chair);
     const [wx, wz] = toW(myPlot, x, z); const [ax, az] = toW(myPlot, x - 1.5, z - 1.9), [bx, bz] = toW(myPlot, x + 1.5, z + .7);
-    const s = { g, x, z, wx, wz, fl: sl.fl, wy: b, col: { x0: Math.min(ax, bx), x1: Math.max(ax, bx), z0: Math.min(az, bz), z1: Math.max(az, bz), y0: b, top: b + 1.62 } }; deskSlots[i] = s; deskCols.push(s.col)
+    const s = { g, x, z, wx, wz, fl: sl.fl, wy: b, col: { x0: Math.min(ax, bx), x1: Math.max(ax, bx), z0: Math.min(az, bz), z1: Math.max(az, bz), y0: b, top: b + 1.36 } }; deskSlots[i] = s; deskCols.push(s.col)
   });
   syncDesks();
 }
 // the elevator: same spot on every floor, the door faces into the room
+let elevD = [];
+function updDoors(dt) { elevD = elevD.filter(e => e.g.parent); elevD.forEach(e => { if (e.f !== curFloor) return; const [x, z] = toW(myPlot, ELEV.x, ELEV.z), o = Math.hypot(P.x - x, P.z - z) < 3.4 || runners.some(r => Math.hypot(r.av.g.position.x - x, r.av.g.position.z - z) < 2.6) ? 1 : 0; if (o && e.k < .02 && !e.o) SFX.whoosh(); e.o = o; e.k += (o - e.k) * (1 - Math.exp(-dt * 7)); const w = 1.3 - e.k * .9, c = 1.32 - w / 2; e.a.scale.z = e.b.scale.z = w / 1.3; e.a.position.z = ELEV.z - c; e.b.position.z = ELEV.z + c }) }
 function buildElevator(par, by, f) {
   const g = new T.Group(); par.add(g); const y = OSTY[ostage(st.ipo)], gy = y.gold || y.goldDesk || y.trimGold;
   const frame = mat(gy ? 0xFFC928 : 0x9AA4B0, { metalness: .85, roughness: .25 }), door = mat(0xDDE3EA, { metalness: .75, roughness: .28 }), dark = mat(0x1C2230, { roughness: .6 });
   part(.3, 3.5, 3.6, frame, ELEV.x + .2, by, ELEV.z, g, { r: .06 });
-  part(.12, 2.9, 1.3, door, ELEV.x - .02, by, ELEV.z - .67, g, { r: .03 }); part(.12, 2.9, 1.3, door, ELEV.x - .02, by, ELEV.z + .67, g, { r: .03 }); part(.13, 2.9, .05, dark, ELEV.x - .03, by, ELEV.z, g, { sharp: true });
+  part(.06, 2.9, 2.6, mat(0xF6E7C8, { emissive: 0xFFE2A8, emissiveIntensity: .55 }), ELEV.x + .03, by, ELEV.z, g, { sharp: true }); elevD.push({ g, f, k: 0, a: part(.1, 2.9, 1.3, door, ELEV.x - .04, by, ELEV.z - .67, g, { r: .02 }), b: part(.1, 2.9, 1.3, door, ELEV.x - .04, by, ELEV.z + .67, g, { r: .02 }) });
   const t = signTex(f ? String(f + 1) : 'L', '#1C1C24', '#FFB000', 256, 128, '900 88px Overpass, Arial, sans-serif'), disp = mesh(new T.PlaneGeometry(.9, .45), new T.MeshBasicMaterial({ map: t, toneMapped: false }), ELEV.x + .03, by + 3.1, ELEV.z, g, { noCast: true }); disp.rotation.y = -Math.PI / 2;
   part(.1, .55, .28, frame, ELEV.x + .02, by + 1.15, ELEV.z - 2.05, g, { r: .03 }); mesh(new T.SphereGeometry(.07, 10, 8), mat(0x7EE33E, { emissive: 0x7EE33E, emissiveIntensity: 1.6 }), ELEV.x - .06, by + 1.5, ELEV.z - 2.05, g, { noCast: true });
   const ring = mesh(new T.RingGeometry(.95, 1.2, 36), new T.MeshBasicMaterial({ color: 0x7EE33E, transparent: true, opacity: .55, depthWrite: false, toneMapped: false }), 8.2, by + .04, ELEV.z, g, { noCast: true }); ring.rotation.x = -Math.PI / 2;
@@ -393,21 +421,21 @@ function setFloor(f, o) {
   if (flCol) { flCol.top = f ? floorY(f - 1) : -1; flCol.y0 = f ? floorY(f - 1) - .6 : 0 }
   if (officeLight) officeLight.position.set(0, f ? floorY(f - 1) + 4 : 7.2, f ? -21 : -19);
   if (o.desks !== false) buildDesks();
-  if (o.move !== false) { const [x, z] = toW(myPlot, 7.6, ELEV.z), [ax, az] = toW(myPlot, 5, ELEV.z); P.x = x; P.z = z; P.y = f ? floorY(f - 1) + .02 : .3; P.vx = P.vz = P.vy = 0; P.ground = true; P.face = Math.atan2(ax - x, az - z); yaw = P.face + Math.PI }
+  if (o.move !== false) { const [x, z] = toW(myPlot, 7.6, ELEV.z), [ax, az] = toW(myPlot, 5, ELEV.z); P.x = x; P.z = z; P.y = f ? floorY(f - 1) + .02 : .3; P.vx = P.vz = P.vy = 0; P.ground = true; P.face = Math.atan2(ax - x, az - z); yaw = P.face + Math.PI; if (!f) { const [cx, cz] = toW(myPlot, 2.2, ELEV.z + 8); yaw = Math.atan2(cx - x, cz - z); if (camFree(yaw, pitch) < .5) yaw = freeYaw() } camD = dist }
   const sg = $('#sign'); if (sg) sg.textContent = SIGNS[Math.min(st.ipo, 10)] + (f ? ' · ' + floorName(f) : '');
 }
 function rideElevator(f) {
   if (cine || f === curFloor) return; closePanel(); SFX.ding(); fadeFlash(); setFloor(f);
   const d = floorDesks(f); toast(floorName(f) + ': ' + (d.own ? d.used + ' of ' + d.own + ' desks taken' : 'no desks bought here yet'), 'g');
 }
-function removeDeskVis(v) { myPlot.g.remove(v.av.g); myPlot.g.remove(v.sh); S.remove(v.tag); if (v.aura) myPlot.g.remove(v.aura); if (v.mark) S.remove(v.mark); v.tag.material.map.dispose(); v.tag.material.dispose() }
+function removeDeskVis(v) { myPlot.g.remove(v.av.g); dropAvatar(v.av); myPlot.g.remove(v.sh); v.sh.geometry.dispose(); v.sh.material.dispose(); S.remove(v.tag); if (v.aura) { myPlot.g.remove(v.aura); v.aura.geometry.dispose(); v.aura.material.dispose() } if (v.mark) S.remove(v.mark); v.tag.material.map.dispose(); v.tag.material.dispose() }
 function syncDesks() {
   if (!ok3d) return;
   deskSlots.forEach((s, i) => {
     const k = st.desks[i] || null, v = deskVis[i]; if (v && v.k === k) return; if (v) { removeDeskVis(v); deskVis[i] = null } if (!k) return;
-    const { u, s: stars } = parseK(k); const av = workerAvatar(k); av.g.position.set(s.x, s.wy + .2, s.z - 1.2); myPlot.g.add(av.g); av.g.scale.setScalar(.01);
+    const { u, s: stars } = parseK(k); const av = workerAvatar(k); av.g.position.set(s.x, s.wy + .26, s.z - 1.0); myPlot.g.add(av.g); av.g.scale.setScalar(.01); av.A.sit = newSit();
     const sh = blobShadow(1); sh.position.set(s.x, s.wy + .29, s.z - 1.2); myPlot.g.add(sh);
-    const tag = tagSprite(u.name + (stars ? ' ' + '★'.repeat(stars) : ''), TIERS[u.t].c, 2.6); tag.position.set(s.wx, s.wy + 4, s.wz + (myPlot.rot ? 1.2 : -1.2)); S.add(tag);
+    const tag = tagSprite(u.name + (stars ? ' ' + '★'.repeat(stars) : ''), TIERS[u.t].c, 2.6); tag.position.set(s.wx, s.wy + 3.5, s.wz + (myPlot.rot ? 1 : -1)); S.add(tag);
     let aura = null; if (u.t >= 5) { aura = mesh(new T.RingGeometry(1, 1.45, 32), new T.MeshBasicMaterial({ color: new T.Color(TIERS[u.t].c), transparent: true, opacity: .8, side: T.DoubleSide, depthWrite: false, toneMapped: false }), s.x, s.wy + .3, s.z - 1.2, myPlot.g, { noCast: true }); aura.rotation.x = -Math.PI / 2 }
     deskVis[i] = { k, av, sh, tag, aura, pop: 0, hold: false, mark: null, mk: 0 };
   });
@@ -417,7 +445,7 @@ function updNewsMarks() {
   deskVis.forEach((v, i) => {
     if (!v) return; const u = parseK(v.k).u, m = secMult(u.sec), want = m > 1 ? 1 : m < 1 ? -1 : 0;
     if (v.mk === want) return; if (v.mark) { S.remove(v.mark); v.mark = null } v.mk = want; if (!want) return;
-    const s = sprite(want > 0 ? TX.up : TX.down, .8, .8, { depthTest: false }); s.renderOrder = 5; s.position.set(deskSlots[i].wx, deskSlots[i].wy + 4.7, deskSlots[i].wz + (myPlot.rot ? 1.2 : -1.2)); S.add(s); v.mark = s;
+    const s = sprite(want > 0 ? TX.up : TX.down, .8, .8, { depthTest: false }); s.renderOrder = 5; s.position.set(deskSlots[i].wx, deskSlots[i].wy + 4.2, deskSlots[i].wz + (myPlot.rot ? 1.2 : -1.2)); S.add(s); v.mark = s;
   });
 }
 function chartIn() { chartG.visible = true; chartTop.visible = true; chartG.scale.y = .01; anim(tt => { chartG.scale.y = Math.max(.01, easeOutBack(Math.min(1, tt / .18))); return tt < .18 }) }
@@ -434,9 +462,9 @@ function buildTruck() {
   const sh = blobShadow(2.6); sh.scale.set(1, 2, 1); sh.position.y = .03; g.add(sh); S.add(g); return g
 }
 // scaffolding around your building while it grows
-const hugoOutfit = d => [{ shirt: '#7A8794', hood: true, hat: 'flatcap', pants: '#3A4A66' }, { shirt: '#FFFFFF', tie: '#0479B0', pants: '#2B3446' }, { shirt: '#22283A', tie: '#C0262E', hat: 'tophat', pants: '#22283A' }][d];
+const hugoOutfit = d => [{ shirt: '#7A8794', fit: 'hoodie', hat: 'flatcap', pants: '#3A4A66' }, { shirt: '#3D7BD9', fit: 'suit', tie: '#FFB000', pants: '#2B3446' }, { shirt: '#22283A', fit: 'suit', tie: '#C0262E', hat: 'tophat', pants: '#22283A' }][d];
 function makeHugo() { const o = Object.assign({ look: 'hamster' }, hugoOutfit(district(st.ipo))); const av = makeAvatar(o); av.g.scale.setScalar(.92); return av }
-function rebuildHugo() { if (!hugoAv) return; const p = hugoAv.g.position.clone(), r = hugoAv.g.rotation.y; S.remove(hugoAv.g); hugoAv = makeHugo(); hugoAv.g.position.copy(p); hugoAv.g.rotation.y = r; S.add(hugoAv.g); dust(p.x, .3, p.z, 6) }
+function rebuildHugo() { if (!hugoAv) return; const p = hugoAv.g.position.clone(), r = hugoAv.g.rotation.y; S.remove(hugoAv.g); dropAvatar(hugoAv); hugoAv = makeHugo(); hugoAv.g.position.copy(p); hugoAv.g.rotation.y = r; S.add(hugoAv.g); dust(p.x, .3, p.z, 6) }
 function hideInspector() { if (inspectorAv) inspectorAv.g.visible = false; for (let i = INTER.length - 1; i >= 0; i--) if (INTER[i].tax) INTER.splice(i, 1) }
 
 function deskPop(i, col, txt, j) { const s = deskSlots[i]; if (s && s.fl === curFloor) popAt(s.wx, s.wy + 4.6, s.wz, col, txt, 2.4 + (j || 0) * .9) }
@@ -497,10 +525,10 @@ function buildHugo() {
   hugoTag = tagSprite('Hugo', '#FF4F8B', 1.6); hugoTag.position.set(x, 3.3, z); S.add(hugoTag);
   hugoBang = tagSprite('!', '#FFB800', 1); hugoBang.position.set(x, 3.9, z); S.add(hugoBang);
   collide(x - .5, x + .5, z - .5, z + .5, 0, 2.7);
-  INTER.push({ x, z, r: 2.6, label: 'Talk to Hugo', act: () => { hugoAv.wave = 1.2; if (st.tut < TDONE) { drawTut() } else hugoPop(pick(['Rare workers find clovers more often.', 'News changes who earns more. Hit PLACE BEST!', 'Your workers stay after an IPO.', 'Ring the IPO bell at the Exchange!', 'Merge 3 of a kind: ★ = ×4 income.', '5 workers of one sector: +20%!', 'Golden Bull + Bear Boss: +50%!', 'The subway takes you to Wall Street in seconds.', 'More floors = more desks. Take the elevator!']), 5) } });
+  INTER.push({ x, z, r: 2.6, label: 'Talk to Hugo', act: () => { playAct(hugoAv, pick(['wave', 'yes', 'thumbs'])); if (st.tut < TDONE) { drawTut() } else hugoPop(pick(['Rare workers find clovers more often.', 'News changes who earns more. Hit PLACE BEST!', 'Your workers stay after an IPO.', 'Ring the IPO bell at the Exchange!', 'Merge 3 of a kind: ★ = ×4 income.', '5 workers of one sector: +20%!', 'Golden Bull + Bear Boss: +50%!', 'The subway takes you to Wall Street in seconds.', 'More floors = more desks. Take the elevator!']), 5) } });
 }
 function showInspector() {
-  if (!myPlot) return; if (!inspectorAv) { inspectorAv = makeAvatar({ shirt: '#4A4F5C', look: 'tophat', skin: '#F5CBA7', tie: '#C0262E' }); S.add(inspectorAv.g) }
+  if (!myPlot) return; if (!inspectorAv) { inspectorAv = makeAvatar({ shirt: '#4A4F5C', look: 'tophat', fit: 'suit', hair: 'short', hairc: HAIRC[7], skin: '#F5CBA7', tie: '#C0262E', pants: '#2B2F3A' }); S.add(inspectorAv.g) }
   const [x, z] = toW(myPlot, -4, -6.5); inspectorAv.g.position.set(x, .24, z); inspectorAv.g.rotation.y = myPlot.rot ? Math.PI : 0; inspectorAv.g.visible = true; inspectorAv.mood = 'wow'; inspectorAv.moodT = 10;
   INTER.push({ x, z, r: 2.6, label: 'Send the inspector away', act: shooTax, tax: true }); popAt(x, 3.6, z, '#FF4F8B', 'Tax inspector!')
 }
@@ -510,7 +538,7 @@ function buildSubway(g) {
   part(3.4, .2, 2.2, mat(0x3A3F48), 0, 0, 0, g); for (let i = 0; i < 4; i++) part(2.6, .1, .4, step, 0, .2 - i * .001, .6 - i * .45, g, { sharp: true });
   part(3.4, 1.1, .1, rail, 0, .2, -1.05, g); part(.1, 1.1, 2.2, rail, -1.7, .2, 0, g); part(.1, 1.1, 2.2, rail, 1.7, .2, 0, g);
   [-1.7, 1.7].forEach(x => { mesh(geoCyl(.06, .06, 2.6, 8), rail, x, 1.3, 1.05, g); const gm = mat(0x7CFF9A, { emissive: 0x3BFF6A, emissiveIntensity: .9 }); mesh(new T.SphereGeometry(.28, 14, 10), gm, x, 2.75, 1.05, g) });
-  const sm = new T.MeshStandardMaterial({ map: signTex('SUBWAY', '#0E6B3A', '#fff', 512, 128), roughness: .4 }); mesh(new T.PlaneGeometry(2.8, .7), sm, 0, 2.3, 1.08, g, { noCast: true }); const bk = mesh(new T.PlaneGeometry(2.8, .7), sm, 0, 2.3, 1.02, g, { noCast: true }); bk.rotation.y = Math.PI; part(2.9, .78, .04, rail, 0, 1.91, 1.05, g, { sharp: true });
+  const sm = signMat(signTex('SUBWAY', '#0E6B3A', '#fff', 512, 128)); mesh(new T.PlaneGeometry(2.8, .7), sm, 0, 2.3, 1.08, g, { noCast: true }); const bk = mesh(new T.PlaneGeometry(2.8, .7), sm, 0, 2.3, 1.02, g, { noCast: true }); bk.rotation.y = Math.PI; part(2.9, .78, .04, rail, 0, 1.91, 1.05, g, { sharp: true });
 }
 // the ride: a short trip in a subway car, then you come up the stairs at the stop you picked
 function rideSubway(id) {
@@ -553,15 +581,50 @@ function block(B, F, x0, x1, z0, z1, hMin, hMax, shops, seed) {
   for (let i = 0; i < n; i++) {
     const cx = x0 + bw * (i + .5), h = hMin + ((seed * 7 + i * 13) % (hMax - hMin + 1)), f = F[(seed + i) % F.length];
     B.add(new T.BoxGeometry(bw - .4, h, d), f[0], cx, .2 + h / 2, (z0 + z1) / 2); B.box(bw, .5, d + .3, mat(0x5E6370), cx, .2 + h, (z0 + z1) / 2, { sharp: true }); collide(cx - bw / 2, cx + bw / 2, z0, z1, 0, h + .7, true);
-    if (shops) { const k = (seed + i) % SHOPS.length, c = SHOPC[k % SHOPC.length]; B.add(new T.BoxGeometry(bw - 2, .26, 1.8), mat(c), cx, 4.3, front + dir * .9); B.add(new T.BoxGeometry(bw - 2.4, 3.2, .1), shopWinMat, cx, 1.9, front + dir * .06);
-      const sgn = mesh(new T.PlaneGeometry(Math.min(6, bw - 3), 1.1), new T.MeshStandardMaterial({ map: signTex(SHOPS[k], '#0E6B3A', '#fff'), roughness: .5 }), cx, 5.2, front + dir * .08, S, { noCast: true }); if (dir < 0) sgn.rotation.y = Math.PI; LAMPS.push({ x: cx, z: front + dir * 2.5, y: 4, shop: true }) }
+    if (shops) { const k = (seed + i) % SHOPS.length, c = SHOPC[k % SHOPC.length]; shopFront(B, k, cx, front, dir, bw, mat(c, { roughness: .7 }));
+      const sgn = mesh(new T.PlaneGeometry(Math.min(6, bw - 3), 1.1), signMat(signTex(SHOPS[k], '#0E6B3A', '#fff')), cx, 5.2, front + dir * .08, S, { noCast: true }); if (dir < 0) sgn.rotation.y = Math.PI; LAMPS.push({ x: cx, z: front + dir * 2.5, y: 4, shop: true }) }
   }
 }
 const SHOPS = ['DELI', 'BAGELS', 'LAUNDRY', 'BOOKS', 'SNEAKERS', 'COFFEE', 'DINER', 'ARCADE', 'PIZZA SLICE', 'FLOWERS', 'TOYS', 'NOODLES'], SHOPC = [0x2BA84A, 0x2B7BE0, 0xE8432F, 0xFFB800, 0xA24CFF];
 let shopWinMat = null;
+// one picture with all twelve shop windows (4 x 3), used as colour and as light at night
+function shopAtlas() {
+  const c = document.createElement('canvas'), W = 512, H = 256; c.width = W * 4; c.height = H * 3; const g = c.getContext('2d');
+  const G = [ // wall, shelf, product colours, product shape
+    ['#FFE9C7', '#B98350', ['#E8432F', '#FFB800', '#2BA84A'], 'jar'], ['#FFF1D6', '#A9713E', ['#D99A4E', '#C27F35', '#E8B66B'], 'ring'], ['#DDF3FF', '#8FB6CC', ['#FFFFFF', '#2B7BE0', '#FF8FB4'], 'drum'], ['#F2E3CF', '#7A4B2A', ['#C0392B', '#1F6FB5', '#2E8B57', '#E1B12C'], 'book'],
+    ['#EEF1F6', '#9AA5B8', ['#FF4F8B', '#0EA5E0', '#FFFFFF', '#FFB800'], 'shoe'], ['#EAD7C0', '#6B432A', ['#FFFFFF', '#C0392B', '#2F6F4F'], 'cup'], ['#FFE3E3', '#B4B9C4', ['#E8432F', '#FFFFFF', '#FFD24A'], 'cup'], ['#2A2350', '#4B3F8F', ['#22D3FF', '#FF4F8B', '#7EE33E'], 'arc'],
+    ['#FFE6CC', '#B4532A', ['#FFC34D', '#E8432F'], 'pizza'], ['#EAF8E6', '#6D9B5A', ['#FF4F8B', '#FFD24A', '#A24CFF', '#FF7A3D'], 'flower'], ['#FFF0F7', '#6CB7E8', ['#FFB800', '#E8432F', '#2B7BE0', '#45C25B'], 'toy'], ['#FFE9D2', '#8C2F1F', ['#FFFFFF', '#E8432F', '#2B7BE0'], 'bowl']];
+  const item = (t, x, y, s, col) => { g.fillStyle = col; const cir = (a, b, r) => { g.beginPath(); g.arc(a, b, r, 0, 7); g.fill() };
+    if (t === 'ring') { cir(x, y - s * .5, s * .5); g.fillStyle = '#FFF1D6'; cir(x, y - s * .5, s * .17) }
+    else if (t === 'drum') { rr(g, x - s * .6, y - s * 1.3, s * 1.2, s * 1.3, 6); g.fill(); g.fillStyle = '#37556B'; cir(x, y - s * .6, s * .38); g.fillStyle = '#A9DDF5'; cir(x, y - s * .6, s * .28) }
+    else if (t === 'book') { for (let i = 0; i < 3; i++) { g.fillStyle = G[3][2][(i + (x | 0)) % 4]; g.fillRect(x - s * .5 + i * s * .34, y - s * (1 + (i % 2) * .16), s * .3, s * (1 + (i % 2) * .16)) } }
+    else if (t === 'shoe') { rr(g, x - s * .6, y - s * .42, s * 1.2, s * .32, 6); g.fill(); rr(g, x - s * .6, y - s * .8, s * .6, s * .6, 7); g.fill(); g.fillStyle = '#25324A'; g.fillRect(x - s * .6, y - s * .1, s * 1.2, s * .1) }
+    else if (t === 'cup') { g.beginPath(); g.moveTo(x - s * .38, y - s * .9); g.lineTo(x + s * .38, y - s * .9); g.lineTo(x + s * .26, y); g.lineTo(x - s * .26, y); g.fill(); g.fillStyle = 'rgba(60,30,10,.55)'; g.fillRect(x - s * .33, y - s * .6, s * .66, s * .26) }
+    else if (t === 'arc') { rr(g, x - s * .5, y - s * 1.7, s, s * 1.7, 6); g.fill(); g.fillStyle = '#0B1026'; g.fillRect(x - s * .36, y - s * 1.45, s * .72, s * .6); g.fillStyle = '#FFE066'; cir(x - s * .15, y - s * .55, s * .1); cir(x + s * .15, y - s * .55, s * .1) }
+    else if (t === 'pizza') { cir(x, y - s * .5, s * .56); g.fillStyle = '#FFE08A'; cir(x, y - s * .5, s * .44); g.fillStyle = '#C8321F'; [[-.2, -.65], [.2, -.6], [0, -.3]].forEach(q => cir(x + q[0] * s, y + q[1] * s, s * .1)) }
+    else if (t === 'flower') { g.fillStyle = '#3E9B45'; g.fillRect(x - 2, y - s * .8, 4, s * .6); g.fillStyle = '#B9764A'; g.fillRect(x - s * .26, y - s * .34, s * .52, s * .34); g.fillStyle = col; for (let i = 0; i < 5; i++) cir(x + Math.cos(i * 1.257) * s * .22, y - s * .95 + Math.sin(i * 1.257) * s * .22, s * .16); g.fillStyle = '#FFF3B0'; cir(x, y - s * .95, s * .12) }
+    else if (t === 'toy') { cir(x, y - s * .38, s * .38); cir(x, y - s * .92, s * .28); cir(x - s * .22, y - s * 1.14, s * .12); cir(x + s * .22, y - s * 1.14, s * .12); g.fillStyle = '#1B2233'; cir(x - s * .1, y - s * .94, s * .05); cir(x + s * .1, y - s * .94, s * .05) }
+    else if (t === 'bowl') { g.beginPath(); g.arc(x, y - s * .5, s * .5, 0, Math.PI); g.fill(); g.strokeStyle = '#FFD98A'; g.lineWidth = 4; for (let i = -1; i < 2; i++) { g.beginPath(); g.arc(x + i * s * .22, y - s * .52, s * .16, Math.PI, 0); g.stroke() } }
+    else { rr(g, x - s * .3, y - s * .8, s * .6, s * .8, 7); g.fill(); g.fillStyle = 'rgba(255,255,255,.75)'; g.fillRect(x - s * .3, y - s * .55, s * .6, s * .24); g.fillStyle = '#5B4636'; g.fillRect(x - s * .24, y - s * .94, s * .48, s * .16) } };
+  G.forEach(([wall, shelf, cols, t], k) => { const X = (k % 4) * W, Y = (k >> 2) * H; g.save(); g.beginPath(); g.rect(X, Y, W, H); g.clip(); g.translate(X, Y);
+    const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, wall); gr.addColorStop(1, shelf); g.fillStyle = wall; g.fillRect(0, 0, W, H); g.globalAlpha = .35; g.fillStyle = gr; g.fillRect(0, 0, W, H); g.globalAlpha = 1;
+    [[118, 50], [226, 62]].forEach(([y, s], r) => { g.fillStyle = 'rgba(0,0,0,.16)'; g.fillRect(0, y + 10, 360, 10); for (let i = 0; i < 6; i++) item(t, 38 + i * 57, y, s * (.72 + ((i * 7 + r * 3 + k) % 4) * .05), cols[(i + r + k) % cols.length]); g.fillStyle = shelf; g.fillRect(0, y, 360, 11) });
+    g.fillStyle = '#24384C'; g.fillRect(360, 0, 152, H); const dg = g.createLinearGradient(380, 0, 500, H); dg.addColorStop(0, '#D7F1FF'); dg.addColorStop(1, '#8CC7E6'); g.fillStyle = dg; g.fillRect(376, 20, 120, H - 34); g.fillStyle = '#24384C'; g.fillRect(376, 168, 120, 10); g.fillStyle = '#FFD24A'; g.fillRect(480, 118, 8, 44); // door
+    g.fillStyle = '#E8432F'; rr(g, 400, 62, 72, 34, 7); g.fill(); g.fillStyle = '#fff'; g.font = '700 22px Fredoka, Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('OPEN', 436, 80);
+    g.fillStyle = 'rgba(255,255,255,.2)'; [[40, 46], [104, 18], [250, 60]].forEach(([x, w]) => { g.beginPath(); g.moveTo(x + 70, 0); g.lineTo(x + 70 + w, 0); g.lineTo(x + w - 20, H); g.lineTo(x - 20, H); g.fill() });
+    g.fillStyle = '#24384C'; g.fillRect(0, 0, W, 12); g.fillRect(0, H - 14, W, 14); g.fillRect(0, 0, 10, H); g.fillRect(W - 10, 0, 10, H); g.fillRect(176, 0, 8, H); g.restore() });
+  const tx = new T.CanvasTexture(c); tx.colorSpace = T.SRGBColorSpace; tx.anisotropy = 4; return tx;
+}
+// window with goods and a door, a slanted striped awning and a step
+function shopFront(B, k, cx, front, dir, bw, col) {
+  const w = bw - 2.4, pl = new T.PlaneGeometry(w, 3.5), uv = pl.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, (k % 4 + uv.getX(i)) / 4, 1 - (Math.floor(k / 4) + 1 - uv.getY(i)) / 3);
+  B.add(pl, shopWinMat, cx, 1.98, front + dir * .07, dir < 0 ? Math.PI : 0); B.box(w + .3, .22, .5, mat(0xB9C0CB, { roughness: .8 }), cx, .2, front + dir * .2, { sharp: true });
+  const n = Math.max(5, Math.round((bw - 1.6) / 1.05) | 1), sw = (bw - 1.6) / n, wh = mat(0xFFFFFF, { roughness: .7 });
+  for (let i = 0; i < n; i++) { const m = i % 2 ? wh : col, x = cx - (bw - 1.6) / 2 + sw * (i + .5), a = new T.BoxGeometry(sw, .09, 1.75); a.rotateX(dir * .36); B.add(a, m, x, 4.28, front + dir * .84); B.add(new T.BoxGeometry(sw, .34, .07), m, x, 3.82, front + dir * 1.66) }
+}
 function buildCity(B) {
   const F = [facade('c1', '#B98A6E', 4, 6), facade('c2', '#C9B79C', 3, 7), facade('c3', '#8FA2B8', 4, 8), facade('c4', '#A9634B', 4, 5), facade('c5', '#E1D3BC', 5, 6), facade('g1', '#6FB3D6', 6, 12, true)];
-  shopWinMat = new T.MeshStandardMaterial({ color: 0x9ED8F0, roughness: .15, metalness: .3, emissive: 0xFFD98A, emissiveIntensity: 0 });
+  const shT = shopAtlas(); shopWinMat = new T.MeshStandardMaterial({ map: shT, roughness: .25, emissive: 0xFFE2B0, emissiveMap: shT, emissiveIntensity: 0 });
   [1, -1].forEach((sg, si) => {
     [[8.5, 63.5], [-63.5, -8.5]].forEach(([x0, x1], xi) => {
       // row 1: shops face the ring road side and the cross street side; row 2: shops face the plot street
@@ -619,8 +682,7 @@ function buildCars() {
   LOOPS.forEach((L, li) => { const len = 2 * (2 * L.W - 2 * L.r) + 2 * (2 * L.H - 2 * L.r) + 2 * Math.PI * L.r, n = li ? 4 : 4; for (let i = 0; i < n; i++) { const [c, t] = cols[(li * 2 + i) % cols.length]; cars.push({ g: buildCar(c, t), s: len * i / n + li * 7, v: 9 + li, v0: 9 + li, L }) } });
 }
 function buildWalkers() {
-  const shirts = ['#2E8BFF', '#45C25B', '#FFB000', '#A24CFF', '#FF4F8B', '#0EA5E0', '#E8432F', '#22D3FF', '#7EE33E', '#FFD24A'];
-  for (let i = 0; i < 10; i++) { const av = makeAvatar({ shirt: shirts[i], look: ['human', 'cap', 'glasses', 'headset', 'human', 'cap', 'human', 'glasses', 'cap', 'human'][i], skin: SKINS[i % 6], capc: 0x2E8BFF }); S.add(av.g); const sh = blobShadow(.8); S.add(sh);
+  for (let i = 0; i < 10; i++) { const av = makeAvatar(townie(i)); S.add(av.g); const sh = blobShadow(.8); S.add(sh);
     const prom = i >= 6, w = { av, sh, tx: 0, tz: 0, wait: rnd(0, 3), prom }; if (prom) { const sg = i % 2 ? 1 : -1; av.g.position.set(rnd(-4, 4), .2, sg * rnd(38, 84)); w.sg = sg } else av.g.position.set(rnd(-20, 20), .22, rnd(-15, 15)); walkers.push(w) }
 }
 function buildBirds() { const bm = mat(0x8A94A6), hm = mat(0x5E6A7E); for (let i = 0; i < 10; i++) { const g = new T.Group(); part(.32, .26, .5, bm, 0, 0, 0, g, { r: .1 }); const h = new T.Group(); h.position.set(0, .26, .22); g.add(h); part(.2, .2, .2, hm, 0, 0, 0, h, { r: .06 }); part(.06, .04, .1, mat(0xFFB000), 0, .08, .12, h, { r: .01 }); g.position.set(rnd(-24, 24), .22, rnd(-18, 18)); g.rotation.y = rnd(0, 6); S.add(g); birds.push({ g, h, fly: 0, v: new T.Vector3(), t: rnd(0, 3) }) } }

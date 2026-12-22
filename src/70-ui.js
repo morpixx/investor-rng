@@ -18,6 +18,7 @@ function drawFeed() { $('#feed').innerHTML = st.feed.slice(0, 3).reverse().map((
 function drawNews() { if (ok3d) updNewsMarks(); const nw = $('#news'); nw.classList.toggle('up', !!(news && news.m > 1)); nw.classList.toggle('down', !!(news && news.m < 1)); $('#nw').textContent = news ? news.t : nextNews ? 'Insider: ' + nextNews[0] : 'Market calm' }
 function drawBoosts() {
   const b = st.boost, L = []; if (b.coffee > 0) L.push(['Coffee ×2', b.coffee, '#8A5A2B']); if (b.energy > 0) L.push(['Speed ×2', b.energy, '#0EA5E0']); if (b.potion > 0) L.push(['Luck ×2', b.potion, '#A24CFF']); if (b.star > 0) L.push(['Server luck ×2', b.star, '#FFB000']); if (b.sl2 > 0) L.push(['Server luck ×2', b.sl2, '#FFB000']); if (b.sl5 > 0) L.push(['Server luck ×5', b.sl5, '#FFB000']); if (b.ny > 0) L.push(['New Year ×5 luck', b.ny, '#22D3FF']); if (b.umbrella > 0) L.push(['Umbrella', b.umbrella, '#FF4F8B']); if (b.crash > 0) L.push(['Crash ×0.75', b.crash, '#C21E5C']); if (rushOn()) L.push(['Rush ×10 luck', b.rush || 0, '#FFB000']); if (st.luckyArmed) L.push(['Lucky Deal', 0, '#3FB523']);
+  if (L.length > 2) { L.sort((a, c) => (a[1] || 1e9) - (c[1] || 1e9)); const r = L.splice(2).length; L.push(['+' + r, 0, '#7CC3E8']) } // one row: the two that end first
   const h = L.map(([n, t, c]) => `<div class="chip g" style="box-shadow:0 0 0 1.5px ${c},0 3px 0 rgba(5,48,86,.2)">${n}${t ? ' ' + fmtT(t) : ''}</div>`).join(''); const el = $('#boosts'); if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h }
 }
 function drawEvent() {
@@ -67,7 +68,7 @@ let tsub = 0, spotSel = '';
 function tutGo(n) {
   if (n === 5 && st.best >= 4) n = 6; st.tut = n; tsub = 0; if (cur && TUT[n] && (TUT[n].next || TUT[n].seq)) closePanel();
   if (n === 1) { [4, 5, 9].forEach(id => addUnit(UNITS[id], 0)); syncDesks(); SFX.fan() }
-  if (n === 6) { SFX.fan(); hugoAv && (hugoAv.wave = 1.5) }
+  if (n === 6) { SFX.fan(); hugoAv && playAct(hugoAv, 'cheer', { full: true }) }
   if (n === 7) { st.cl.g += 1; SFX.clover() }
   if (n === 8) practiceNews();
   if (n === TDONE) finishTut();

@@ -142,6 +142,8 @@ function doDeal(manual) {
   const show = (manual || best.u.t >= st.set.anim) && !st.set.skip && !curFloor; // the briefcase is in the lobby: upstairs you get the card
   if (show) { SFX.deal(); queueReveal({ best, all, item, deskI: holdDesk(best.k) }) } else { if (manual || best.u.t >= st.set.anim) { showCard(best.u, best.m, best.isNew); SFX.pling(best.u.t); if (curFloor && best.u.t >= 7 && !st.set.skip) showBan(best.u) } if (item) itemGot(item, manual) }
   if (best.u.t >= 6 && player) pAv.mood = 'wow', pAv.moodT = 1.6;
+  if (ok3d && best.u.t >= 7) { setTimeout(() => { teamReact('cheer', 2.4); playersReact(); if (!cine && pAv && P.ground && Math.hypot(P.vx, P.vz) < 1) { playAct(pAv, 'cheer', { full: true }); pAv.A.act.emote = true } }, show ? 1800 : 100) }
+  else if (ok3d && manual && show && pAv && P.ground && Math.hypot(P.x - toW(myPlot, 0, TABLE_Z)[0], P.z - toW(myPlot, 0, TABLE_Z)[1]) < 5) playAct(pAv, 'interact', { sp: 1.7 });
   if (st.tut === 0) tutGo(1); if (st.tut === 5 && st.best >= 4) tutGo(6); if (st.tut === 7 && usedClover) tutGo(8);
   checkAch(); drawAll(); return true;
 }
@@ -195,7 +197,7 @@ function doIPO() {
 
 /* ================= EVENTS ================= */
 function pickNews() { const negOK = !st.newsHist.slice(-3).some(Boolean); const L = NEWS.filter(x => negOK || x[2] >= 1); let tot = 0; L.forEach(x => tot += x[4]); let r = Math.random() * tot; for (const x of L) { r -= x[4]; if (r <= 0) return x } return L[0] }
-function startNews(nw) { news = { t: nw[0], k: nw[1], m: nw[2], left: nw[3], neg: nw[2] < 1 }; st.newsHist.push(nw[2] < 1); st.newsHist = st.newsHist.slice(-3); SFX.news(); drawNews(); updTicker(); hugoSays(nw[0]) }
+function startNews(nw) { news = { t: nw[0], k: nw[1], m: nw[2], left: nw[3], neg: nw[2] < 1 }; st.newsHist.push(nw[2] < 1); st.newsHist = st.newsHist.slice(-3); SFX.news(); drawNews(); updTicker(); hugoSays(nw[0]); teamReact(nw[2] >= 1 ? 'cheer' : 'palm', 2.2, ['Tech', 'Finance', 'Energy', 'Leisure', 'Real estate'].includes(nw[1]) ? nw[1] : null) }
 function newsTick(dt) {
   if (news) { news.left -= dt; if (news.left <= 0) { const pr = news.practice; news = null; newsT = pr ? 120 : rnd(240, 480); drawNews(); updTicker(); if (pr && st.tut === 8) tutGo(9) } return }
   if (st.tut < TDONE) return; // the first real news comes 2 minutes after the tutorial
@@ -221,16 +223,16 @@ function cloverTick() {
 }
 function crashTick(dt) {
   if (st.tut < TDONE) return;
-  if (crash) { crash.left -= dt; crash.got += income() * dt; if (crash.got >= crash.goal) { crash = null; grant({ potion: 1, cg: 1 }); SFX.fan(); showBanText('Crash stopped! +1 Luck Potion, +1 Green clover'); }
+  if (crash) { crash.left -= dt; crash.got += income() * dt; if (crash.got >= crash.goal) { crash = null; grant({ potion: 1, cg: 1 }); SFX.fan(); teamReact('cheer', 3); showBanText('Crash stopped! +1 Luck Potion, +1 Green clover'); }
     else if (crash.left <= 0) { crash = null; st.boost.crash = 300; SFX.no(); showBanText('The market crashed: income ×0.75 for 5 min') } drawEvent(); return }
-  crashT -= dt; if (crashT <= 0 && baseIncome() > 0) { crashT = rnd(2700, 4500); crash = { left: 600, got: 0, goal: baseIncome() * 600 * 1.2 }; SFX.news(); hugoSays('Big crash coming! Earn the goal in 10 minutes to stop it.'); drawEvent() }
+  crashT -= dt; if (crashT <= 0 && baseIncome() > 0) { crashT = rnd(2700, 4500); crash = { left: 600, got: 0, goal: baseIncome() * 600 * 1.2 }; SFX.news(); hugoSays('Big crash coming! Earn the goal in 10 minutes to stop it.'); teamReact('palm', 3); drawEvent() }
 }
 function taxTick(dt) {
   if (st.tut < TDONE) return;
   if (tax) { tax.left -= dt; if (tax.left <= 0) { tax = null; hideInspector() } drawEvent(); return }
   taxT -= dt; if (taxT <= 0) { taxT = rnd(300, 600); tax = { left: 10 }; showInspector(); SFX.news(); drawEvent() }
 }
-function shooTax() { if (!tax) return; tax = null; hideInspector(); st.items.tax++; SFX.coin(); toast('The tax inspector left. +1 Tax Refund', 'lime'); drawEvent(); drawAll() }
+function shooTax() { if (!tax) return; tax = null; hideInspector(); teamReact('cheer', 1.6); st.items.tax++; SFX.coin(); toast('The tax inspector left. +1 Tax Refund', 'lime'); drawEvent(); drawAll() }
 // New Year's ball drop: countdown on Dec 31, at midnight fireworks and ×5 luck for 15 min
 let nyLeft = null, nyTest = null, nyPrev = null;
 function nyTick(dt) {

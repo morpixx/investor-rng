@@ -4,7 +4,7 @@ const COL = [];            // colliders: {x0,x1,z0,z1,y0,top,cam}
 const emis = [], lampMats = [], neonMats = [];
 function initRenderer() {
   R = new T.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'high-performance' });
-  R.toneMapping = T.ACESFilmicToneMapping; R.toneMappingExposure = 1.05;
+  R.toneMapping = T.ACESFilmicToneMapping; R.toneMappingExposure = 1.12;
   R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap;
   S = new T.Scene(); S.fog = new T.Fog(0xBFE2F5, 70, 330);
   const pm = new T.PMREMGenerator(R); envTex = pm.fromScene(new RoomEnvironment(), .04).texture; pm.dispose();
@@ -27,7 +27,7 @@ function initRenderer() {
 }
 // final colour grade in display space: saturation, contrast, tint, vignette (like Roblox ColorCorrection)
 const GradeShader = {
-  uniforms: { tDiffuse: { value: null }, sat: { value: 1.16 }, con: { value: 1.07 }, vig: { value: .28 }, tint: { value: new T.Vector3(1.02, 1, .97) } },
+  uniforms: { tDiffuse: { value: null }, sat: { value: 1.16 }, con: { value: 1.07 }, vig: { value: .15 }, tint: { value: new T.Vector3(1.02, 1, .97) } },
   vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
   fragmentShader: 'uniform sampler2D tDiffuse;uniform float sat,con,vig;uniform vec3 tint;varying vec2 vUv;void main(){vec3 c=texture2D(tDiffuse,vUv).rgb;float l=dot(c,vec3(.2126,.7152,.0722));c=mix(vec3(l),c,sat);c=(c-.5)*con+.5;c*=tint;vec2 d=vUv-.5;c*=1.-vig*dot(d,d)*2.;gl_FragColor=vec4(clamp(c,0.,1.),1.);}'
 };
@@ -130,6 +130,8 @@ function facade(key, base, cols, rows, glass, style) {
 const NEON = [['BLIPCO', '#22D3FF'], ['NOODLR', '#FF4F8B'], ['QUBIX', '#7EE33E'], ['ORBIT SODA', '#FFB800'], ['ZIGGY JOE', '#A24CFF']];
 function neonMat(text, col) { const t = ctex(512, 136, g => { g.fillStyle = '#0B1020'; rr(g, 0, 0, 512, 136, 22); g.fill(); g.strokeStyle = col; g.lineWidth = 7; g.shadowColor = col; g.shadowBlur = 18; rr(g, 12, 12, 488, 112, 16); g.stroke(); g.fillStyle = '#fff'; g.font = '900 70px Fredoka, Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.shadowBlur = 24; g.fillText(text, 256, 72, 460); g.fillStyle = col; g.shadowBlur = 0; g.globalAlpha = .45; g.fillText(text, 256, 72, 460) }); const m = new T.MeshStandardMaterial({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: .7, roughness: .4 }); neonMats.push(m); return m }
 function signTex(text, bg, fg, w, h, font) { return ctex(w || 512, h || 128, (g, W, H) => { g.fillStyle = '#fff'; rr(g, 0, 0, W, H, 18); g.fill(); g.fillStyle = bg; rr(g, 8, 8, W - 16, H - 16, 12); g.fill(); g.fillStyle = fg; g.font = font || '900 64px Overpass, Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, W / 2, H / 2 + 4, W - 40) }) }
-function pillTex(text, col) { const c = document.createElement('canvas'); c.width = 512; c.height = 112; const g = c.getContext('2d'); g.font = '900 50px Nunito, Arial, sans-serif'; const tw = Math.min(490, g.measureText(text).width + 64), x = (512 - tw) / 2; g.fillStyle = col; rr(g, x, 8, tw, 96, 48); g.fill(); g.fillStyle = '#fff'; rr(g, x + 6, 14, tw - 12, 84, 42); g.fill(); g.fillStyle = '#053056'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 256, 58, tw - 44); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t }
+// street sign that is lit from inside at night
+function signMat(t) { const m = new T.MeshStandardMaterial({ map: t, roughness: .45, emissive: 0xFFFFFF, emissiveMap: t, emissiveIntensity: (1 - dayF) * .9 }); emis.push(m); return m }
+function pillTex(text, col) { const c = document.createElement('canvas'); c.width = 512; c.height = 112; const g = c.getContext('2d'); g.font = '900 50px Nunito, Arial, sans-serif'; const tw = Math.min(490, g.measureText(text).width + 64), x = (512 - tw) / 2; g.fillStyle = col; rr(g, x, 8, tw, 96, 48); g.fill(); g.fillStyle = '#E6F0F8'; rr(g, x + 6, 14, tw - 12, 84, 42); g.fill(); g.fillStyle = '#053056'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 256, 58, tw - 44); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t }
 function sprite(t, sx, sy, o) { const s = new T.Sprite(new T.SpriteMaterial(Object.assign({ map: t, transparent: true, depthWrite: false }, o || {}))); s.scale.set(sx, sy, 1); return s }
-function tagSprite(text, col, w) { const s = sprite(pillTex(text, col), w || 2.6, (w || 2.6) * .219); return s }
+function tagSprite(text, col, w) { return sprite(pillTex(text, col), w || 2.6, (w || 2.6) * .219, { toneMapped: false, fog: false }) }

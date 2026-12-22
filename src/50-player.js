@@ -4,8 +4,8 @@ let player = null, pAv = null, pTag = null, pShadow = null;
 let yaw = Math.PI, pitch = .3, dist = 9.5, camD = 9.5, shake = 0, lookY = 0;
 const camPos = new T.Vector3(), keys = {}; let joy = { x: 0, y: 0 }, near = null;
 function buildPlayer() {
-  pAv = makeAvatar({ shirt: '#0EA5E0', pants: '#1E2A44', look: 'cap', skin: '#E0AC69', capc: 0xFF4F8B }); player = pAv.g; S.add(player);
-  const pb = new T.Group(); part(.56, .4, .16, mat(0x7A4A2A, { roughness: .4 }), 0, -.22, 0, pb, { r: .05 }); part(.2, .06, .06, mat(0x4A2C18), 0, .2, 0, pb, { r: .02 }); pAv.ra.add(pb); pb.position.set(0, -1.02, .28);
+  pAv = makeAvatar({ shirt: '#0EA5E0', pants: '#2F5088', look: 'cap', fit: 'hoodie', hair: 'short', hairc: HAIRC[1], skin: '#E0AC69', capc: 0xFF4F8B, shoes: '#FFFFFF', sole: '#C3CDD8' }); player = pAv.g; S.add(player);
+  const pb = new T.Group(); part(.16, .42, .6, mat(0x7A4A2A, { roughness: .4 }), 0, -.5, 0, pb, { r: .05 }); [-.1, .1].forEach(z => part(.05, .12, .04, mat(0x4A2C18), 0, -.12, z, pb, { r: .01 })); part(.06, .05, .26, mat(0x4A2C18), 0, -.02, 0, pb, { r: .02 }); [-.18, .18].forEach(z => part(.17, .07, .07, mat(0xE8C04A), 0, -.16, z, pb, { r: .01 })); pAv.la.add(pb); pb.position.set(0, -.16, .02);
   pShadow = blobShadow(.9); S.add(pShadow); updTag();
   const h = st.pos ? { x: st.pos[0], z: st.pos[2], face: 0 } : myHome(); P.x = h.x; P.z = h.z; P.y = st.pos ? st.pos[1] : .3; P.face = h.face; yaw = h.face + Math.PI;
   if (app.clientHeight > app.clientWidth) { dist = camD = 14; pitch = .4 }
@@ -48,26 +48,35 @@ function movePlayer(dt) {
   if (ny <= gnd) { if (!P.ground && P.vy < -14) { pAv.squash = clamp(-P.vy / 120, .08, .28); dust(nx, gnd, nz, 6); SFX.land() } ny = gnd; P.vy = 0; P.ground = true } else if (ny > gnd + .06) P.ground = false;
   P.x = nx; P.y = ny; P.z = nz;
   const spd = Math.hypot(P.vx, P.vz);
-  if (spd > .5 && has) { const tf = Math.atan2(P.vx, P.vz); let d = tf - P.face; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; P.face += d * Math.min(1, dt * 14) }
+  const f0 = P.face; if (spd > .5 && has) { const tf = Math.atan2(P.vx, P.vz); let d = tf - P.face; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; P.face += d * Math.min(1, dt * 14) }
   player.position.set(P.x, P.y, P.z); player.rotation.y = P.face; pShadow.position.set(P.x, gnd + .03, P.z); pShadow.material.opacity = clamp(1 - (P.y - gnd) / 6, .2, 1);
-  animAvatar(pAv, dt, !P.ground ? 'air' : spd > .6 ? 'walk' : 'idle', spd, P.vy);
+  { let tr = P.face - f0; while (tr > Math.PI) tr -= Math.PI * 2; while (tr < -Math.PI) tr += Math.PI * 2; pAv.turn = tr / Math.max(dt, .001) } pAv.look = near && spd < 1 ? lookAt(pAv, near.x, P.y + 1.8, near.z, 6) : null;
+  if (pAv.A.act && pAv.A.act.emote && (spd > 1 || !P.ground)) stopAct(pAv);
+  animAvatar(pAv, dt, !P.ground ? 'air' : spd > .5 ? 'walk' : 'idle', spd, P.vy);
   if (P.ground && spd > 6) { P.stepT -= dt * spd; if (P.stepT < 0) { P.stepT = 5.5; dust(P.x - P.vx * .03, gnd, P.z - P.vz * .03, 1) } }
   near = null; let nd = 1e9; INTER.forEach(it => { if (!it.allFl && curFloor) return; const d = Math.hypot(P.x - it.x, P.z - it.z); if (d < it.r && d < nd) { nd = d; near = it } });
   const pr = $('#prompt'); if (near) { pr.hidden = false; $('#pt').textContent = near.label } else pr.hidden = true;
 }
-function updCam(dt) {
-  const sy = Math.max(0, P.y - 1); sun.target.position.set(P.x, sy, P.z); sun.position.set(P.x + sunOff.x, sy + sunOff.y, P.z + sunOff.z); fill.target.position.set(P.x, sy, P.z); fill.position.set(P.x - sunOff.x, sy + 30, P.z - sunOff.z);
-  if (auraM) { auraM.rotation.y += dt * 1.2; auraM.children[0].material.opacity = .55 + Math.sin(clock * 3) * .2 }
-  if (cine) { if (cine.cut) { cam.position.copy(cine.cp); cine.cut = false } else cam.position.addScaledVector(cine.lp.clone().sub(cam.position).normalize(), cine.drift * dt); if (shake > 0) { shake = Math.max(0, shake - dt); cam.position.y += (Math.random() - .5) * shake } cam.lookAt(cine.lp); return }
-  const hx = P.x, hy = P.y + 2.4, hz = P.z;
-  const pt = curFloor ? Math.max(pitch, .62) : pitch, cp = Math.cos(pt); let cx, cy, cz;
-  let tmin = 1; const dx = Math.sin(yaw) * cp * dist, dy = Math.sin(pt) * dist, dz = Math.cos(yaw) * cp * dist;
+// share of the camera arm (0 to 1) that is free of walls for a view direction
+function camFree(yw, pt) {
+  const hx = P.x, hy = P.y + 2.4, hz = P.z, cp = Math.cos(pt), dx = Math.sin(yw) * cp * dist, dy = Math.sin(pt) * dist, dz = Math.cos(yw) * cp * dist; let tmin = 1;
   for (const c of COL) {
     if (!c.cam || (curFloor && c.mine)) continue; let t0 = 0, t1 = 1, hit = true;
     for (const [o, d, mn, mx] of [[hx, dx, c.x0, c.x1], [hy, dy, c.y0, c.top], [hz, dz, c.z0, c.z1]]) { if (Math.abs(d) < 1e-6) { if (o < mn || o > mx) { hit = false; break } } else { let a = (mn - o) / d, b = (mx - o) / d; if (a > b) { const q = a; a = b; b = q } t0 = Math.max(t0, a); t1 = Math.min(t1, b); if (t0 > t1) { hit = false; break } } }
     if (hit && t0 > 0 && t0 < tmin) tmin = t0;
-  }
-  const want = tmin < 1 ? Math.max(.12, tmin - .05) : 1, target = dist * want;
+  } return tmin;
+}
+// turns the camera to the most open side, starting with the view from behind the player
+function freeYaw() { let best = P.face + Math.PI, bv = 0; for (const a of [0, .5, -.5, 1, -1, 1.5, -1.5, 2, -2]) { const v = camFree(P.face + Math.PI + a, pitch) - Math.abs(a) * .08; if (v > bv) { bv = v; best = P.face + Math.PI + a } } return best }
+function updCam(dt) {
+  const sy = Math.max(0, P.y - 1); sun.target.position.set(P.x, sy, P.z); sun.position.set(P.x + sunOff.x, sy + sunOff.y, P.z + sunOff.z); fill.target.position.set(P.x, sy, P.z); fill.position.set(P.x - sunOff.x, sy + 30, P.z - sunOff.z);
+  if (auraM) { auraM.rotation.y += dt * 1.2; auraM.children[0].material.opacity = .55 + Math.sin(clock * 3) * .2 }
+  if (player) player.visible = !!cine || camD > 1.9; // no view from inside the head
+  if (cine) { if (cine.cut) { cam.position.copy(cine.cp); cine.cut = false } else cam.position.addScaledVector(cine.lp.clone().sub(cam.position).normalize(), cine.drift * dt); if (shake > 0) { shake = Math.max(0, shake - dt); cam.position.y += (Math.random() - .5) * shake } cam.lookAt(cine.lp); return }
+  const hx = P.x, hy = P.y + 2.4, hz = P.z;
+  const pt = curFloor ? Math.max(pitch, .62) : pitch, cp = Math.cos(pt); let cx, cy, cz;
+  const tmin = camFree(yaw, pt);
+  const want = tmin < 1 ? Math.max(.02, tmin - .05) : 1, target = dist * want;
   camD = target < camD ? target : lerp(camD, target, 1 - Math.exp(-dt * 6));
   cx = hx + Math.sin(yaw) * cp * camD; cy = Math.max(.6, hy + Math.sin(pt) * camD); cz = hz + Math.cos(yaw) * cp * camD;
   camPos.set(cx, cy, cz); cam.position.copy(camPos);
@@ -81,7 +90,7 @@ const isTyping = () => { const a = document.activeElement; return a && (a.tagNam
 addEventListener('keydown', e => {
   if (e.key === 'Escape' && cur) { closePanel(); return } if (cur || isTyping()) return; const k = e.key.toLowerCase();
   if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' ', 'shift'].includes(k)) { keys[k] = true; e.preventDefault() }
-  if (k === ' ') jump(); if (k === 'e' && near && !e.repeat && !cine) near.act(); if (k === 'f' && !e.repeat) $('#go').click();
+  if (k === ' ') jump(); if (k === 'e' && near && !e.repeat && !cine) near.act(); if (k === 'f' && !e.repeat) $('#go').click(); if (k === 'g' && !e.repeat && !cine) emoMenu(); if (!$('#emo').hidden && k >= '1' && k <= '8') { doEmote(EMOTES[k - 1][0]); emoMenu(false) }
 });
 addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false });
 addEventListener('blur', () => { Object.keys(keys).forEach(k => keys[k] = false) });

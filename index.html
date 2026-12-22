@@ -101,7 +101,7 @@ svg.i{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.2;stro
 #clovers{top:106px;width:212px;display:flex;gap:8px}
 .cl{flex:1;height:50px;display:flex;align-items:center;justify-content:center;gap:6px;font:700 19px Fredoka,sans-serif}
 .cl[aria-pressed=true]{box-shadow:0 0 0 3px var(--cc),0 0 18px var(--cc),0 4px 0 rgba(5,48,86,.25);transform:translateY(-2px)}
-#boosts{top:164px;width:212px;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px}
+#boosts{top:162px;width:240px;display:flex;justify-content:flex-end;gap:5px}#boosts .chip{white-space:nowrap}
 .chip{height:28px;padding:0 11px;border-radius:14px;display:flex;align-items:center;gap:5px;font:600 13px Fredoka,sans-serif;white-space:nowrap}
 #br{right:calc(12px + env(safe-area-inset-right));bottom:calc(10px + env(safe-area-inset-bottom));width:240px;height:190px;transform:scale(var(--k));transform-origin:100% 100%}
 #br>*{position:absolute}
@@ -123,6 +123,8 @@ kbd{font:700 11px Fredoka,sans-serif;padding:1px 6px;border-radius:6px;backgroun
 #jump{display:none}
 .touch #br{width:240px}.touch #invw{right:92px}.touch #auto{right:108px}
 .touch #jump{display:grid;place-items:center;right:0;bottom:4px;width:84px;height:84px;border-radius:50%;font:700 16px Fredoka,sans-serif}
+#emb{right:146px;bottom:4px;width:50px;height:50px;border-radius:50%;display:grid;place-items:center;color:#0B4F80}#emb kbd{position:absolute;right:-6px;top:-6px}.touch #emb{right:16px;bottom:98px;width:54px;height:54px}.touch #emb kbd,.touch #emo kbd{display:none}
+#emo{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;padding:9px;border-radius:22px;width:100%}#emo[hidden]{display:none}#emo button{position:relative;height:44px;border-radius:14px;font:700 16px Fredoka,sans-serif;color:#0B3A5C;background:linear-gradient(#fff,#DDF1FD);box-shadow:0 0 0 1.5px #6CC0EC,0 2px 0 rgba(5,48,86,.2)}#emo button:active{transform:translateY(2px)}#emo kbd{position:absolute;left:-3px;top:-5px;font-size:10px;padding:1px 5px}
 #bl{left:calc(18px + env(safe-area-inset-left));bottom:calc(18px + env(safe-area-inset-bottom));transform:scale(var(--k));transform-origin:0 100%;display:none}
 .touch #bl{display:block}
 #joy{position:relative;width:132px;height:132px;border-radius:50%;background:radial-gradient(rgba(255,255,255,.35),rgba(255,255,255,.12));border:2px solid rgba(255,255,255,.85);box-shadow:0 0 0 1.5px rgba(14,165,224,.7);touch-action:none}
@@ -142,10 +144,10 @@ kbd{font:700 11px Fredoka,sans-serif;padding:1px 6px;border-radius:6px;backgroun
 .bar.gn b{background:repeating-linear-gradient(-45deg,rgba(255,255,255,.4) 0 5px,transparent 5px 10px),linear-gradient(#E9FFC2,#7EE33E 50%,#3FB523 51%,#A6EE6C)}
 @media (orientation:portrait){
  #tl,#cash,#menu{width:174px}#menu{gap:6px}.mb{height:56px;font-size:11.5px}#cv{font-size:23px}
- #tr,#luck,#clovers,#boosts{width:196px}#orbs{gap:6px}.orb{width:43px;height:43px}#luck{top:52px;font-size:15px}#clovers{top:100px}.cl{height:46px}
- #tc{top:calc(var(--k) * 186px + 14px + env(safe-area-inset-top));width:380px}#news{width:380px}
+ #tr,#luck,#clovers{width:196px}#orbs{gap:6px}.orb{width:43px;height:43px}#luck{top:52px;font-size:15px}#clovers{top:100px}.cl{height:46px}
+ #tc{top:calc(var(--k) * 192px + 14px + env(safe-area-inset-top));width:380px}#news{width:380px}
  #bc{bottom:calc(var(--k) * 200px + 14px + env(safe-area-inset-bottom))}
- #boosts{top:164px}
+ #boosts{top:152px;width:230px}
 }
 
 /* windows */
@@ -227,9 +229,8 @@ kbd{font:700 11px Fredoka,sans-serif;padding:1px 6px;border-radius:6px;backgroun
 @keyframes mfl{0%{opacity:0}40%{opacity:1}100%{opacity:0;transform:scale(1.8)}}
 @keyframes mres{0%{transform:scale(.4)}100%{transform:scale(1.15)}}
 .mfx.mut .res{box-shadow:0 0 0 3px var(--mc,#FFC928),0 0 32px var(--mc,#FFC928)}.mfx.m1{--mc:#FFC928}.mfx.m2{--mc:#7FE3FF}.mfx.m3{--mc:#FF4FD8}
-.achb{position:absolute;left:50%;bottom:24%;min-width:260px;padding:10px 20px;border-radius:20px;text-align:center;transform:translate(-50%,0);animation:ach 3.4s cubic-bezier(.3,1.4,.6,1) forwards}
-.achb small{display:block;font:600 13px Fredoka,sans-serif;opacity:.8}.achb b{display:block;font:700 24px Fredoka,sans-serif}.achb span{font:700 14px Fredoka,'Trebuchet MS',system-ui,sans-serif}
-@keyframes ach{0%{transform:translate(-50%,60vh)}14%{transform:translate(-50%,0)}86%{transform:translate(-50%,0);opacity:1}100%{transform:translate(-50%,0) scale(.8);opacity:0}}
+.achb{display:flex;align-items:center;gap:8px;white-space:nowrap}
+.achb small{font:600 12px Fredoka,sans-serif;opacity:.8}.achb b{font:700 16px Fredoka,sans-serif}.achb span{font:700 12px Fredoka,'Trebuchet MS',system-ui,sans-serif;opacity:.85}
 /* loot drop: a gift box falls, shakes, bursts open with rays, the item pops out and flies into Items */
 .loot{position:absolute;width:150px;height:170px;margin:-85px 0 0 -75px;--rc:#2E8BFF}
 .loot.big{transform:scale(1.5)}
@@ -254,7 +255,7 @@ kbd{font:700 11px Fredoka,sans-serif;padding:1px 6px;border-radius:6px;backgroun
 #lb::before,#lb::after{content:"";position:absolute;left:0;right:0;height:0;background:#000;transition:height .4s}
 #lb::before{top:0}#lb::after{bottom:0}
 .cine #lb::before,.cine #lb::after{height:9vh}
-.cine #news,.cine #ev,.cine #card,.cine #sign,.cine #hugo{opacity:0}
+.cine #toasts,.cine #news,.cine #ev,.cine #card,.cine #sign,.cine #hugo{opacity:0}
 /* subway ride */
 #ride{position:absolute;inset:0;z-index:9;display:grid;place-items:center;background:#0A0E18;overflow:hidden}
 #ride[hidden]{display:none}
@@ -340,9 +341,11 @@ kbd{font:700 11px Fredoka,sans-serif;padding:1px 6px;border-radius:6px;backgroun
    <kbd id="gk">F</kbd>
   </div>
   <button id="jump" class="g" aria-label="Jump">JUMP</button>
+  <button id="emb" class="g" aria-label="Emotes" aria-expanded="false"><svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M8 14.2c1 1.8 2.4 2.6 4 2.6s3-.8 4-2.6"/><path d="M9 9.2v.6M15 9.2v.6"/></svg><kbd>G</kbd></button>
  </div>
  <div id="bl" class="grp"><div id="joy" aria-label="Move"><span id="knob"></span></div></div>
  <div id="bc" class="grp">
+  <div id="emo" class="g" hidden></div>
   <button id="prompt" class="g" hidden><kbd>E</kbd><span id="pt"></span></button>
   <div id="feed"></div>
   <button id="ipog" class="g" data-open="ipo" aria-label="IPO"><span id="g2">IPO</span><span class="bar gn"><b id="g2b"></b></span><span id="g2v">$0 / 1M</span></button>

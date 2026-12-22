@@ -93,7 +93,7 @@ function mutateFx(k, to) {
   const w = document.createElement('div'); w.className = 'mfx mut m' + to; w.innerHTML = `<div class="mc g res">${cardHtml(u, to, parseK(k).s)}</div>`; $('#fxt').appendChild(w); setTimeout(() => w.remove(), 1700);
   if (i >= 0 && deskSlots[i] && deskSlots[i].fl === curFloor) { const s = deskSlots[i]; sparks(new T.Vector3(s.wx, s.wy + 2.6, s.wz), new T.Color(col), 30); popAt(s.wx, s.wy + 4.2, s.wz, col, MUT[to].n + '!') }
 }
-function achBadge(a) { const d = document.createElement('div'); d.className = 'achb gold'; d.innerHTML = `<small>Achievement</small><b>${esc(a[1])}</b><span>${esc(a[5])}</span>`; $('#fxt').appendChild(d); setTimeout(() => d.remove(), 3600) }
+function achBadge(a) { const d = document.createElement('div'); d.className = 'toast gold achb'; d.innerHTML = `<small>Achievement</small><b>${esc(a[1])}</b><span>${esc(a[5])}</span>`; const t = $('#toasts'); t.appendChild(d); while (t.children.length > 2) t.firstChild.remove(); setTimeout(() => d.remove(), 3600) }
 
 /* ---------- item icons (simple vector pictures) and the loot drop ---------- */
 const ICON = {
@@ -181,13 +181,6 @@ function miniCases(list) {
     });
   });
 }
-// the new worker jumps out of the briefcase and runs to its desk
-function jumpOut(r) {
-  const i = r.deskI, [fx, fz] = toW(myPlot, 0, TABLE_Z), from = new T.Vector3(fx, 1.7, fz); let to;
-  if (i >= 0 && deskSlots[i] && !deskSlots[i].fl) { const s = deskSlots[i], [wx, wz] = toW(myPlot, s.x, s.z - 1.2); to = new T.Vector3(wx, .3, wz) } else if (floorsFor(st.ipo) && deskKeys().indexOf(r.best.k) >= LOBBY_DESKS) { const [wx, wz] = toW(myPlot, 8.4, ELEV.z); to = new T.Vector3(wx, .3, wz) } else { const [wx, wz] = toW(myPlot, rnd(-1.5, 1.5), TABLE_Z + 3); to = new T.Vector3(wx, .3, wz) } // upstairs workers run to the elevator
-  const av = workerAvatar(r.best.k); av.g.scale.setScalar(.35); av.g.position.copy(from); av.g.rotation.y = Math.atan2(to.x - from.x, to.z - from.z); S.add(av.g);
-  anim((tt, dt) => { const p = Math.min(1, tt / .75); av.g.position.lerpVectors(from, to, p); av.g.position.y += Math.sin(p * Math.PI) * 2.2; av.g.scale.setScalar(lerp(.35, .95, p)); animAvatar(av, dt, 'air', 0, p < .5 ? 1 : -1); if (p >= 1) { S.remove(av.g); dust(to.x, .3, to.z, 5); releaseDesk(i); return false } })
-}
 function divineFx() {
   setFx('gold'); const [x, z] = toW(myPlot, 0, TABLE_Z), m = new T.MeshBasicMaterial({ color: 0xFFD24A, transparent: true, opacity: .55, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false });
   const beam = new T.Mesh(new T.CylinderGeometry(1.1, 1.6, 140, 24, 1, true), m); beam.position.set(x, 70, z); S.add(beam);
@@ -208,7 +201,7 @@ function ipoCinematic(o) {
   let truck = null;
   anim((tt, dt) => {
     if (!cine) return false; cine.t = tt;
-    ev('ring', .5, () => { pAv.wave = 1.6; ringBell(); SFX.bell() });
+    ev('ring', .5, () => { playAct(pAv, 'interact', { full: true, sp: 1.3 }); ringBell(); SFX.bell() }); ev('joy', 1.5, () => { playAct(pAv, 'cheer', { full: true }); pAv.mood = 'happy'; pAv.moodT = 2.5 });
     ev('shares', 1.1, () => { showBanText('IPO ' + o.n + '! +' + o.n + ' share' + (o.n > 1 ? 's' : '') + ' for share upgrades'); const [sx, sy] = toScreen(new T.Vector3(BELL.x, 3.4, BELL.z)); for (let i = 0; i < Math.min(12, 2 + o.n * 2); i++) hudFly('share', 'IR', sx + rnd(-30, 30), sy + rnd(-20, 20), $('[data-open=upgrades]'), i * 70, .4) });
     ev('cut', 2.7, () => { teleport(myHome(), true); fadeFlash(); const [cx, cz] = toW(myPlot, 15, 9), [lx, lz] = toW(myPlot, 0, -20); shot(cx, 14 + floorsFor(st.ipo) * 1.2, cz, lx, 5 + floorsFor(st.ipo) * 1.8, lz, .3) });
     if (o.moved) {
@@ -219,7 +212,7 @@ function ipoCinematic(o) {
     ev('scaf', T0, () => { scaffold(true); SFX.build() });
     ev('grow', T0 + .9, () => { buildPlayerBuilding(); buildDesks(); buildDecor(); bldG.scale.y = .2; for (let i = 0; i < 10; i++) { const [x, z] = toW(myPlot, rnd(-11, 11), rnd(-30, -9)); dust(x, .3, z, 4) } });
     if (tt > T0 + .9 && tt < T0 + 2.6) bldG.scale.y = lerp(.2, 1, easeOutBack(clamp((tt - T0 - .9) / 1.5, 0, 1)));
-    ev('unscaf', T0 + 2.7, () => { bldG.scale.y = 1; scaffold(false); SFX.fan(); confetti(); if (!o.moved) showBanText(SIGNS[Math.min(st.ipo, 10)] + ': ' + floorsFor(st.ipo) + ' floor' + (floorsFor(st.ipo) === 1 ? '' : 's') + ' now') });
+    ev('unscaf', T0 + 2.7, () => { bldG.scale.y = 1; scaffold(false); SFX.fan(); confetti(); teamReact('cheer', 3); playAct(hugoAv, 'dance', { full: true, loop: 6 }); playersReact('gz on IPO!!'); if (!o.moved) showBanText(SIGNS[Math.min(st.ipo, 10)] + ': ' + floorsFor(st.ipo) + ' floor' + (floorsFor(st.ipo) === 1 ? '' : 's') + ' now') });
     if (truck && tt > T0 + 2.8) { truck.position.x += dt * 14 * clamp(tt - T0 - 2.8, 0, 1) }
     if (tt > T0 + 3.8) { if (truck) { S.remove(truck) } cine = null; app.classList.remove('cine'); fadeFlash(); drawAll(); save(); nextReveal(); setTimeout(() => openPanel('ipodone'), 400); return false }
   });
@@ -242,15 +235,15 @@ function applySky() {
   const U = skyMat.uniforms; U.top.value.copy(top); U.mid.value.copy(mid); U.bot.value.copy(bot); U.haze.value.copy(haze); U.glow.value = fxMode === 'space' ? 0 : lerp(.12, 1, d);
   U.sunDir.value.copy(sunOff).normalize(); U.sunCol.value.copy(CC('#9FB6FF', low > .5 ? '#FFD9A8' : '#FFF1D6', d));
   S.fog.color.copy(mid.clone().lerp(haze, .35)); S.fog.near = fxMode === 'space' ? 200 : 70;
-  hemi.intensity = lerp(.45, 1.05, d) * (fxMode === 'space' ? .6 : 1); hemi.color.copy(CC('#6C80C0', fxMode === 'gold' ? '#FFE6A0' : '#CFE7FF', d)); hemi.groundColor.copy(CC('#2A2A3A', '#8A7356', d));
-  sun.intensity = lerp(.8, 3.9 - low * .5, d); sun.color.copy(CC('#9FB6FF', '#FFEBD0', d).lerp(new T.Color('#FFB36B'), low * .35 * d));
-  fill.intensity = lerp(.12, .45, d);
+  hemi.intensity = lerp(.85, 1.05, d) * (fxMode === 'space' ? .6 : 1); hemi.color.copy(CC('#6C80C0', fxMode === 'gold' ? '#FFE6A0' : '#CFE7FF', d)); hemi.groundColor.copy(CC('#2A2A3A', '#8A7356', d));
+  sun.intensity = lerp(1.15, 3.9 - low * .5, d); sun.color.copy(CC('#9FB6FF', '#FFEBD0', d).lerp(new T.Color('#FFB36B'), low * .35 * d));
+  fill.intensity = lerp(.25, .45, d);
   if (officeLight) officeLight.intensity = lerp(40, 24, d);
   const nt = 1 - d; if (poolMat) { poolMat.opacity = nt * .5; spillMat.opacity = nt * .45; haloMat.opacity = nt * .75; starMat.opacity = nt; headMat && (headMat.opacity = nt * .4); if (shopWinMat) shopWinMat.emissiveIntensity = nt * 1.1; moon.material.opacity = clamp(nt * 1.4 - .2, 0, 1); moon.position.copy(sunOff).normalize().multiplyScalar(-640); moon.position.y = Math.abs(moon.position.y) + 120 }
   envMats.forEach(m => m.envMapIntensity = lerp(.12, .9, d));
   emis.forEach(m => m.emissiveIntensity = (1 - d) * 1.15); lampMats.forEach(m => m.emissiveIntensity = (1 - d) * 3); neonMats.forEach(m => m.emissiveIntensity = lerp(1.6, .7, d));
   if (bloom) { bloom.strength = lerp(.5, .3, d); bloom.threshold = .92 }
   if (grade) { const G = grade.uniforms; G.sat.value = lerp(1.05, 1.16, d); G.con.value = lerp(1.1, 1.07, d); G.tint.value.set(lerp(.93, 1.02, d), lerp(.97, 1, d), lerp(1.08, .97, d)); if (fxMode === 'gold') G.tint.value.set(1.08, 1.02, .88) }
-  R.toneMappingExposure = lerp(1.15, 1.05, d);
+  R.toneMappingExposure = lerp(1.2, 1.12, d);
 }
-function hugoSays(t) { if (!hugoAv) return; hugoAv.wave = 1.4; hugoAv.mood = 'wow'; hugoAv.moodT = 1.5; if (t && st.tut >= TDONE) hugoPop(t, 6) }
+function hugoSays(t) { if (!hugoAv) return; playAct(hugoAv, 'wave'); hugoAv.mood = 'wow'; hugoAv.moodT = 1.5; if (t && st.tut >= TDONE) hugoPop(t, 6) }
