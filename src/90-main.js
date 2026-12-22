@@ -58,7 +58,7 @@ function fit() {
     const L = s => $(s).getBoundingClientRect(), mid = w / 2, room = (a, b, max, min) => Math.floor(clamp((Math.min(mid - a, b - mid) - 7) * 2 / k, min, max));
     cw = room(L('#cash').right, L('#luck').left, 400, 230); bw = room(TOUCH ? L('#joy').right : 0, L('#multi').left, 340, 230) }
   app.style.setProperty('--cw', cw + 'px'); app.style.setProperty('--bw', bw + 'px'); app.classList.toggle('slim', cw < 360); app.classList.toggle('slimb', bw < 330);
-  if (R) { R.setSize(w, h, false); if (composer) { composer.setSize(w, h); if (bloom) bloom.resolution.set(w / 2, h / 2) } }
+  if (R && (w !== fitW || h !== fitH)) { fitW = w; fitH = h; R.setSize(w, h, false); if (composer) { composer.setSize(w, h); if (bloom) bloom.resolution.set(w / 2, h / 2) } if (loopN && ok3d && !R.getContext().isContextLost()) drawFrame() } // a new size empties the picture: draw it again at once
 }
 // everything that happens in the game during dt seconds (no drawing)
 function step(dt) {
@@ -88,7 +88,6 @@ function step(dt) {
 // keep every shader that was built once: building it again during play is a visible hitch on phones
 let keptN = 0; function keepShaders() { const L = R.info.programs; if (!L || L.length === keptN) return; L.forEach(p => { if (!p.kept) { p.kept = true; p.usedTimes++ } }); keptN = L.length }
 // every shader of the reveal stage, for the current graphics level. The three workers together use all kinds of material (checked by a test)
-let wasGfx = '';
 function warmStage(draw) {
   pullStart({ best: { u: UNITS[0], m: 0, k: keyOf(UNITS[0].id, 2, 0), isNew: false }, all: [], item: null, deskI: -1 }); const more = [keyOf(30, 1, 0), keyOf(32, 0, 0), keyOf(9, 0, 0)].map((k, i) => { const a = workerAvatar(k); a.g.position.set(i * 3 - 1.5, 0, 0); RS.add(a.g); const g = tagSprite('x', '#fff', 1); a.g.add(g); return [a, g] }); PU.lv = 2; PB.veil.visible = PB.shards.visible = PB.beams.visible = PB.stars.visible = PB.moon.visible = PB.ring.visible = true; PU.av.g.visible = true; pullConfetti(2); pullParts(PB.conf, .01, true); pullParts(PB.coin, .01, false); PB.safe.visible = true; pullCandle(0, '#fff'); PU.alpha = 1; PB.fx.add({ p: CASEP, l: 9 }); PB.fx.update(.001); RC.position.set(0, 2, 11); RC.lookAt(0, 1.3, 0); draw(1); silhouette(PU.av, true); PU.solid = true; draw(1); silhouette(PU.av, false); more.forEach(([a, g]) => { a.g.remove(g); g.material.map.dispose(); g.material.dispose(); RS.remove(a.g); dropAvatar(a) }); RS.remove(PU.av.g); dropAvatar(PU.av); PU.can.forEach(c => PB.chart.remove(c.g)); PU.can = []; PU.on = false; PB.fx.clear(); $('#pull').hidden = true; app.classList.remove('pulling', 'pullbig'); keepShaders();
 }
@@ -105,7 +104,7 @@ function warmUp() {
   const speed = () => { draw(1); let b = draw(1); if (b < 60) for (let i = 0; i < 4; i++) b = Math.min(b, draw(3)); return b }; draw(1); hid.forEach(o => { o.frustumCulled = true }); keepShaders();
   if (auto) { if (st.set.gfx === 'high' && speed() > 19) { st.set.gfx = 'mid'; setupPost(); applySky() } if (st.set.gfx === 'mid' && speed() > 24) { st.set.gfx = 'low'; setupPost(); applySky(); draw(1) } } keepShaders();
   try { if (!MS) buildMetro(); view.scene = MS; view.cam = MC2; MC2.position.set(3, 2.4, 6.4); MC2.lookAt(-4, 1.8, -2); MT.train.position.x = 0; MT.tun.visible = true; draw(1); MT.tun.visible = false; MT.train.position.x = 60 } finally { view.scene = view.cam = null }
-  warmStage(draw); wasGfx = gfxLevel;
+  warmStage(draw);
   WF.clear(); gav.forEach(dropAvatar); S.remove(g); geo.dispose(); mats.forEach(m => m.dispose());
 }
 let frozen = false; // tests stop the clock and call step() themselves
@@ -122,13 +121,19 @@ function oops(where, e) {
 try { const at = localStorage.getItem(CRUMB); errLast = localStorage.getItem(ERRK) || ''; if (at) { noteErr('Stopped at: ' + at); localStorage.removeItem(CRUMB) } } catch (e) { }
 let loopN = 0; const kick = () => { const id = ++loopN; const go = t => { if (id !== loopN) return; try { loop(t) } catch (e) { oops('frame', e) } requestAnimationFrame(go) }; requestAnimationFrame(go) };
 setInterval(() => { if (loopN && !document.hidden && !frozen && performance.now() - last > 4000) { last = performance.now(); kick() } }, 2000); // the browser forgot our next frame
-cv.addEventListener('webglcontextlost', e => { e.preventDefault(); noteErr(VER + ' graphics memory lost'); setTimeout(() => { if (R && R.getContext().isContextLost()) { save(); location.reload() } }, 2500) });
+// the phone took the graphics memory away: say so, save, start again one level lower. In the background phones do this to every page, then the level stays
+let lostG = false;
+cv.addEventListener('webglcontextlost', e => {
+  e.preventDefault(); if (lostG) return; lostG = true; frozen = true; crumb(''); noteErr(VER + ' graphics memory lost, ' + gfxLevel + (easeN ? '-' + easeN : '') + (PU.on ? ', reveal ' + PU.ph + ' ' + PU.u.id : cur ? ', window ' + cur : '')); if (!document.hidden) { st.set.gfx = st.set.gfxTop = BELOW[gfxLevel]; st.set.gfxUser = false } if (ok3d) save();
+  let L = []; try { L = JSON.parse(sessionStorage.getItem(KEY + '-lost') || '[]').filter(t => Date.now() - t < 120e3); L.push(Date.now()); sessionStorage.setItem(KEY + '-lost', JSON.stringify(L)) } catch (x) { }
+  const el = $('#load'), go = () => { if (document.hidden) document.addEventListener('visibilitychange', go, { once: true }); else location.reload() }; el.hidden = false;
+  if (L.length > 3) { el.textContent = 'Your phone is out of graphics memory. Close other apps, then tap here. Your progress is saved.'; el.addEventListener('click', go, { once: true }) } else { el.textContent = 'One moment, the graphics restart. Your progress is saved.'; setTimeout(go, 1000) }
+});
 function loop(now) {
   const dt = clamp((now - last) / 1000, 0, .1); last = now; if (!frozen) { try { step(dt) } catch (e) { oops('game', e) } }
   if (ok3d) {
-    if (wasGfx && wasGfx !== gfxLevel && !PU.on && !cine) { warmStage(() => drawFrame()); wasGfx = gfxLevel; last = performance.now() } // new graphics level: build its reveal shaders now, not in the middle of a reveal
-    facesTick(); drawFrame(); keepShaders();
-    fpsT += dt; fpsN++; if (fpsT > 3) { const fps = fpsN / fpsT; fpsT = 0; fpsN = 0; if (!DEBUG && !lowGfx && fps < (gfxLevel === 'high' ? 40 : 26)) { slow++; if (slow >= 2) { slow = 0; st.set.gfx = st.set.gfxTop = gfxLevel === 'high' ? 'mid' : 'low'; setupPost(); applySky(); toast('Graphics set to ' + (st.set.gfx === 'mid' ? 'Medium' : 'Low') + ' for a smoother game (Settings)') } } else slow = 0 }
+    if (easeN > 1) { R.shadowMap.autoUpdate = false; if (++shN % 2) R.shadowMap.needsUpdate = true } facesTick(); drawFrame(); keepShaders();
+    fpsT += dt; fpsN++; if (fpsT > 2) { const fps = fpsN / fpsT; fpsT = 0; fpsN = 0; if (!DEBUG && fps < (gfxLevel === 'high' && !easeN ? 40 : 27)) { if (++slow >= 2) { slow = 0; easeDown() } } else slow = 0 }
   }
 }
 

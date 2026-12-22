@@ -31,6 +31,18 @@ const GradeShader = {
   vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
   fragmentShader: 'uniform sampler2D tDiffuse;uniform float sat,con,vig;uniform vec3 tint;varying vec2 vUv;void main(){vec3 c=texture2D(tDiffuse,vUv).rgb;float l=dot(c,vec3(.2126,.7152,.0722));c=mix(vec3(l),c,sat);c=(c-.5)*con+.5;c*=tint;vec2 d=vUv-.5;c*=1.-vig*dot(d,d)*2.;gl_FragColor=vec4(clamp(c,0.,1.),1.);}'
 };
+/* A slow phone during play: only the resolution, the glow and the shadow rhythm go down. That costs nothing. A lower graphics level
+   needs new shaders for the whole city (the game stands still for seconds, with an empty picture), so it waits for the next start. */
+const EASE = { high: [1, .8, .66, .55], mid: [1, .85, .72, .6], low: [1, .85, .72] }, BELOW = { high: 'mid', mid: 'low', low: 'low' }; let easeN = 0, baseR = 1, shN = 0, fitW = 0, fitH = 0;
+function easeDown() {
+  const L = EASE[gfxLevel]; if (easeN >= L.length - 1) return; easeN++; if (easeN > 1) st.set.gfxTop = BELOW[gfxLevel]; if (bloom) bloom.enabled = false;
+  const r = Math.max(.7, baseR * L[easeN]); R.setPixelRatio(r); if (composer) composer.setPixelRatio(r); fitW = 0; fit();
+}
+// another level, chosen in Settings: everything is prepared behind the loading screen
+function newLevel(v) {
+  const el = $('#load'); el.textContent = 'Changing the graphics…'; el.hidden = false; st.set.gfx = v; st.set.gfxUser = true;
+  setTimeout(() => { try { setupPost(); applySky(); drawFrame(); if (!PU.on && !cine) warmStage(() => drawFrame()); drawFrame(); keepShaders() } catch (e) { oops('graphics', e) } el.hidden = true; last = performance.now() }, 90);
+}
 // quality: high = bloom + grade + soft shadows, mid = grade only, low = plain render
 function setupPost() {
   gfxLevel = st.set.gfx === 'low' ? 'low' : st.set.gfx === 'mid' ? 'mid' : 'high'; lowGfx = gfxLevel === 'low';
@@ -38,8 +50,8 @@ function setupPost() {
   const dpr = window.devicePixelRatio || 1, sm = gfxLevel === 'high' ? 2048 : 1024;
   if (sun.shadow.mapSize.x !== sm) { sun.shadow.mapSize.set(sm, sm); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null } }
   R.shadowMap.type = gfxLevel === 'low' ? T.PCFShadowMap : T.PCFSoftShadowMap;
-  if (lowGfx) { R.setPixelRatio(1); fit(); return }
-  R.setPixelRatio(Math.min(dpr, gfxLevel === 'high' ? (TOUCH ? 1.75 : 2) : (TOUCH ? 1.25 : 1.5)));
+  easeN = 0; fitW = 0; R.shadowMap.autoUpdate = true; R.setPixelRatio(baseR = lowGfx ? 1 : Math.min(dpr, gfxLevel === 'high' ? (TOUCH ? 1.75 : 2) : (TOUCH ? 1.25 : 1.5)));
+  if (lowGfx) { fit(); return }
   const rt = new T.WebGLRenderTarget(2, 2, { type: T.HalfFloatType, samples: gfxLevel === 'high' ? (TOUCH ? 2 : 4) : 2 });
   composer = new EffectComposer(R, rt); worldPass = new RenderPass(S, cam); composer.addPass(worldPass); pullPass = new OverPass(); composer.addPass(pullPass);
   if (gfxLevel === 'high') { bloom = new UnrealBloomPass(new T.Vector2(256, 256), .3, .5, .9); composer.addPass(bloom) }

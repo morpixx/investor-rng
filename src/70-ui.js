@@ -231,7 +231,7 @@ function render(id) {
   wb.innerHTML = h; fillFaces(wb); wb.scrollTop = sc; if (id === 'workers' && flashK) { cardFlash(flashK[0], flashK[1]); flashK = null }
   if (id === 'move' || id === 'fs') makeCode();
   const on = (sid, f) => { const el = $('#' + sid); if (el) el.onchange = e => f(e.target.value) };
-  on('sa', v => st.set.anim = +v); on('stime', v => { st.set.time = v; applySky() }); on('spv', v => st.set.preview = +v); on('sgfx', v => { st.set.gfx = v; st.set.gfxUser = true; setupPost(); applySky() });
+  on('sa', v => st.set.anim = +v); on('stime', v => { st.set.time = v; applySky() }); on('spv', v => st.set.preview = +v); on('sgfx', v => { newLevel(v) });
   ['smus', 'ssfx'].forEach(sid => { const el = $('#' + sid); if (el) el.oninput = e => { st.set[sid === 'smus' ? 'mus' : 'sfx'] = e.target.value / 100; startMusic(); setVol() } });
   refreshCosts();
 }
