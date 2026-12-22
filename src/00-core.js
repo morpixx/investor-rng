@@ -58,12 +58,13 @@ const MUT = [{ n: '', m: 1 }, { n: 'Gold', m: 2, p: .02 }, { n: 'Diamond', m: 5,
 const CLCH = { 1: [.001, .0001, .00001], 2: [.002, .0002, .00002], 3: [.004, .0004, .00004], 4: [.008, .0008, .00008], 5: [.015, .0015, .00015], 6: [.03, .003, .0003], 7: [.05, .005, .0005], 8: [.08, .008, .0008], 9: [.12, .012, .0012], 10: [.18, .018, .0018], 11: [.25, .025, .0025] };
 const CLV = [['g', 'Green clover', '#3FB523', 100, '×100'], ['o', 'Golden clover', '#E0A000', 1e3, '×1,000'], ['d', 'Diamond clover', '#22B0E0', 1e4, '×10,000']];
 const CASES = [{ n: 'Leather', at: 0, b: 1, cap: 10, col: 0x7A4A2A, met: 0 }, { n: 'Aluminium', at: 1, b: 1.5, cap: 25, col: 0xC3CCD6, met: .8 }, { n: 'Gold', at: 3, b: 2, cap: 100, col: 0xFFC928, met: .9 }, { n: 'Diamond', at: 6, b: 3, cap: 300, col: 0x9BEAFF, met: .3 }, { n: 'Wall Street', at: 10, b: 5, cap: 1000, col: 0x1C1C24, met: .6 }];
+// the last level of every upgrade must cost less than the IPO (checked by a simulation): first everything to the max, then ring the bell
 const UPG = [
   { id: 'auto', n: 'Auto-Invest', d: () => 'Your team invests by itself', max: 1, b: 1000, f: 1 },
-  { id: 'luck', n: 'Luck', d: l => 'Rarer workers · now +' + (l * 5) + '%', max: 50, b: 100, f: 1.4 },
+  { id: 'luck', n: 'Luck', d: l => 'Rarer workers · now +' + (l * 5) + '%', max: 50, b: 100, f: 1.33 },
   { id: 'speed', n: 'Deal speed', d: l => 'Faster deals · now ' + (1.5 * Math.pow(.96, l)).toFixed(2) + ' s', max: 20, b: 150, f: 1.5 },
-  { id: 'desks', n: 'Desks', d: () => deskN() >= deskCap() ? 'Building full · IPO adds floors' : 'More workers earn · now ' + deskN() + ' of ' + deskCap(), get max() { return Math.max(0, deskCap() - deskBase()) }, b: 300, f: 1.3, k: 30, f2: 1.08 },
-  { id: 'multi', n: 'Multi-Deal', d: l => 'More workers per deal · now ×' + (1 + l), max: 4, b: 5e5, f: 12 },
+  { id: 'desks', n: 'Desks', d: () => deskN() >= deskCap() ? 'Building full · IPO adds floors' : 'More workers earn · now ' + deskN() + ' of ' + deskCap(), get max() { return Math.max(0, deskCap() - deskBase()) }, b: 300, f: 1.3, k: 30, f2: 1.06 },
+  { id: 'multi', n: 'Multi-Deal', d: l => 'More workers per deal · now ×' + (1 + l), max: 4, b: 5e5, f: 6 },
   { id: 'pity', n: 'Guarantee', d: l => 'Epic at least every ' + (50 - 3 * l) + ' deals', max: 10, b: 1000, f: 1.6 },
   { id: 'item', n: 'Item chance', d: l => 'Bonus item chance · now ' + (5 + l) + '%', max: 15, b: 5000, f: 1.7 },
   { id: 'off', n: 'Offline time', d: l => 'Earn while away · up to ' + (2 + l * .5) + ' h', max: 8, b: 1000, f: 2 }];
