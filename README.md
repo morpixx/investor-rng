@@ -21,7 +21,7 @@ Open the GitHub Pages link of this repository. On iPhone, open it in Safari, cop
 
 ## Code
 
-The game is split into modules in `src/` (data, state, graphics, animation clips, avatars, animator, world, people, player, effects, UI, main loop). `python3 build.py` joins them into `game.js`, which `index.html` loads.
+The game is split into modules in `src/` (data, state, graphics, animation clips, avatars, animator, world, people, player, effects, UI, main loop). `python3 build.py` joins them into `game.js`, which `index.html` loads. It also gives every build a version (`version.json`): an open game checks it every few minutes and loads a newer build by itself.
 
 Add `?debug` to the address for test helpers in the browser console (`window.__ir`).
 

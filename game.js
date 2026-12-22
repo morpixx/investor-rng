@@ -31,22 +31,25 @@ const TIERS = [null,
   { n: 'Epic', c: '#A24CFF', l: 1, h: 2.4 }, { n: 'Legendary', c: '#FFB000', l: 1, h: 3.0 }, { n: 'Mythic', c: '#FF3B6B', l: 2, h: 4.2 },
   { n: 'Secret', c: '#2B2F3A', l: 2, h: 5.2 }, { n: 'Divine', c: '#F2C200', l: 3, h: 34 }, { n: 'Cosmic', c: '#5A3DFF', l: 3, h: 62 },
   { n: 'Eternal', c: '#8FA3C0', l: 4, h: 30 }, { n: '???', c: '#FF2BD6', l: 4, h: 30 }];
-const DEN = [0, 0, 4, 10, 50, 250, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8];
+// 1 in X at luck ×1. Mythic and rarer are moments you remember: about one per half hour in the first offices
+const wrapA = a => isFinite(a) ? a - Math.PI * 2 * Math.round(a / (Math.PI * 2)) : 0; // angle in -PI..PI without a loop: a broken number must never hang the page
+const VER = (() => { try { return new URL(import.meta.url).searchParams.get('v') || 'dev' } catch (e) { return 'dev' } })(); // build.py puts the version behind game.js?v=
+const DEN = [0, 0, 4, 16, 150, 2500, 6e4, 8e5, 1e7, 1e8, 1e9, 1e10];
 const UNITS = [
   [1, 'Coffee Intern', 'COFE', 1, 'Tech', 'human'], [1, 'Mail Carrier', 'PSTM', 1, 'Real estate', 'cap'], [1, 'Janitor', 'MOPP', 2, 'Energy', 'human'], [1, 'Bank Teller', 'TELR', 3, 'Finance', 'human'],
   [2, 'Accountant', 'ACCT', 5, 'Finance', 'glasses'], [2, 'Call Center Agent', 'CALL', 6, 'Tech', 'headset'], [2, 'Warehouse Worker', 'BOXX', 8, 'Energy', 'hardhat'], [2, 'Salesperson', 'SELL', 10, 'Leisure', 'human'],
   [3, 'Hamster Trader', 'HMST', 25, 'Finance', 'hamster'], [3, 'Spreadsheet Nerd', 'GRID', 30, 'Tech', 'glasses'], [3, 'Influencer Parrot', 'PRRT', 40, 'Leisure', 'parrot'], [3, 'Pizza Tycoon', 'PIZZ', 50, 'Leisure', 'chef'],
   [4, 'Stockbroker', 'BRKR', 150, 'Finance', 'human'], [4, 'Lawyer Fox', 'LAWF', 200, 'Real estate', 'fox'], [4, 'Real Estate Agent', 'RLTR', 250, 'Real estate', 'human'], [4, 'Startup Founder', 'IDEA', 300, 'Tech', 'cap'],
-  [5, 'Banker Cat', 'MEOW', 1e3, 'Finance', 'cat'], [5, 'Hedge Fund Shark', 'SHRK', 1300, 'Finance', 'shark'], [5, 'Penguin Auditor', 'PNGU', 1600, 'Energy', 'penguin'], [5, 'Yacht Captain', 'YACH', 2e3, 'Leisure', 'captain'],
-  [6, 'Oil Baron', 'OILB', 1e4, 'Energy', 'tophat'], [6, 'Tech Billionaire Bot', 'BOTS', 15e3, 'Tech', 'robot'], [6, 'Gold Rush Grandpa', 'NUGG', 2e4, 'Real estate', 'hardhat'],
-  [7, 'Golden Bull', 'GBUL', 25e4, 'Finance', 'bull'], [7, 'Bear Boss', 'BRBS', 3e5, 'Finance', 'bear'], [7, 'The Whale', 'WHAL', 35e4, 'Leisure', 'whale'], [7, 'The Insider', 'INSD', 4e5, 'Tech', 'shades'], [7, 'Vault Golem', 'VLTG', 45e4, 'Real estate', 'golem'], [7, 'Compound Interest Wizard', 'WZRD', 5e5, 'Energy', 'wizard'],
-  [8, 'Mercury, God of Trade', 'MRKR', 4e6, 'Finance', 'winged'], [8, 'King Midas', 'MIDA', 5e6, 'Real estate', 'crown'], [8, 'Golden Dragon', 'DRGN', 6e6, 'Energy', 'dragon'],
-  [9, 'Moon Property Shark', 'MOON', 8e7, 'Real estate', 'astro'], [9, 'Planet Broker', 'ORBT', 1e8, 'Tech', 'astro'], [9, 'Black Hole Bank', 'HOLE', 12e7, 'Finance', 'void'],
-  [10, 'The Invisible Hand', 'HAND', 2e9, 'Finance', 'ghost'], [10, 'Time-Traveling Investor', 'TMTX', 25e8, 'Tech', 'tophat'],
-  [11, 'The Megacorp', 'MEGA', 5e10, 'All', 'mega'],
+  [5, 'Banker Cat', 'MEOW', 3e3, 'Finance', 'cat'], [5, 'Hedge Fund Shark', 'SHRK', 4e3, 'Finance', 'shark'], [5, 'Penguin Auditor', 'PNGU', 5e3, 'Energy', 'penguin'], [5, 'Yacht Captain', 'YACH', 6e3, 'Leisure', 'captain'],
+  [6, 'Oil Baron', 'OILB', 8e4, 'Energy', 'tophat'], [6, 'Tech Billionaire Bot', 'BOTS', 12e4, 'Tech', 'robot'], [6, 'Gold Rush Grandpa', 'NUGG', 16e4, 'Real estate', 'hardhat'],
+  [7, 'Golden Bull', 'GBUL', 2e6, 'Finance', 'bull'], [7, 'Bear Boss', 'BRBS', 24e5, 'Finance', 'bear'], [7, 'The Whale', 'WHAL', 28e5, 'Leisure', 'whale'], [7, 'The Insider', 'INSD', 32e5, 'Tech', 'shades'], [7, 'Vault Golem', 'VLTG', 36e5, 'Real estate', 'golem'], [7, 'Compound Interest Wizard', 'WZRD', 4e6, 'Energy', 'wizard'],
+  [8, 'Mercury, God of Trade', 'MRKR', 4e7, 'Finance', 'winged'], [8, 'King Midas', 'MIDA', 5e7, 'Real estate', 'crown'], [8, 'Golden Dragon', 'DRGN', 6e7, 'Energy', 'dragon'],
+  [9, 'Moon Property Shark', 'MOON', 8e8, 'Real estate', 'astro'], [9, 'Planet Broker', 'ORBT', 1e9, 'Tech', 'astro'], [9, 'Black Hole Bank', 'HOLE', 12e8, 'Finance', 'void'],
+  [10, 'The Invisible Hand', 'HAND', 2e10, 'Finance', 'ghost'], [10, 'Time-Traveling Investor', 'TMTX', 25e9, 'Tech', 'tophat'],
+  [11, 'The Megacorp', 'MEGA', 5e11, 'All', 'mega'],
   // seasonal workers: only in briefcases during their month, they come back every year
-  [5, 'Christmas Elf Accountant', 'ELFA', 1800, 'Leisure', 'elf', 12], [6, 'Vampire Banker', 'VAMP', 18e3, 'Finance', 'vampire', 10],
-  [5, 'Easter Bunny Broker', 'BUNY', 1700, 'Finance', 'bunny', 4], [6, 'Surf Investor', 'SURF', 16e3, 'Leisure', 'surfer', 7]
+  [5, 'Christmas Elf Accountant', 'ELFA', 55e2, 'Leisure', 'elf', 12], [6, 'Vampire Banker', 'VAMP', 14e4, 'Finance', 'vampire', 10],
+  [5, 'Easter Bunny Broker', 'BUNY', 52e2, 'Finance', 'bunny', 4], [6, 'Surf Investor', 'SURF', 13e4, 'Leisure', 'surfer', 7]
 ].map(([t, name, tk, inc, sec, look, season], id) => ({ id, t, name, tk, inc, sec, look, season: season || 0 }));
 const CORE = UNITS.filter(u => !u.season);
 const inSeason = u => !u.season || u.season === MONTH || (u.season === 7 && MONTH === 8);
@@ -60,7 +63,7 @@ const UPG = [
   { id: 'luck', n: 'Luck', d: l => 'Rarer workers · now +' + (l * 5) + '%', max: 50, b: 100, f: 1.4 },
   { id: 'speed', n: 'Deal speed', d: l => 'Faster deals · now ' + (1.5 * Math.pow(.96, l)).toFixed(2) + ' s', max: 20, b: 150, f: 1.5 },
   { id: 'desks', n: 'Desks', d: () => deskN() >= deskCap() ? 'Building full · IPO adds floors' : 'More workers earn · now ' + deskN() + ' of ' + deskCap(), get max() { return Math.max(0, deskCap() - deskBase()) }, b: 300, f: 1.3, k: 30, f2: 1.08 },
-  { id: 'multi', n: 'Multi-Deal', d: l => 'More workers per deal · now ×' + (1 + l), max: 4, b: 5e4, f: 6 },
+  { id: 'multi', n: 'Multi-Deal', d: l => 'More workers per deal · now ×' + (1 + l), max: 4, b: 5e5, f: 12 },
   { id: 'pity', n: 'Guarantee', d: l => 'Epic at least every ' + (50 - 3 * l) + ' deals', max: 10, b: 1000, f: 1.6 },
   { id: 'item', n: 'Item chance', d: l => 'Bonus item chance · now ' + (5 + l) + '%', max: 15, b: 5000, f: 1.7 },
   { id: 'off', n: 'Offline time', d: l => 'Earn while away · up to ' + (2 + l * .5) + ' h', max: 8, b: 1000, f: 2 }];
@@ -129,14 +132,14 @@ const fresh = () => ({
   sup: { inc: 0, clover: 0, mut: 0, start: 0 },
   inv: {}, locks: {}, desks: [], idx: {}, feed: [],
   items: { lucky: 0, coffee: 0, tax: 0, energy: 0, potion: 0, insider: 0, umbrella: 0, paint: 0, dust: 0, star: 0, rainbow: 0 },
-  cl: { g: 0, o: 0, d: 0 }, armed: null, luckyArmed: false, pity: 50, pityL: 500,
+  cl: { g: 0, o: 0, d: 0 }, armed: null, luckyArmed: false, pity: 50, pityL: 1000,
   charms: { owned: {}, eq: [] }, decor: {}, ach: {}, title: '', aura: '', xtitles: [],
   stats: { dfound: 0, rainbow: 0, merges: 0 },
   boost: { coffee: 0, energy: 0, potion: 0, umbrella: 0, star: 0, crash: 0, rush: 0, sl2: 0, sl5: 0, ny: 0 },
   gp: {}, starter: false, newsHist: [],
   tut: 0, tutEpic: false, taught: {}, autoOn: true, autoSell: {},
   daily: { day: 0, last: '' }, q: { date: '', list: [], prog: {}, got: [], bonus: false, earn0: 0 },
-  set: { mus: .4, sfx: .8, anim: 6, skip: false, autoPlace: true, zones: false, time: 'auto', preview: 0, gfx: 'high' },
+  set: { mus: .4, sfx: .8, anim: 6, skip: false, autoPlace: true, zones: false, time: 'auto', preview: 0, gfx: 'high', gfxTop: 'high' },
   last: Date.now(), tod: .32, pos: null
 });
 let st = fresh();
@@ -189,8 +192,8 @@ function takeSave(d) { d.last = Date.now(); try { save(); localStorage.setItem(B
 /* ================= FORMULAS ================= */
 const keyOf = (id, m, s) => id + '|' + m + '|' + (s || 0);
 const parseK = k => { const [a, b, c] = k.split('|'); return { u: UNITS[+a], m: +b, s: +(c || 0) } };
-// money upgrade prices grow with each level and ×15 with every IPO (like the IPO goal), so every new office is a real new run
-const IPO_PRICE = 15;
+// money upgrade prices grow with each level and ×12 with every IPO (like the IPO goal), so every new office is a real new run
+const IPO_PRICE = 12;
 // desks get cheaper per level after level k (f2), so the upper floors of the big towers can still be filled
 const cost = u => { const l = st.up[u.id], g = u.k ? Math.pow(u.f, Math.min(l, u.k)) * Math.pow(u.f2, Math.max(0, l - u.k)) : Math.pow(u.f, l); return Math.ceil(u.b * g * Math.pow(IPO_PRICE, st.ipo)) };
 const scost = u => Math.ceil(u.b * Math.pow(u.f, st.sup[u.id]));
@@ -200,8 +203,8 @@ const LOBBY_DESKS = 12, PER_FLOOR = 8;
 const deskBase = () => 5 + (st.gp.desks5 ? 5 : 0);
 const deskCap = (ipo = st.ipo) => LOBBY_DESKS + PER_FLOOR * floorsFor(ipo);
 const deskN = () => Math.min(deskCap(), deskBase() + st.up.desks);
-// balance from the economy simulation: first IPO after ~15-25 min, the second after ~1 h, then hours
-const IPO_BASE = 1e8, IPO_STEP = 15;
+// balance from a simulation with these rules: a perfect player reaches IPO 1 after ~9 min, IPO 2 after ~25, IPO 3 after ~1 h; most people need about twice as long
+const IPO_BASE = 5e8, IPO_STEP = 12;
 const ipoReq = () => IPO_BASE * Math.pow(IPO_STEP, st.ipo);
 const charmSlots = () => 1 + (st.ipo >= 3 ? 1 : 0) + (st.gp.charm ? 1 : 0);
 const deskKeys = () => st.desks.slice(0, deskN());
@@ -249,7 +252,7 @@ let inv80 = false;
 function addUnit(u, m) {
   const isNew = !st.idx[u.id]; st.idx[u.id] = true; if (u.t > st.best) st.best = u.t;
   if (m === 3) st.stats.rainbow++;
-  if (!isNew && st.autoSell[u.t] && m === 0) { const g = u.inc * 60 * mult(); st.cash += g; return { isNew, sold: true } }
+  if (!isNew && st.autoSell[u.t] && m === 0) { const g = u.inc * 60 * mult(); st.cash += g; return { isNew, sold: g, k: keyOf(u.id, m, 0) } }
   let k = keyOf(u.id, m, 0); st.inv[k] = (st.inv[k] || 0) + 1;
   const tot = totalUnits(); if (tot >= 400 && !inv80) { inv80 = true; toast('Inventory 80% full: merge or sell workers, or turn on auto-sell in Settings', 'gold') } if (tot > 500) sellWeakest();
   if (st.set.autoPlace) placeNew(k); else if (st.desks.length < deskN()) st.desks.push(k);
@@ -264,8 +267,15 @@ function bestPlace(withNews) { const all = []; Object.keys(st.inv).forEach(k => 
 function merge(k, quiet) {
   const { u, m, s } = parseK(k); if (s >= 3 || (st.inv[k] || 0) < 3 || st.locks[k]) return null;
   removeUnit(k, 3); const nk = keyOf(u.id, m, s + 1); st.inv[nk] = (st.inv[nk] || 0) + 1; placeNew(nk);
-  st.stats.merges++; qProg('merge', 1); SFX.fan(); mergeFx(u, m, s + 1); if (!quiet) toast('Merged into ' + u.name + ' ' + '★'.repeat(s + 1), 'gold'); syncDesks(); checkAch(); if (les === 'merge2') lesGo('lock'); return nk
+  st.stats.merges++; qProg('merge', 1); if (quiet === 2) return nk; SFX.merge(s); mergeFx(u, m, s + 1); flashK = [nk, '#FFC928']; syncDesks(); checkAch(); if (les === 'merge2') lesGo('lock'); return nk
 }
+// all merges with one tap, locked workers stay as they are
+const mergeCount = () => { const n = Object.assign({}, st.inv); let c = 0; for (let s = 0; s < 3; s++) Object.keys(n).forEach(k => { const p = parseK(k); if (p.s !== s || st.locks[k]) return; const q = Math.floor(n[k] / 3); if (!q) return; c += q; const nk = keyOf(p.u.id, p.m, s + 1); n[nk] = (n[nk] || 0) + q }); return c };
+function mergeAll() {
+  const before = income(); let n = 0, best = null; for (let s = 0; s < 3; s++) Object.keys(st.inv).forEach(k => { if (parseK(k).s !== s) return; while ((st.inv[k] || 0) >= 3) { const nk = merge(k, 2); if (!nk) break; n++; if (!best || eff(nk) > eff(best)) best = nk } });
+  if (!n) return; bestPlace(false); flashK = [best, '#FFC928']; mergeNote = `Merged ${n} time${n === 1 ? '' : 's'}: +$${fmt(Math.max(0, income() - before))}/s. Best: ${parseK(best).u.name} ${'★'.repeat(parseK(best).s)}`; SFX.fan(); syncDesks(); checkAch(); if (les === 'merge2') lesGo('lock')
+}
+let mergeNote = '';
 function sell(k) { if (st.locks[k] || !st.inv[k]) return; const g = eff(k) * 60 * mult(); removeUnit(k, 1); st.cash += g; SFX.coin(); toast('Sold for $' + fmt(g)); syncDesks() }
 function mutate(k, item, to) { const { u, m, s } = parseK(k); if (m >= to || !st.items[item] || !st.inv[k]) return; st.items[item]--; const wasDesk = onDesk(k) >= st.inv[k]; removeUnit(k, 1); const nk = keyOf(u.id, to, s); st.inv[nk] = (st.inv[nk] || 0) + 1; if (to === 3) st.stats.rainbow++; placeNew(nk); if (wasDesk) bestPlace(false); SFX.fan(); syncDesks(); mutateFx(nk, to); checkAch() }
 
@@ -281,7 +291,7 @@ function doDeal(manual) {
   st.pity -= n; st.pityL -= n; const mx = Math.max(...res);
   if (!st.tutEpic && st.deals < 15 && st.deals + n >= 15) { if (mx < 4) res[n - 1] = 4; st.tutEpic = true }
   else if (st.pityL <= 0 && mx < 5) res[n - 1] = 5; else if (st.pity <= 0 && mx < 4) res[n - 1] = 4;
-  const mx2 = Math.max(...res); if (mx2 >= 4) st.pity = 50 - 3 * st.up.pity; if (mx2 >= 5) st.pityL = 500;
+  const mx2 = Math.max(...res); if (mx2 >= 4) st.pity = 50 - 3 * st.up.pity; if (mx2 >= 5) st.pityL = 1000;
   const usedClover = !!a; if (a) { st.cl[a[0]]--; st.armed = null; qProg('clover', 1) }
   if (st.luckyArmed) { st.luckyArmed = false; st.items.lucky-- }
   const gm = (news && news.k === 'gold' ? news.m : 1) * (1 + .05 * st.sup.mut), mb = 1 + .05 * st.sup.mut, midas = onDeskId(30) ? .01 : 0; let best = null; const all = [];
@@ -289,14 +299,14 @@ function doDeal(manual) {
     const u = pick(pool(t)); let m = 0; const r = Math.random();
     if (r < MUT[3].p * mb) m = 3; else if (r < (MUT[2].p + MUT[3].p) * mb) m = 2; else if (r < MUT[1].p * gm + midas + (MUT[2].p + MUT[3].p) * mb) m = 1;
     const out = addUnit(u, m); if (t >= 4) qProg('epic', 1); if (t >= 5) qProg('legend', 1);
-    st.feed.unshift([t, u.name]); const e = { u, m, isNew: out.isNew, k: out.k }; all.push(e); if (!best || t > best.u.t || (t === best.u.t && m > best.m)) best = e
+    st.feed.unshift([t, u.name]); const e = { u, m, isNew: out.isNew, k: out.k, sold: out.sold || 0 }; all.push(e); if (!best || t > best.u.t || (t === best.u.t && m > best.m)) best = e
   });
   st.feed.length = Math.min(st.feed.length, 3);
   let item = null; if (Math.random() < .05 + .01 * st.up.item) { let tot = 0; DROPS.forEach(d => tot += d[1]); let r = Math.random() * tot; item = 'lucky'; for (const d of DROPS) { r -= d[1]; if (r <= 0) { item = d[0]; break } } st.items[item]++ }
   st.deals += n; qProg('deals', n); cool = coolNow();
   if (onDeskId(13) && Math.random() < .05) { cool = 0; deskPop(deskIndexOfId(13), '#E8732C', 'Free deal!') }
   syncDesks();
-  const r = { best, all, item, deskI: holdDesk(best.k) }, stage = pullWanted(r, manual), show = stage || (best.u.t >= st.set.anim && !st.set.skip && !curFloor);
+  const r = { best, all, item, deskI: best.sold ? -1 : holdDesk(best.k) }, stage = pullWanted(r, manual), show = stage || (best.u.t >= st.set.anim && !st.set.skip && !curFloor);
   if (stage) { if (PU.on) { if (PU.q.length < 2) PU.q.push(r); else releaseDesk(r.deskI) } else pullStart(r) } else if (show) { SFX.deal(); queueReveal(r) }
   else { releaseDesk(r.deskI); if (manual) { showCard(best.u, best.m, best.isNew); SFX.pling(best.u.t); if (best.u.t >= 7 && !st.set.skip) showBan(best.u) } if (item) itemGot(item, manual) }
   if (stage && !manual) SFX.deal(); else if (ok3d && stage && !curFloor && pAv && P.ground && Math.hypot(P.x - toW(myPlot, 0, TABLE_Z)[0], P.z - toW(myPlot, 0, TABLE_Z)[1]) < 5) playAct(pAv, 'interact', { sp: 1.7 });
@@ -1042,7 +1052,7 @@ function showProp(av, k, on) {
   const g = PROPG[k].clone(); av.props[k] = g; av.bones[RH].add(g); if (k === 'mug') { g.position.set(.05, -.2, .16); g.rotation.set(1.1, 0, 0) } if (k === 'phone') { g.position.set(.1, -.1, .02); g.rotation.set(.3, 0, 0) } if (k === 'tablet') { g.position.set(.2, -.26, .12); g.rotation.set(1.2, 0, 0) }
 }
 // head angles from an avatar to a point in the world, or null when it is behind or too far
-function lookAt(av, x, y, z, max) { const g = av.g.position, e = av.g.matrixWorld.elements, ox = e[12], oy = e[13], oz = e[14], dx = x - ox, dz = z - oz, d = Math.hypot(dx, dz); if (d > max || d < .3) return null; let a = Math.atan2(dx, dz) - Math.atan2(e[8], e[10]); while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; if (Math.abs(a) > 1.9) return null; return [a, -Math.atan2(y - oy - 2.3, d)] }
+function lookAt(av, x, y, z, max) { const g = av.g.position, e = av.g.matrixWorld.elements, ox = e[12], oy = e[13], oz = e[14], dx = x - ox, dz = z - oz, d = Math.hypot(dx, dz); if (d > max || d < .3) return null; let a = Math.atan2(dx, dz) - Math.atan2(e[8], e[10]); a = wrapA(a); if (Math.abs(a) > 1.9) return null; return [a, -Math.atan2(y - oy - 2.3, d)] }
 
 /* ================= WORLD =================
    Map: the Wall Street plaza in the middle, a ring road, two rows of city blocks, then the plot street with
@@ -1772,7 +1782,7 @@ function updNight(dt) {
 function teleport(t, quiet) { if (curFloor) setFloor(0, { move: false }); P.x = t.x; P.z = t.z; P.y = 0.4; P.vy = 0; P.face = t.face; yaw = t.face + Math.PI; if (!quiet) { SFX.whoosh(); fadeFlash() } }
 
 /* ================= LIFE: workers, passers-by, other players, emotes ================= */
-const angDiff = (a, b) => { let d = b - a; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return d };
+const angDiff = (a, b) => { let d = b - a; d = wrapA(d); return d };
 // one step towards a point: turns smoothly, walks, returns true on arrival
 function stepTo(av, x, z, sp, dt) {
   const p = av.g.position, dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz), a = d > .02 ? angDiff(av.g.rotation.y, Math.atan2(dx, dz)) * (1 - Math.exp(-dt * 10)) : 0;
@@ -1806,7 +1816,7 @@ function teamReact(job, sec, sector) { if (!ok3d) return; deskVis.forEach(v => {
 const runners = [];
 function jumpOut(r, av0) {
   const i = r.deskI, k = r.best.k, L = (x, z) => toW(myPlot, x, z), face0 = myPlot.rot ? Math.PI : 0;
-  if (!k || !ok3d || runners.length >= 4) { if (av0) dropAvatar(av0); releaseDesk(i); return }
+  if (!k || r.best.sold || !ok3d || runners.length >= 4) { if (av0) dropAvatar(av0); releaseDesk(i); return }
   const slot = i >= 0 && deskSlots[i] && !deskSlots[i].fl ? deskSlots[i] : null, up = !slot && floorsFor(st.ipo) > 0 && deskKeys().indexOf(k) >= LOBBY_DESKS, u = r.best.u;
   const sx = (slot ? (slot.x < 0 ? -1 : 1) : pick([-1, 1])) * rnd(1.5, 2), lz = TABLE_Z - 2.2, path = [];
   if (slot) { const ax = Math.abs(slot.x) > 5 ? Math.sign(slot.x) * 5 : 0, sd = Math.sign(ax - slot.x) || 1; path.push([ax, lz], [ax, slot.z - 1], [slot.x + sd * 1.25, slot.z - 1]) } else if (up) path.push([6, lz], [8.6, ELEV.z]);
@@ -1980,9 +1990,9 @@ function movePlayer(dt) {
   if (ny <= gnd) { if (!P.ground && P.vy < -14) { pAv.squash = clamp(-P.vy / 120, .08, .28); dust(nx, gnd, nz, 6); SFX.land() } ny = gnd; P.vy = 0; P.ground = true } else if (ny > gnd + .06) P.ground = false;
   P.x = nx; P.y = ny; P.z = nz;
   const spd = Math.hypot(P.vx, P.vz);
-  const f0 = P.face; if (spd > .5 && has) { const tf = Math.atan2(P.vx, P.vz); let d = tf - P.face; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; P.face += d * Math.min(1, dt * 14) }
+  const f0 = P.face; if (spd > .5 && has) { const tf = Math.atan2(P.vx, P.vz); let d = tf - P.face; d = wrapA(d); P.face += d * Math.min(1, dt * 14) }
   player.position.set(P.x, P.y, P.z); player.rotation.y = P.face; pShadow.position.set(P.x, gnd + .03, P.z); pShadow.material.opacity = clamp(1 - (P.y - gnd) / 6, .2, 1);
-  { let tr = P.face - f0; while (tr > Math.PI) tr -= Math.PI * 2; while (tr < -Math.PI) tr += Math.PI * 2; pAv.turn = tr / Math.max(dt, .001) } pAv.look = near && spd < 1 ? lookAt(pAv, near.x, P.y + 1.8, near.z, 6) : null;
+  { let tr = P.face - f0; tr = wrapA(tr); pAv.turn = tr / Math.max(dt, .001) } pAv.look = near && spd < 1 ? lookAt(pAv, near.x, P.y + 1.8, near.z, 6) : null;
   if (pAv.A.act && pAv.A.act.emote && (spd > 1 || !P.ground)) stopAct(pAv);
   animAvatar(pAv, dt, !P.ground ? 'air' : spd > .5 ? 'walk' : 'idle', spd, P.vy);
   if (pBag) { pBag.parent.getWorldQuaternion(bagQ).invert(); bagT.setFromAxisAngle(bagY, P.face); bagQ.multiply(bagT); pBag.quaternion.slerp(bagQ, 1 - Math.exp(-dt * 16)) } // the briefcase always hangs down
@@ -2046,20 +2056,21 @@ const pend = e => { ptrs.delete(e.pointerId); pinch0 = 0 }; cv.addEventListener(
 cv.addEventListener('wheel', e => { dist = clamp(dist + e.deltaY * .012, 6, 36); e.preventDefault() }, { passive: false });
 
 /* ================= AUDIO: effects and a soft lofi loop, separate volumes ================= */
-let AC = null, sfxG = null, musG = null, noiseB = null;
+const acOn = A => A && A.state === 'running'; // a stopped audio system (music app, call) would only collect sounds that never end
+let acT = 0, AC = null, sfxG = null, musG = null, noiseB = null;
 function ac() {
   if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)() } catch (e) { return null } sfxG = AC.createGain(); sfxG.connect(AC.destination); const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2400; musG = AC.createGain(); musG.connect(lp).connect(AC.destination); const n = AC.sampleRate; noiseB = AC.createBuffer(1, n, n); const d = noiseB.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; setVol() }
-  if (AC.state === 'suspended') AC.resume(); return AC
+  if (AC.state !== 'running') { const n = performance.now(); if (n - acT > 700) { acT = n; try { AC.resume().catch(() => 0) } catch (e) { } } } return AC
 }
 function setVol() { if (!AC) return; sfxG.gain.value = st.set.sfx; musG.gain.value = st.set.mus * .55 }
 function tone(f, d, type, v, delay, to) {
   try {
-    if (st.set.sfx <= 0) return; const A = ac(); if (!A) return;
+    if (st.set.sfx <= 0) return; const A = ac(); if (!acOn(A)) return;
     const t0 = A.currentTime + (delay || 0), o = A.createOscillator(), g = A.createGain(); o.type = type || 'sine'; o.frequency.setValueAtTime(f, t0); if (to) o.frequency.exponentialRampToValueAtTime(to, t0 + d);
     g.gain.setValueAtTime(.0001, t0); g.gain.exponentialRampToValueAtTime(v || .15, t0 + .01); g.gain.exponentialRampToValueAtTime(.0001, t0 + d); o.connect(g).connect(sfxG); o.start(t0); o.stop(t0 + d + .05)
   } catch (e) { }
 }
-function noise(d, f, v, type, delay) { try { if (st.set.sfx <= 0) return; const A = ac(); if (!A) return; const t = A.currentTime + (delay || 0), s = A.createBufferSource(), fl = A.createBiquadFilter(), g = A.createGain(); s.buffer = noiseB; fl.type = type || 'bandpass'; fl.frequency.value = f; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + d); s.connect(fl).connect(g).connect(sfxG); s.start(t, Math.random() * .5); s.stop(t + d + .05) } catch (e) { } }
+function noise(d, f, v, type, delay) { try { if (st.set.sfx <= 0) return; const A = ac(); if (!acOn(A)) return; const t = A.currentTime + (delay || 0), s = A.createBufferSource(), fl = A.createBiquadFilter(), g = A.createGain(); s.buffer = noiseB; fl.type = type || 'bandpass'; fl.frequency.value = f; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + d); s.connect(fl).connect(g).connect(sfxG); s.start(t, Math.random() * .5); s.stop(t + d + .05) } catch (e) { } }
 const SFX = {
   click: () => tone(700, .06, 'sine', .07), deal: () => { tone(320, .05, 'square', .04); tone(480, .06, 'square', .04, .07) }, drop: () => tone(160, .12, 'triangle', .1, 0, 90),
   pling: t => { const f = 420 * Math.pow(2, (t - 1) / 4); tone(f, .25 + t * .05, 'sine', .13); if (t >= 4) tone(f * 1.5, .3 + t * .05, 'sine', .07, .08); if (t >= 8) tone(f * 2, .6 + t * .05, 'sine', .06, .2) },
@@ -2072,6 +2083,7 @@ const SFX = {
   dark: () => { tone(420, .55, 'sawtooth', .07, 0, 32); tone(120, .5, 'sine', .2, 0, 30); noise(.3, 500, .16, 'lowpass') }, heart: i => { tone(62 + i * 5, .2, 'sine', .42, 0, 34); tone(54 + i * 5, .26, 'sine', .34, .15, 30); noise(.09, 260, .2, 'lowpass'); tone(660 + i * 130, .5, 'triangle', .03 + i * .008) },
   quake: () => { for (let i = 0; i < 9; i++) noise(.12, 240 + i * 40, .16 + i * .02, 'lowpass', i * .085); tone(70, .8, 'sawtooth', .07, 0, 300); tone(240, .8, 'triangle', .05, 0, 1500); noise(.8, 2200, .1) }, boom: () => { tone(110, .9, 'sine', .5, 0, 26); noise(.7, 420, .42, 'lowpass'); noise(.35, 3000, .14, 'highpass') },
   burst: t => { noise(.45, t >= 5 ? 700 : 1600, .3, 'lowpass'); tone(90, .35, 'sine', .22, 0, 40); [1, 1.25, 1.5, 2].slice(0, t >= 5 ? 4 : t >= 3 ? 3 : 2).forEach((m, i) => tone(523 * m, .5 + t * .06, 'triangle', .08, i * .03)) },
+  merge: s => { const f = 660 * Math.pow(1.19, s); tone(f, .09, 'triangle', .09); tone(f * 1.5, .22, 'triangle', .09, .07) },
   crack: () => { noise(.25, 2400, .3); tone(220, .2, 'square', .05, 0, 80) }, build: () => { for (let i = 0; i < 8; i++) { noise(.05, 3000, .18, 'bandpass', i * .22); tone(300, .05, 'square', .03, i * .22) } },
   train: () => { noise(1.6, 300, .25, 'lowpass'); for (let i = 0; i < 6; i++) noise(.08, 1200, .12, 'bandpass', .15 + i * .22); tone(660, .5, 'sine', .05, 1.2); tone(550, .6, 'sine', .05, 1.45) },
   loot: r => { const f = [880, 990, 1175, 1400][r]; tone(f, .12, 'triangle', .08); tone(f * 1.25, .2, 'triangle', .08, .1); if (r >= 2) tone(f * 1.5, .35, 'sine', .07, .2); if (r >= 3) [1, 1.25, 1.5, 2].forEach((m, i) => tone(f * m, .3, 'sine', .05, .35 + i * .08)) },
@@ -2086,7 +2098,7 @@ function mhit(t, k) {
   const s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain(); s.buffer = noiseB; f.type = k === 's' ? 'bandpass' : 'highpass'; f.frequency.value = k === 's' ? 1800 : 7000; g.gain.setValueAtTime(k === 's' ? .16 : .04, t); g.gain.exponentialRampToValueAtTime(.001, t + (k === 's' ? .18 : .05)); s.connect(f).connect(g).connect(musG); s.start(t, Math.random() * .5); s.stop(t + .25)
 }
 function musicTick() {
-  if (!AC || st.set.mus <= 0 || document.hidden) return;
+  if (!acOn(AC) || st.set.mus <= 0 || document.hidden) return;
   const fast = rushOn() || !!crash || st.boost.ny > 0 || nyLeft !== null, e8 = 60 / (fast ? 100 : 76) / 2;
   if (MUS.next < AC.currentTime) MUS.next = AC.currentTime + .05;
   while (MUS.next < AC.currentTime + .35) {
@@ -2134,15 +2146,13 @@ function hudFly(cls, html, x0, y0, el, delay, size) {
   setTimeout(() => { d.style.transform = `translate(${r.left + r.width / 2 - x0}px,${r.top + r.height / 2 - y0}px) scale(${size || .5})`; d.style.opacity = '.2' }, 30 + (delay || 0)); setTimeout(() => d.remove(), 900 + (delay || 0)); return d
 }
 function confetti() { if (RM) return; const cols = ['#FF4F8B', '#FFD24A', '#22D3FF', '#7EE33E', '#A24CFF']; for (let i = 0; i < 26; i++) { const d = document.createElement('i'); d.className = 'cf'; d.style.left = rnd(30, 70) + '%'; d.style.background = pick(cols); d.style.setProperty('--dx', rnd(-160, 160) + 'px'); d.style.animationDelay = rnd(0, .25) + 's'; $('#fxl').appendChild(d); setTimeout(() => d.remove(), 1800) } }
-function cardHtml(u, m, s) { return `<header style="background:${TIERS[u.t].c}"><b>IR:${u.tk}</b><span>${TIERS[u.t].n}</span></header><div><strong>${esc(u.name)}${s ? ' ' + '★'.repeat(s) : ''}</strong><span>${m ? MUT[m].n : ''}</span></div>` }
-function mergeFx(u, m, s) {
-  const w = document.createElement('div'); w.className = 'mfx'; w.innerHTML = [0, 1, 2].map(i => `<div class="mc g" style="--i:${i - 1}">${cardHtml(u, m, s - 1)}</div>`).join('') + '<div class="mflash"></div>'; $('#fxt').appendChild(w);
-  requestAnimationFrame(() => requestAnimationFrame(() => w.classList.add('go')));
-  setTimeout(() => { w.innerHTML = `<div class="mc g res">${cardHtml(u, m, s)}</div>`; w.classList.add('done') }, 520); setTimeout(() => w.remove(), 1900)
-}
+let flashK = null; // [worker key, colour]: the card that lights up at the next draw of the team window
+// merging and mutating never cover the screen: the new card in the list lights up (cardFlash after the window is drawn),
+// outside the window it is one line in the feed
+function mergeFx(u, m, s) { if (cur) return; st.feed.unshift(['#FFC928', u.name + ' ' + '★'.repeat(s)]); st.feed.length = Math.min(st.feed.length, 3); drawFeed() }
+function cardFlash(k, cls) { const c = document.querySelector(`#wb .wk[data-w="${k}"]`); if (!c) return; c.classList.remove('mg'); void c.offsetWidth; c.style.setProperty('--mc', cls || '#FFC928'); c.classList.add('mg') }
 function mutateFx(k, to) {
-  const { u } = parseK(k), col = ['#fff', '#FFC928', '#7FE3FF', '#FF4FD8'][to], i = st.desks.indexOf(k);
-  const w = document.createElement('div'); w.className = 'mfx mut m' + to; w.innerHTML = `<div class="mc g res">${cardHtml(u, to, parseK(k).s)}</div>`; $('#fxt').appendChild(w); setTimeout(() => w.remove(), 1700);
+  const { u } = parseK(k), col = ['#fff', '#FFC928', '#7FE3FF', '#FF4FD8'][to], i = st.desks.indexOf(k); flashK = [k, col];
   if (i >= 0 && deskSlots[i] && deskSlots[i].fl === curFloor) { const s = deskSlots[i]; sparks(new T.Vector3(s.wx, s.wy + 2.6, s.wz), new T.Color(col), 30); popAt(s.wx, s.wy + 4.2, s.wz, col, MUT[to].n + '!') }
 }
 function achBadge(a) { const d = document.createElement('div'); d.className = 'toast gold achb'; d.innerHTML = `<small>Achievement</small><b>${esc(a[1])}</b><span>${esc(a[5])}</span>`; const t = $('#toasts'); t.appendChild(d); while (t.children.length > 2) t.firstChild.remove(); setTimeout(() => d.remove(), 3600) }
@@ -2343,19 +2353,29 @@ const PWC = ['#fff', '#D7E0EA', '#5BE37A', '#6CB8FF', '#C58BFF', '#FFC933', '#FF
 // is the pull shown on the stage, or only next to the table?
 function pullWanted(r, manual) {
   if (!ok3d || st.set.skip) return false; if (manual) return !cur; const u = r.best.u;
-  return !cur && !cine && !PU.on && st.tut >= TDONE && !les && u.t >= Math.max(4, st.set.anim) && (r.best.isNew || u.t >= 8 || clock - PU.last > 30)
+  return !cur && !cine && !PU.on && st.tut >= TDONE && !les && u.t >= Math.max(4, st.set.anim) && (r.best.isNew || u.t >= 8 || (chanceOf(u.t) < 1 / 400 && clock - PU.last > 60))
+}
+// how special is this rarity for you right now? The big show is only for workers you rarely get at your current luck
+const chanceOf = t => { let p = 0; odds(luckNow() * evMult()).forEach((v, i) => { if (i >= t) p += v }); return p };
+let darkLast = -999; const isWow = (t, isNew) => t >= 6 && (isNew || t >= 8 || (chanceOf(t) < 1 / 2500 && clock - darkLast > 180));
+// shaders for the new worker are built next to the running game while the case still falls and climbs. Without this the
+// phone stops right before the reveal. The dark shape waits until they are ready (at most 3 seconds)
+let pullRdy = true, pullCN = 0;
+function pullCompile(obj) {
+  const n = ++pullCN, old = R.getRenderTarget(); pullRdy = false; const ok = () => { if (n === pullCN) pullRdy = true };
+  try { R.setRenderTarget(composer ? composer.readBuffer : null); R.compileAsync(obj, RC, RS).then(ok, ok) } catch (e) { ok() } R.setRenderTarget(old)
 }
 function pullStart(r) {
   if (!RS) buildPull(); buildCase(); const { u, isNew } = r.best, t = u.t; if (!PB.chart) { PB.chart = new T.Group(); RS.add(PB.chart) }
-  const lv = t >= 5 || (t === 4 && isNew) ? 2 : t === 4 || (isNew && t === 3) ? 1 : 0, sp = lv === 2 ? 1 : clamp(1.5 / Math.max(.5, coolNow()), 1, 1.8);
-  Object.assign(PU, { on: true, solid: false, ph: 'drop', t: 0, tt: 0, r, u, T: t, lv, sp, k: 0, st: 0, can: [], col: 0, mix: 0, kick: 0, jolt: 0, fl: 0, rays: .25, open: 0, ringT: 9, last: clock, others: [], cd: lv === 2 ? 11.5 : 10.6, cy: 1.05, hx: 0, frz: 0, done: false, vault: false, dk: 0, hit: 0, bn: 0, ris: 0 });
+  const wow = isWow(t, isNew), lv = wow || (t >= 4 && isNew) || (t >= 5 && chanceOf(t) < 1 / 400) ? 2 : t >= 4 || (isNew && t === 3) ? 1 : 0, sp = lv === 2 ? 1 : clamp(1.5 / Math.max(.5, coolNow()), 1, 1.8);
+  Object.assign(PU, { on: true, solid: false, ph: 'drop', t: 0, tt: 0, r, u, T: t, lv, wow, sp, k: 0, st: 0, can: [], col: 0, mix: 0, kick: 0, jolt: 0, fl: 0, rays: .25, open: 0, ringT: 9, last: clock, others: [], cd: lv === 2 ? 11.5 : 10.6, cy: 1.05, hx: 0, frz: 0, age: 0, pn: 0, ph0: '', done: false, pre: [], more: r.all.filter(e => e !== r.best).slice(0, 9), vault: false, dk: 0, hit: 0, bn: 0, ris: 0 });
   PV.a.copy(PCOL[0][0]); PV.b.copy(PCOL[0][1]); PV.r.copy(PCOL[0][2]);
-  const av = PU.av = workerAvatar(r.best.k); av.g.visible = false; av.g.position.set(0, .5, 0); av.g.rotation.y = 0; av.g.scale.setScalar(.4); RS.add(av.g); PU.mats = null;
+  const av = PU.av = workerAvatar(r.best.k); av.g.visible = false; av.g.position.set(0, .5, 0); av.g.rotation.y = 0; av.g.scale.setScalar(.4); RS.add(av.g); PU.mats = null; pullCompile(av.g);
   PU.box = PB.case; PB.shards.visible = false; PB.case.visible = PB.safe.visible = false; PU.box.visible = true; PU.box.position.set(0, 7, 0); PU.box.rotation.set(0, -.35, 0); PU.box.scale.setScalar(1); PB.lid.rotation.x = 0; PB.door.rotation.y = 0; PB.wheel.rotation.z = 0; PB.leak.material.color.set('#FFF6D8');
   PB.chart.visible = true; PB.chart.position.set(0, .3, -2.6); PB.chart.scale.setScalar(1); PB.cone.material.opacity = 0; PB.halo.material.opacity = 0; PB.ring.visible = false; PB.conf.visible = PB.coin.visible = PB.stars.visible = PB.moon.visible = PB.beams.visible = false;
   app.classList.add('pulling'); app.classList.toggle('pullbig', lv === 2); const el = $('#pull'); el.hidden = false; el.classList.remove('lit'); el.classList.toggle('big', lv === 2); $('#pword').textContent = ''; $('#pinfo').innerHTML = ''; SFX.whoosh();
 }
-const PSTEP = k => { const { lv, T: t } = PU; if (lv === 0) return .1; if (t >= 6 && k === 5) return .5; if (lv === 1) return k >= t ? .26 : .13; return k >= t ? .62 : k === t - 1 && t >= 6 ? .42 : .15 + k * .025 }; // the last step makes you wait
+const PSTEP = k => { const { lv, T: t, wow } = PU; if (lv === 0) return .1; if (wow && k === 5) return .5; if (lv === 1) return k >= t ? .26 : .13; return k >= t ? .62 : k === t - 1 && wow ? .42 : .15 + k * .025 }; // the last step makes you wait
 function pullStepUp() {
   const k = ++PU.k, c = PWC[k]; pullCandle(k - 1, TIERS[k].c === '#2B2F3A' ? '#FFD24A' : TIERS[k].c); PU.col = k; PU.mix = 0; PU.jolt = 1; PU.kick = PU.lv === 2 ? .12 + k * .03 : .06; SFX.step(k); PB.leak.material.color.set(c).multiplyScalar(1.5);
   if (k < PU.T || PU.lv < 2) { if (k < PU.T) pullWord(TIERS[k].n, c) } else pullWord('?', c);
@@ -2364,7 +2384,7 @@ function pullStepUp() {
 const DCOL = ['#FF1F45', '#FFB800', '#FFE9A8', '#6A3DFF', '#CFE4FF', '#FF2BD6'].map(c => new T.Color(c)); // Mythic to ???
 const buzz = n => { try { if (!RM && navigator.vibrate) navigator.vibrate(n) } catch (e) { } };
 function pullDark() {
-  Object.assign(PU, { ph: 'dark', t: 0, bn: 0, nb: .62, hit: 0, ris: 0, cut: false, bc: [3, 4, 4, 5, 5, 6][PU.T - 6] - (PU.r.best.isNew || PU.T > 7 ? 0 : 1) }); $('#pword').textContent = ''; PU.kick = .3; PU.fl = 0; SFX.dark(); buzz(60);
+  Object.assign(PU, { ph: 'dark', t: 0, bn: 0, nb: .62, hit: 0, ris: 0, cut: false, bc: [3, 4, 4, 5, 5, 6][PU.T - 6] - (PU.r.best.isNew || PU.T > 7 ? 0 : 1) }); $('#pword').textContent = ''; darkLast = clock; PU.kick = .3; PU.fl = 0; SFX.dark(); buzz(60);
 }
 function darkBeat() { // every beat is brighter and harder, and its colour climbs to the real rarity
   const i = PU.bn++, c = Math.min(PU.T, 6 + i); PU.col = c; PU.hit = .75 + i * .1; PU.jolt = 1; PU.kick = .22 + i * .1; PU.sq = .5; PU.ringT = .1; PB.shards.visible = true; PB.shards.children.forEach((m, j) => { m.visible = j < (i + 1) * 3 }); SFX.heart(i); buzz(35 + i * 15);
@@ -2384,13 +2404,13 @@ function pullOpen() { // the case bursts open
 function pullLit() { // light on: here is your new worker
   const { T: t, lv, av, r, u } = PU, m = r.best.m, TT = TIERS[t]; silhouette(av, false); PU.ph = 'hero'; PU.t = 0; PU.land = false; PU.y0 = av.g.position.y; if (lv === 2) { PU.fl = RM ? .15 : .5; PU.kick = .45; PU.ringT = 0; SFX.fan() } SFX.pling(t); pullConfetti(lv);
   pullWord(TT.n, PWC[t], true); const odds = t >= 3 ? '1 in ' + fmt(DEN[t]) : '';
-  $('#pinfo').innerHTML = `<strong>${esc(u.name)}</strong><span class="ln"><b>+$${fmt(u.inc * MUT[m].m)}/s</b>${m ? `<i class="mu m${m}">${MUT[m].n} ×${MUT[m].m}</i>` : ''}${r.best.isNew ? '<i class="nw">NEW</i>' : ''}${odds ? `<em>${odds}</em>` : ''}</span>`; $('#pull').classList.add('lit');
+  $('#pinfo').innerHTML = `<strong>${esc(u.name)}</strong><span class="ln"><b>+$${fmt(u.inc * MUT[m].m)}/s</b>${m ? `<i class="mu m${m}">${MUT[m].n} ×${MUT[m].m}</i>` : ''}${r.best.isNew ? '<i class="nw">NEW</i>' : ''}${r.best.sold ? '<i class="mu">Sold +$' + fmt(r.best.sold) + '</i>' : ''}${odds ? `<em>${odds}</em>` : ''}</span>`; $('#pull').classList.add('lit');
   if (t === 10) { app.classList.add('timestop'); PU.frz = .9 }
   // more workers from the same deal line up on both sides
-  r.all.filter(e => e !== r.best).slice(0, 9).forEach((e, i) => { const a = workerAvatar(e.k), row = i < 4 ? 0 : 1, j = row ? i - 4 : i, sd = j % 2 ? 1 : -1, n = j >> 1, wide = RC.aspect > 1.1; a.g.position.set(sd * (wide ? 2.5 + n * 1.75 + row * .8 : 1.25 + n * 1.1), row ? .7 : -.28, row ? -2.6 : -1.1); a.g.rotation.y = -sd * .22; a.g.scale.setScalar(.001); RS.add(a.g); const c = new T.Color(TIERS[e.u.t].c), d = new T.Mesh(geoCyl(.62, .66, .1, 24), new T.MeshBasicMaterial({ color: c.multiplyScalar(1.1), toneMapped: false })); d.position.copy(a.g.position); d.position.y -= .06; RS.add(d); const tg = tagSprite(e.u.name + (e.m ? ' · ' + MUT[e.m].n : ''), TIERS[e.u.t].c, 2.1); tg.position.set(a.g.position.x, a.g.position.y + (wide ? 2.35 : 2.1), a.g.position.z); tg.visible = false; RS.add(tg); PU.others.push({ a, d, tg, t: -.1 - i * .07 }) });
+  PU.pre.forEach((a, i) => { if (i >= PU.more.length) dropAvatar(a) }); PU.more.forEach((e, i) => { const a = PU.pre[i] || workerAvatar(e.k), row = i < 4 ? 0 : 1, j = row ? i - 4 : i, sd = j % 2 ? 1 : -1, n = j >> 1, wide = RC.aspect > 1.1; a.g.position.set(sd * (wide ? 2.5 + n * 1.75 + row * .8 : 1.25 + n * 1.1), row ? .7 : -.28, row ? -2.6 : -1.1); a.g.rotation.y = -sd * .22; a.g.scale.setScalar(.001); RS.add(a.g); const c = new T.Color(TIERS[e.u.t].c), d = new T.Mesh(geoCyl(.62, .66, .1, 24), new T.MeshBasicMaterial({ color: c.multiplyScalar(1.1), toneMapped: false })); d.position.copy(a.g.position); d.position.y -= .06; RS.add(d); const tg = tagSprite(e.sold ? 'Sold +$' + fmt(e.sold) : e.u.name + (e.m ? ' · ' + MUT[e.m].n : ''), TIERS[e.u.t].c, 2.1); tg.position.set(a.g.position.x, a.g.position.y + (wide ? 2.35 : 2.1), a.g.position.z); tg.visible = false; RS.add(tg); PU.others.push({ a, d, tg, t: -.1 - i * .07 }) }); PU.pre = []; PU.more = [];
 }
 function pullEnd(quick) {
-  const { r, u, av, T: t } = PU; if (!PU.on) return; PU.dk = PU.hit = 0; PB.hemi.intensity = 1.9; PB.key.intensity = 2.6; PB.rim.intensity = 3; PB.shards.visible = PB.veil.visible = false; PB.chart.visible = true; silhouette(av, false); PU.on = false; PU.ph = ''; app.classList.remove('pullbig', 'timestop', 'glitch'); $('#pull').classList.remove('lit'); $('#pull').hidden = true; clearTimeout(PU.hud); PU.hud = setTimeout(() => { if (!PU.on) app.classList.remove('pulling') }, quick ? 450 : 60);
+  const { r, u, av, T: t } = PU; if (!PU.on) return; crumb(''); PU.pre.forEach(a => dropAvatar(a)); PU.pre = []; PU.dk = PU.hit = 0; PB.hemi.intensity = 1.9; PB.key.intensity = 2.6; PB.rim.intensity = 3; PB.shards.visible = PB.veil.visible = false; PB.chart.visible = true; silhouette(av, false); PU.on = false; PU.ph = ''; app.classList.remove('pullbig', 'timestop', 'glitch'); $('#pull').classList.remove('lit'); $('#pull').hidden = true; clearTimeout(PU.hud); PU.hud = setTimeout(() => { if (!PU.on) app.classList.remove('pulling') }, quick ? 450 : 60);
   RS.remove(av.g); PU.can.forEach(c => { PB.chart.remove(c.g); c.m.dispose() }); PU.can = []; PU.others.forEach(o => { RS.remove(o.a.g); RS.remove(o.d); RS.remove(o.tg); o.d.material.dispose(); o.tg.material.map.dispose(); o.tg.material.dispose(); dropAvatar(o.a) }); PU.others = []; stopAct(av); av.g.scale.setScalar(1); av.g.rotation.set(0, 0, 0);
   if (curFloor || cine) { dropAvatar(av); releaseDesk(r.deskI) } else jumpOut(r, av);
   if (r.item) itemGot(r.item, true); pullAfter(u); if (PU.q.length && !cine && !cur) pullStart(PU.q.shift()); else { PU.q.forEach(x => releaseDesk(x.deskI)); PU.q.length = 0 }
@@ -2403,19 +2423,20 @@ function pullAfter(u) {
 function pullTap() {
   if (!PU.on) return true; if (PU.ph === 'hero') { if (PU.t > (PU.lv === 2 ? .5 : .1)) { pullEnd(true); return !PU.on } return false } if (PU.ph === 'out') { pullEnd(true); return !PU.on }
   if (PU.ph === 'sil') { if (PU.t > .15) pullLit(); return false } if (PU.ph === 'dark') { if (PU.t < .7) return false; pullDarkEnd(); pullOpen(); SFX.boom(); if (PU.ph === 'sil') pullLit(); return false }
-  if (PU.T >= 6) { while (PU.k < 5) pullStepUp(); PU.can.forEach(c => { c.t = 9 }); PU.box.position.y = 0; PU.box.rotation.z = 0; pullDark(); return false } while (PU.k < PU.T) pullStepUp(); PU.can.forEach(c => { c.t = 9 }); PU.box.position.y = 0; pullOpen(); if (PU.ph === 'sil') pullLit(); return false
+  if (PU.wow) { while (PU.k < 5) pullStepUp(); PU.can.forEach(c => { c.t = 9 }); PU.box.position.y = 0; PU.box.rotation.z = 0; pullDark(); return false } while (PU.k < PU.T) pullStepUp(); PU.can.forEach(c => { c.t = 9 }); PU.box.position.y = 0; pullOpen(); if (PU.ph === 'sil') pullLit(); return false
 }
 function updPull(dt0) {
-  if (!PU.on) return; let dt = dt0; if (PU.frz > 0 && PU.ph === 'hero' && PU.t > .35) { PU.frz -= dt0; dt = 0 } dt *= PU.ph === 'hero' || PU.ph === 'sil' ? 1 : PU.sp; PU.t += dt; PU.tt += dt; const { av, T: t, lv, box } = PU, big = lv === 2;
+  if (!PU.on) return; let dt = dt0; if (PU.frz > 0 && PU.ph === 'hero' && PU.t > .35) { PU.frz -= dt0; dt = 0 } dt *= PU.ph === 'hero' || PU.ph === 'sil' ? 1 : PU.sp; PU.t += dt; PU.tt += dt; PU.age += dt0; if (PU.age > 30) { oops('reveal', new Error('stuck in ' + PU.ph + ' tier ' + PU.T)); return } if (PU.pre.length < PU.more.length && PU.ph !== 'drop' && ++PU.pn % 4 === 0) PU.pre.push(workerAvatar(PU.more[PU.pre.length].k)); // the others of a multi deal: one at a time
+  const { av, T: t, lv, box } = PU, big = lv === 2; if (PU.ph !== PU.ph0) { PU.ph0 = PU.ph; crumb('reveal ' + PU.ph + ' T' + t) }
   if (PU.ph === 'drop') { // falls in, squashes, rattles
     const d = .3, p = Math.min(1, PU.t / d); box.position.y = 6.5 * (1 - p * p); if (p >= 1 && !PU.done) { PU.done = true; SFX.drop(); PU.kick = .16; PU.sq = 1; PU.ringT = .35 } const w = big ? .55 : .1; if (p >= 1) { const q = PU.t - d; box.rotation.z = Math.sin(q * 55) * .05 * (big ? 1 : .5); if (big && PU.t - dt < d + .15 && PU.t >= d + .15) SFX.rattle() } if (PU.t > d + w) { PU.ph = 'climb'; PU.t = 0; PU.st = 0; box.rotation.z = 0; pullStepUp() }
-  } else if (PU.ph === 'climb') { const need = PSTEP(PU.k); PU.st += dt; const wait = PU.k >= t; if (wait && big) { box.rotation.z = Math.sin(PU.tt * 60) * .035 * (PU.st / need); box.position.y = Math.abs(Math.sin(PU.tt * 26)) * .05; if (PU.st < .02 + dt) SFX.riser() } if (PU.st > need) { PU.st = 0; box.rotation.z = 0; if (t >= 6 && PU.k === 5) pullDark(); else if (PU.k < t) pullStepUp(); else pullOpen() }
+  } else if (PU.ph === 'climb') { const need = PSTEP(PU.k); PU.st += dt; const wait = PU.k >= t; if (wait && big) { box.rotation.z = Math.sin(PU.tt * 60) * .035 * (PU.st / need); box.position.y = Math.abs(Math.sin(PU.tt * 26)) * .05; if (PU.st < .02 + dt) SFX.riser() } if (PU.st > need) { PU.st = 0; box.rotation.z = 0; if (PU.wow && PU.k === 5) pullDark(); else if (PU.k < t) pullStepUp(); else pullOpen() }
   } else if (PU.ph === 'dark') {
     if (PU.bn < PU.bc) { if (PU.t >= PU.nb) { darkBeat(); PU.nb += Math.max(.38, .6 - .05 * PU.bn) } }
     else { const q = (PU.t - PU.nb) / (RM ? .35 : .8); if (q < 0) { } else if (q < 1) { if (!PU.ris) { PU.ris = 1; SFX.quake(); buzz([40, 30, 60, 20, 90, 20, 200]) } PU.kick = .3 + q * .75; PU.hit = .55 + q * .7; PU.jolt = Math.max(PU.jolt, q * .8); PB.shards.children.forEach((m, j) => { m.visible = j < 6 + q * 12 }); box.rotation.z = Math.sin(PU.tt * 70) * .06 * (.4 + q); box.position.y = Math.abs(Math.sin(PU.tt * 31)) * .16 * q; box.position.x = Math.sin(PU.tt * 53) * .06 * q }
       else if (!PU.cut) { PU.cut = true; PU.hit = 0; PU.kick = 0; PU.jolt = 0; PB.shards.visible = false; box.visible = false; box.position.x = 0 } // one breath of nothing
       else if (PU.t - PU.nb > (RM ? .35 : .8) + .3) { pullDarkEnd(); pullOpen(); PU.fl = RM ? .15 : .95; PU.kick = 1.1; SFX.boom(); buzz(260) } }
-  } else if (PU.ph === 'sil') { const p = Math.min(1, PU.t / 1.15), e = 1 - Math.pow(1 - p, 3); av.g.position.set(0, .25 + e * .75, .1); av.g.scale.setScalar(.35 + .65 * Math.min(1, e * 1.3)); av.g.rotation.y = (1 - e) * -7.2; animAvatar(av, dt, 'air', 0, 2); if (p >= 1) pullLit() }
+  } else if (PU.ph === 'sil') { const p = Math.min(1, PU.t / 1.15), e = 1 - Math.pow(1 - p, 3); av.g.position.set(0, .25 + e * .75, .1); av.g.scale.setScalar(.35 + .65 * Math.min(1, e * 1.3)); av.g.rotation.y = (1 - e) * -7.2; animAvatar(av, dt, 'air', 0, 2); if (p >= 1 && (pullRdy || PU.t > 4)) pullLit() }
   else if (PU.ph === 'hero') {
     const d = big ? .3 : .42, p = Math.min(1, PU.t / d), y0 = big ? PU.y0 : .45; av.g.position.set(0, lerp(y0, 0, p * p) + Math.sin(p * Math.PI) * (big ? .2 : .75), lerp(.1, .55, p)); av.g.scale.setScalar(big ? 1 : lerp(.4, 1, easeOutBack(Math.min(1, p * 1.2)))); if (!big) av.g.rotation.y = (1 - p) * -6.28; else av.g.rotation.y = 0;
     if (p >= 1 && !PU.land) { PU.land = true; PU.kick = big ? .3 : .08; av.squash = .24; PU.ringT = big ? 0 : .3; av.mood = 'happy'; av.moodT = 9; SFX.land(); playAct(av, t >= 6 ? 'raise' : t >= 3 ? 'cheer' : 'wave', { full: t >= 3, sp: 1.15, from: t >= 3 ? 0 : .25, loop: big ? 9 : 0 }) }
@@ -2696,7 +2717,7 @@ const IPHONE = /iPhone|iPod/.test(navigator.userAgent), FRAMED = window.top !== 
 const SHARE = '<svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px"><path d="M12 15V3M8 6.5L12 3l4 3.5M7 10H5v11h14V10h-2"/></svg>';
 const TITLES = { ipodone: 'IPO complete', subway: 'Subway', elevator: 'Elevator', workers: 'Your team', upgrades: 'Upgrades', items: 'Items and charms', index: 'Index', ranks: 'Leaderboards', shop: 'Shop', daily: 'Daily reward', quests: 'Daily quests', settings: 'Settings', odds: 'Luck and odds', market: "Hugo's Hot Dogs & Deals", ipo: 'IPO bell', away: 'Welcome back', fs: 'Full screen', move: 'Your progress' };
 function openPanel(id) { if (cine || PU.on) return; hideLoot(); cur = id; app.classList.add('panel'); $('#layer').hidden = false; $('#wt').textContent = TITLES[id]; $('.win').dataset.w = id; const ic = document.querySelector(`#hud [data-open=${id}] svg.i`); $('#wi').innerHTML = ic ? ic.outerHTML : ''; render(id); tickHud(); SFX.click(); if (!TOUCH) setTimeout(() => $('#wx').focus(), 0) }
-function closePanel() { cur = null; app.classList.remove('panel'); $('#layer').hidden = true; resetArm = false; cv.focus() }
+function closePanel() { cur = null; mergeNote = ''; app.classList.remove('panel'); $('#layer').hidden = true; resetArm = false; cv.focus() }
 $('#wx').addEventListener('click', closePanel); $('#scrim').addEventListener('click', closePanel);
 function refreshCosts() { document.querySelectorAll('#wb [data-cost]').forEach(b => { b.disabled = (b.dataset.cur === 'sh' ? st.shares : st.cash) < +b.dataset.cost }) }
 const H3 = t => `<h3 class="f sub">${t}</h3>`;
@@ -2707,10 +2728,10 @@ function render(id) {
     const keysAll = Object.keys(st.inv).sort((a, b) => eff(b, false) - eff(a, false));
     const muts = [['paint', 1, 'Gold'], ['dust', 2, 'Diamond'], ['rainbow', 3, 'Rainbow']].filter(x => st.items[x[0]]);
     const sb = setBonus(), SB = Object.keys(sb).map(k => k + ' +20%'); if (bullBear()) SB.push('Bull & Bear +50%');
-    h = `<div class="bar2"><div class="stat"><small>Income</small><b>$${fmt(income())}/s</b></div><div class="stat"><small>Desks · room ${deskCap()}</small><b>${Math.min(st.desks.length, deskN())}/${deskN()}</b></div>${floorsFor(st.ipo) ? `<div class="stat"><small>Floors</small><b>${floorsFor(st.ipo) + 1}</b></div>` : ''}<div class="stat"><small>Team</small><b>${totalUnits()}/500</b></div><button class="btn lime" data-act="best">Place best</button></div>
-  <p class="note">${SB.length ? 'Set bonus: ' + SB.join(' · ') : '5 workers of one sector at desks give +20% for that sector.'}${muts.length ? ' Tap Gold, Diamond or Rainbow on a worker to use your items.' : ''}<br><b>Merge</b> turns 3 the same into one ★ that earns ×${STAR}. <b>Lock</b> keeps a worker safe from selling and merging. <b>Sell</b> pays 1 minute of income.</p><div class="cards">` +
+    h = `<div class="bar2"><div class="stat"><small>Income</small><b>$${fmt(income())}/s</b></div><div class="stat"><small>Desks · room ${deskCap()}</small><b>${Math.min(st.desks.length, deskN())}/${deskN()}</b></div>${floorsFor(st.ipo) ? `<div class="stat"><small>Floors</small><b>${floorsFor(st.ipo) + 1}</b></div>` : ''}<div class="stat"><small>Team</small><b>${totalUnits()}/500</b></div><button class="btn lime" data-act="best">Place best</button>${mergeCount() > 1 ? `<button class="btn gold" data-act="mergeall">Merge all (${mergeCount()})</button>` : ''}</div>
+  ${mergeNote ? `<p class="mnote" role="status">${esc(mergeNote)}</p>` : ''}<p class="note">${SB.length ? 'Set bonus: ' + SB.join(' · ') : '5 workers of one sector at desks give +20% for that sector.'}${muts.length ? ' Tap Gold, Diamond or Rainbow on a worker to use your items.' : ''}<br><b>Merge</b> turns 3 the same into one ★ that earns ×${STAR}. <b>Lock</b> keeps a worker safe from selling and merging. <b>Sell</b> pays 1 minute of income.</p><div class="cards">` +
       (keysAll.map(k => { const { u, m, s } = parseK(k); const od = onDesk(k), n = st.inv[k], lk = !!st.locks[k], c = TIERS[u.t].c;
-        return `<div class="card wk${od ? ' on' : ''}" style="--rc:${c}"><div class="pw">${faceHTML(u.id, m)}<b>×${n}</b></div><div class="wi"><h3>${esc(u.name)}${s ? ' <span class="st">' + '★'.repeat(s) + '</span>' : ''}</h3><span class="in">$${fmt(eff(k))}/s</span><small><span class="ti">${TIERS[u.t].n}</span>${m ? ' <b class="mu m' + m + '">' + MUT[m].n + '</b>' : ''}${od ? ', ' + od + ' at desk' + (od > 1 ? 's' : '') : ''}<br>${ABIL[u.id] ? '★ ' + ABIL[u.id][0] : 'IR:' + u.tk + ', ' + u.sec}</small></div>
+        return `<div class="card wk${od ? ' on' : ''}" data-w="${k}" style="--rc:${c}"><div class="pw">${faceHTML(u.id, m)}<b>×${n}</b></div><div class="wi"><h3>${esc(u.name)}${s ? ' <span class="st">' + '★'.repeat(s) + '</span>' : ''}</h3><span class="in">$${fmt(eff(k))}/s</span><small><span class="ti">${TIERS[u.t].n}</span>${m ? ' <b class="mu m' + m + '">' + MUT[m].n + '</b>' : ''}${od ? ', ' + od + ' at desk' + (od > 1 ? 's' : '') : ''}<br>${ABIL[u.id] ? '★ ' + ABIL[u.id][0] : 'IR:' + u.tk + ', ' + u.sec}</small></div>
         <div class="cb">${n >= 3 && s < 3 && !lk ? `<button class="btn gold sm" data-act="merge" data-k="${k}">Merge 3 → ★ ×${STAR}</button>` : ''}${muts.filter(x => x[1] > m).map(x => `<button class="btn aqua sm" data-act="mut" data-k="${k}" data-i="${x[0]}" data-to="${x[1]}">${x[2]}</button>`).join('')}<button class="btn g sm" data-act="lock" data-k="${k}" aria-pressed="${lk}" >${lk ? 'Locked' : 'Lock'}</button>${!lk ? `<button class="btn g sm" data-act="sell" data-k="${k}">Sell $${fmt(eff(k) * 60 * mult())}</button>` : ''}</div></div>` }).join('') || '<p>No workers yet. Press INVEST!</p>') + '</div>'
   }
   if (id === 'upgrades') {
@@ -2760,6 +2781,7 @@ function render(id) {
   <div class="row"><div class="grow"><h3>Add things</h3></div><div class="acts"><button class="btn lime" data-act="cheat" data-v="ipo">Money for the next IPO</button></div></div>
   <div class="row"><div class="grow"><h3>Start an event now</h3></div><div class="acts"><button class="btn gold" data-act="cheat" data-v="rush">Wall Street Rush</button><button class="btn gold" data-act="cheat" data-v="crash">Big crash</button><button class="btn gold" data-act="cheat" data-v="tax">Tax inspector</button><button class="btn gold" data-act="cheat" data-v="news">Market news</button><button class="btn gold" data-act="cheat" data-v="ny">New Year ball drop (20 s)</button></div></div>
   <div class="row"><div class="grow"><h3>Your progress</h3><small>${saveBad ? 'This browser blocks saving. Copy your code.' : 'Saved on this device. Move it to another phone or into the iPhone icon with a code'}</small></div><button class="btn aqua" data-act="gomove">Save code</button></div>
+  <div class="row"><div class="grow"><h3>Game version</h3><small>${VER === 'dev' ? 'Local copy' : VER}${verDate ? ', built ' + verDate : ''}. New versions load by themselves.${errLast ? '<br>Last problem: ' + esc(errLast.slice(0, 160)) : ''}</small></div>${VER === 'dev' ? '' : '<button class="btn g" data-act="ver">Check now</button>'}</div>
   <div class="row"><div class="grow"><h3>Start over</h3><small>Deletes your progress in this browser</small></div><button class="btn pink" data-act="reset">${resetArm ? 'Press again to confirm' : 'Reset'}</button></div>`
   }
   if (id === 'market') h = `<p class="note">New stock every 5 minutes, six slots, each one once per player. You see what you buy. Prices are seconds of your income. Next restock in ${fmtT(marketT)}.</p>` + market.map((o, i) => { const [nm, ds] = marketName(o.id); const c = Math.max(50, Math.ceil(baseIncome() * o.sec)); const owned = (o.id.startsWith('c:') && st.charms.owned[o.id.slice(2)]) || (o.id.startsWith('d:') && st.decor[o.id.slice(2)]); return `<div class="row"><div class="grow"><h3>${nm}</h3><small>${ds}</small></div>${o.sold ? '<span class="note">Sold</span>' : owned ? '<span class="note">Already yours</span>' : `<button class="btn lime" data-act="buym" data-i="${i}" data-cost="${c}">$${fmt(c)}</button>`}</div>` }).join('');
@@ -2786,7 +2808,7 @@ function render(id) {
       : `<p>This browser blocks full screen here.</p>${row(1, 'Open the game in its own tab', 'Chrome, Edge, Firefox or Safari on a computer, Android or iPad.')}${row(2, 'Press the full screen button again', 'Many in-app browsers block it.')}`;
     h += '<button class="btn lime" data-act="close">Back to the game</button>';
   }
-  wb.innerHTML = h; fillFaces(wb); wb.scrollTop = sc;
+  wb.innerHTML = h; fillFaces(wb); wb.scrollTop = sc; if (id === 'workers' && flashK) { cardFlash(flashK[0], flashK[1]); flashK = null }
   if (id === 'move' || id === 'fs') makeCode();
   const on = (sid, f) => { const el = $('#' + sid); if (el) el.onchange = e => f(e.target.value) };
   on('sa', v => st.set.anim = +v); on('stime', v => { st.set.time = v; applySky() }); on('spv', v => st.set.preview = +v); on('sgfx', v => { st.set.gfx = v; st.set.gfxUser = true; setupPost(); applySky() });
@@ -2809,7 +2831,7 @@ $('#wb').addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b || b.disabled) return; const a = b.dataset.act; saveT = 9; // save right after every press
   if (a === 'up') buyUp(b.dataset.id); if (a === 'sup') buySup(b.dataset.id); if (a === 'use') useItem(b.dataset.id);
   if (a === 'best') { bestPlace(true); if (news && news.m !== 1) qProg('news', 1); SFX.coin(); toast('Best workers placed'); render('workers'); if (st.tut === 4) tutGo(5); if (st.tut === 8 && news && news.practice) { news = null; drawNews(); updNewsMarks(); tutGo(9) } }
-  if (a === 'merge') { merge(b.dataset.k); render('workers') } if (a === 'sell') { sell(b.dataset.k); render('workers') }
+  if (a === 'merge') { mergeNote = ''; const k = b.dataset.k, y0 = b.getBoundingClientRect().top; merge(k); render('workers'); const c = document.querySelector(`#wb .wk[data-w="${k}"]`), b2 = c && c.querySelector('[data-act=merge]'); if (c) { c.classList.add('took'); if (b2) $('#wb').scrollTop += b2.getBoundingClientRect().top - y0 } } if (a === 'mergeall') { mergeAll(); render('workers') } if (a === 'sell') { sell(b.dataset.k); render('workers') }
   if (a === 'lock') { const k = b.dataset.k; if (st.locks[k]) delete st.locks[k]; else st.locks[k] = true; SFX.click(); render('workers') }
   if (a === 'mut') { mutate(b.dataset.k, b.dataset.i, +b.dataset.to); render('workers') }
   if (a === 'craft') craft(+b.dataset.i); if (a === 'charm') equipCharm(b.dataset.id);
@@ -2822,6 +2844,7 @@ $('#wb').addEventListener('click', e => {
   if (a === 'asell') { const t = +b.dataset.t; st.autoSell[t] = !st.autoSell[t]; render('settings') }
   if (a === 'cheat') { const v = b.dataset.v; if (v === 'm') st.cash += 1e6; if (v === 'c') st.cl.g += 3; if (v === 'i') Object.keys(st.items).forEach(k => st.items[k]++); if (v === 'rush') st.boost.rush = 180; if (v === 'crash') crashT = 0; if (v === 'tax') taxT = 0; if (v === 'news') { if (news) news.left = 0; newsT = 0; if (st.tut < TDONE) { toast('Market news starts after the tutorial'); } } if (v === 'ipo') st.cash = Math.max(st.cash, ipoReq()); if (v === 'ny') { nyTest = 20; drawStage() } SFX.coin(); drawAll(); if (['crash', 'tax', 'news', 'rush', 'ny'].includes(v)) closePanel() }
   if (a === 'reset') { if (!resetArm) { resetArm = true; render('settings'); return } resetArm = false; noSave = true; try { localStorage.removeItem(KEY); localStorage.removeItem(BAK) } catch (err) { } location.reload() }
+  if (a === 'ver') { b.disabled = true; verCheck(true) }
   if (a === 'gomove') openPanel('move'); if (a === 'copycode') copyCode(); if (a === 'pastecode') { const f = $('#cin'); navigator.clipboard?.readText ? navigator.clipboard.readText().then(t => { f.value = t.slice(0, 400000); loadCode(false) }, () => f.focus()) : f.focus() } if (a === 'loadcode') loadCode(true)
   if (a === 'buym') { const o = market[+b.dataset.i], c = +b.dataset.cost; if (st.cash < c || o.sold) return; st.cash -= c; o.sold = true; if (o.id === 'cg') st.cl.g++; else if (o.id.startsWith('c:')) st.charms.owned[o.id.slice(2)] = true; else if (o.id.startsWith('d:')) { st.decor[o.id.slice(2)] = true; buildDecor() } else st.items[o.id]++; SFX.coin(); drawAll(); render('market') }
   if (a === 'ipo') doIPO(); if (a === 'close') closePanel(); if (a === 'goitems') openPanel('items'); if (a === 'ride') rideSubway(b.dataset.id); if (a === 'floor') rideElevator(+b.dataset.f); if (a === 'goshares') { tab.up = 'shares'; openPanel('upgrades') }
@@ -2869,6 +2892,25 @@ function updWorld(dt) {
   if (tickerTex) tickerTex.offset.x = (tickerTex.offset.x + dt * .03) % 1;
 }
 
+/* ================= NEW VERSION CHECK =================
+   Phones keep an opened page in memory for days. version.json always says which build is online:
+   when it is a newer one, the game saves and opens it by itself, as soon as nothing important is on the screen. */
+let verDate = '', verNew = '', verBusy = false;
+async function verCheck(asked) {
+  if (VER === 'dev' || verBusy) return; verBusy = true;
+  try {
+    const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }), j = r.ok ? await r.json() : null;
+    if (j && /^[\w.-]{4,40}$/.test(j.v || '')) { if (j.v === VER) { verDate = String(j.d || '').replace(/[^\w :,.-]/g, '').slice(0, 30); if (asked === true) { toast('You have the newest version', 'lime'); if (cur === 'settings') render('settings') } } else { verNew = j.v; verLoad(asked === true) } }
+  } catch (e) { } verBusy = false;
+}
+function verLoad(asked) {
+  if (!verNew || noSave) return; let tried = ''; try { tried = sessionStorage.getItem('ir-upd') || ''; } catch (e) { }
+  if (tried.split('@')[0] === verNew && Date.now() - tried.split('@')[1] < 600000 && !asked) return; // the server still sends the old page: try again later instead of reloading in a circle
+  if (!asked && ok3d && $('#load').hidden && (cur || cine || PU.on || st.tut < TDONE || les || app.classList.contains('riding'))) return; // later: the loop asks again
+  try { sessionStorage.setItem('ir-upd', verNew + '@' + Date.now()) } catch (e) { } if (st.deals) save(); noSave = true; $('#load').textContent = 'New version! Loading…'; $('#load').hidden = false;
+  const u = new URL(location.href); u.searchParams.set('v', verNew); location.replace(u.href);
+}
+
 /* ================= LOOP ================= */
 let incI = 0;
 // places on the plaza where people like to stand (free of the stage, the lounge, the rink and the Exchange)
@@ -2907,14 +2949,19 @@ function step(dt) {
   if (banT > 0) { banT -= dt; if (banT <= 0) $('#ban').classList.remove('on') }
   questsToday();
   if (ok3d) {
-    movePlayer(dt); updWorld(dt); for (let i = anims.length - 1; i >= 0; i--) { const a = anims[i]; a.t += dt; if (a.f(a.t, dt) === false) anims.splice(i, 1) } updCam(dt);
+    movePlayer(dt); updWorld(dt); for (let i = anims.length - 1; i >= 0; i--) { const a = anims[i]; if (!a) continue; a.t += dt; try { if (a.f(a.t, dt) === false) anims.splice(i, 1) } catch (e) { const j = anims.indexOf(a); if (j >= 0) anims.splice(j, 1); oops('animation', e) } } updCam(dt);
     updPull(dt); boardT += dt; if (boardT > 6) { boardT = 0; drawBoards(); updCrowns() }
   }
   acc += dt; if (acc > .12) { acc = 0; tickHud() }
-  saveT += dt; if (saveT > 3) { saveT = 0; checkAch(); save() }
+  saveT += dt; if (saveT > 3) { saveT = 0; checkAch(); save(); if (verNew) verLoad() }
 }
 // keep every shader that was built once: building it again during play is a visible hitch on phones
 let keptN = 0; function keepShaders() { const L = R.info.programs; if (!L || L.length === keptN) return; L.forEach(p => { if (!p.kept) { p.kept = true; p.usedTimes++ } }); keptN = L.length }
+// every shader of the reveal stage, for the current graphics level. The three workers together use all kinds of material (checked by a test)
+let wasGfx = '';
+function warmStage(draw) {
+  pullStart({ best: { u: UNITS[0], m: 0, k: keyOf(UNITS[0].id, 2, 0), isNew: false }, all: [], item: null, deskI: -1 }); const more = [keyOf(30, 1, 0), keyOf(32, 0, 0)].map((k, i) => { const a = workerAvatar(k); a.g.position.set(i * 3 - 1.5, 0, 0); RS.add(a.g); const g = tagSprite('x', '#fff', 1); a.g.add(g); return [a, g] }); PU.lv = 2; PB.veil.visible = PB.shards.visible = PB.beams.visible = PB.stars.visible = PB.moon.visible = PB.ring.visible = true; PU.av.g.visible = true; pullConfetti(2); pullParts(PB.conf, .01, true); pullParts(PB.coin, .01, false); PB.safe.visible = true; pullCandle(0, '#fff'); PU.alpha = 1; RC.position.set(0, 2, 11); RC.lookAt(0, 1.3, 0); draw(1); silhouette(PU.av, true); PU.solid = true; draw(1); silhouette(PU.av, false); more.forEach(([a, g]) => { a.g.remove(g); g.material.map.dispose(); g.material.dispose(); RS.remove(a.g); dropAvatar(a) }); RS.remove(PU.av.g); dropAvatar(PU.av); PU.can.forEach(c => PB.chart.remove(c.g)); PU.can = []; PU.on = false; $('#pull').hidden = true; app.classList.remove('pulling', 'pullbig'); keepShaders();
+}
 // behind the loading screen: draw every kind of material once, then pick the quality this phone can hold
 function warmUp() {
   step(.016); const g = new T.Group(), px = new Uint8Array(4), gl = R.getContext(), fwd = cam.getWorldDirection(new T.Vector3()); g.position.copy(cam.position).addScaledVector(fwd, 6); S.add(g);
@@ -2922,21 +2969,34 @@ function warmUp() {
   [null, TX.moon || TX.puff].forEach(map => [true, false].forEach(tm => [T.FrontSide, T.DoubleSide].forEach(side => [true, false].forEach(fog => [true, false].forEach(transparent => add(Object.assign({ toneMapped: tm, side, fog, transparent }, map ? { map } : {}))))))); 
   [{}, { toneMapped: false }, { fog: false }, { toneMapped: false, fog: false }].forEach(o => { const s = sprite(TX.puff, .001, .001, o); s.frustumCulled = false; mats.push(s.material); g.add(s) });
   const draw = n => { const t = performance.now(); for (let i = 0; i < n; i++) drawFrame(); R.setRenderTarget(null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); return (performance.now() - t) / n }; // readPixels waits for the GPU
-  const auto = TOUCH && !st.set.gfxUser && !DEBUG; if (auto && st.set.gfx !== 'high') { st.set.gfx = 'high'; setupPost(); applySky() }
+  const auto = TOUCH && !st.set.gfxUser && !DEBUG; if (auto && st.set.gfx !== st.set.gfxTop) { st.set.gfx = st.set.gfxTop; setupPost(); applySky() } // gfxTop: what this phone could hold last time
   const speed = () => { draw(1); let b = draw(1); if (b < 60) for (let i = 0; i < 4; i++) b = Math.min(b, draw(3)); return b }; draw(1); hid.forEach(o => { o.frustumCulled = true }); keepShaders();
-  if (auto) { if (speed() > 19) { st.set.gfx = 'mid'; setupPost(); applySky(); if (speed() > 24) { st.set.gfx = 'low'; setupPost(); applySky(); draw(1) } } } keepShaders();
+  if (auto) { if (st.set.gfx === 'high' && speed() > 19) { st.set.gfx = 'mid'; setupPost(); applySky() } if (st.set.gfx === 'mid' && speed() > 24) { st.set.gfx = 'low'; setupPost(); applySky(); draw(1) } } keepShaders();
   try { if (!MS) buildMetro(); view.scene = MS; view.cam = MC2; MC2.position.set(3, 2.4, 6.4); MC2.lookAt(-4, 1.8, -2); MT.train.position.x = 0; MT.tun.visible = true; draw(1); MT.tun.visible = false; MT.train.position.x = 60 } finally { view.scene = view.cam = null }
-  pullStart({ best: { u: UNITS[0], m: 0, k: keyOf(UNITS[0].id, 0, 0), isNew: false }, all: [], item: null, deskI: -1 }); PU.lv = 2; PB.veil.visible = PB.shards.visible = PB.beams.visible = PB.stars.visible = PB.moon.visible = PB.ring.visible = true; PU.av.g.visible = true; pullConfetti(2); pullParts(PB.conf, .01, true); pullParts(PB.coin, .01, false); PB.safe.visible = true; pullCandle(0, '#fff'); PU.alpha = 1; RC.position.set(0, 2, 11); RC.lookAt(0, 1.3, 0); draw(1); silhouette(PU.av, true); PU.solid = true; draw(1); silhouette(PU.av, false); RS.remove(PU.av.g); dropAvatar(PU.av); PU.can.forEach(c => PB.chart.remove(c.g)); PU.can = []; PU.on = false; $('#pull').hidden = true; app.classList.remove('pulling', 'pullbig'); keepShaders();
+  warmStage(draw); wasGfx = gfxLevel;
   S.remove(g); geo.dispose(); mats.forEach(m => m.dispose());
 }
 let frozen = false; // tests stop the clock and call step() themselves
+/* One error must never stop the game: it is noted (Settings shows the last one), a running show is closed, play goes on. */
+let errN = 0, errLast = ''; const ERRK = KEY + '-err', CRUMB = KEY + '-at';
+function crumb(t) { try { t ? localStorage.setItem(CRUMB, VER + ' ' + t) : localStorage.removeItem(CRUMB) } catch (e) { } } // still there at the next start = the page died there
+function noteErr(t) { errLast = String(t).slice(0, 600); try { localStorage.setItem(ERRK, errLast) } catch (e) { } }
+function oops(where, e) {
+  errN++; const t = VER + ' ' + where + ': ' + (e && e.message || e) + ' ' + String(e && e.stack || '').split('\n').slice(0, 5).join(' < ').replace(/https?:\/\/[^ )]*\//g, ''); if (t.slice(0, 200) !== errLast.slice(0, 200)) { console.error(e); noteErr(t) }
+  if (PU.on) { try { pullEnd(true) } catch (x) { PU.on = false; PU.ph = ''; PU.pre = []; PU.others = []; PU.can = [] } PU.q.length = 0; $('#pull').hidden = true; app.classList.remove('pulling', 'pullbig', 'timestop', 'glitch') }
+  if (cine) { cine = null; app.classList.remove('cine', 'riding'); $('#ride').hidden = true; view.scene = view.cam = null; if (player && player.parent !== S) S.add(player); pShadow.visible = true; if (pTag) pTag.visible = true; if (bldG) bldG.scale.y = 1 } busy = false
+}
+try { const at = localStorage.getItem(CRUMB); errLast = localStorage.getItem(ERRK) || ''; if (at) { noteErr('Stopped at: ' + at); localStorage.removeItem(CRUMB) } } catch (e) { }
+let loopN = 0; const kick = () => { const id = ++loopN; const go = t => { if (id !== loopN) return; try { loop(t) } catch (e) { oops('frame', e) } requestAnimationFrame(go) }; requestAnimationFrame(go) };
+setInterval(() => { if (loopN && !document.hidden && !frozen && performance.now() - last > 4000) { last = performance.now(); kick() } }, 2000); // the browser forgot our next frame
+cv.addEventListener('webglcontextlost', e => { e.preventDefault(); noteErr(VER + ' graphics memory lost'); setTimeout(() => { if (R && R.getContext().isContextLost()) { save(); location.reload() } }, 2500) });
 function loop(now) {
-  const dt = Math.min(.1, (now - last) / 1000); last = now; if (!frozen) step(dt);
+  const dt = clamp((now - last) / 1000, 0, .1); last = now; if (!frozen) { try { step(dt) } catch (e) { oops('game', e) } }
   if (ok3d) {
+    if (wasGfx && wasGfx !== gfxLevel && !PU.on && !cine) { warmStage(() => drawFrame()); wasGfx = gfxLevel; last = performance.now() } // new graphics level: build its reveal shaders now, not in the middle of a reveal
     facesTick(); drawFrame(); keepShaders();
-    fpsT += dt; fpsN++; if (fpsT > 3) { const fps = fpsN / fpsT; fpsT = 0; fpsN = 0; if (!DEBUG && !lowGfx && fps < (gfxLevel === 'high' ? 40 : 26)) { slow++; if (slow >= 2) { slow = 0; st.set.gfx = gfxLevel === 'high' ? 'mid' : 'low'; setupPost(); applySky(); toast('Graphics set to ' + (st.set.gfx === 'mid' ? 'Medium' : 'Low') + ' for a smoother game (Settings)') } } else slow = 0 }
+    fpsT += dt; fpsN++; if (fpsT > 3) { const fps = fpsN / fpsT; fpsT = 0; fpsN = 0; if (!DEBUG && !lowGfx && fps < (gfxLevel === 'high' ? 40 : 26)) { slow++; if (slow >= 2) { slow = 0; st.set.gfx = st.set.gfxTop = gfxLevel === 'high' ? 'mid' : 'low'; setupPost(); applySky(); toast('Graphics set to ' + (st.set.gfx === 'mid' ? 'Medium' : 'Low') + ' for a smoother game (Settings)') } } else slow = 0 }
   }
-  requestAnimationFrame(loop)
 }
 
 /* ================= BOOT ================= */
@@ -2954,11 +3014,11 @@ function start(data) {
   }
   if (!st.daily.last && st.daily.day === 0 && st.deals === 0) { grant(DAILY[0][1]); st.daily.day = 1; st.daily.last = today() } // progress never starts at zero
   restock(); syncDesks(); drawAll(); fit(); updAura();
-  if (ok3d) { try { warmUp() } catch (err) { console.error(err) } $('#load').hidden = true; if (!hadSave && STANDALONE && IPHONE) setTimeout(() => openPanel('move'), 700); requestAnimationFrame(t => { last = t; loop(t) }) }
+  if (ok3d) { try { warmUp() } catch (err) { console.error(err) } $('#load').hidden = true; if (!hadSave && STANDALONE && IPHONE) setTimeout(() => openPanel('move'), 700); last = performance.now(); kick() }
 }
 if (DEBUG) window.__ir = { T, get S() { return S }, makeAvatar, workerAvatar, townie, animAvatar, playAct, setJob, step, doDeal, openPanel, closePanel, keys, freeze: v => { frozen = v }, get anims() { return anims.length }, get cur() { return cur }, get news() { return news }, startNews, teamReact, doEmote, say, get PLY() { return PLY }, jump: () => { P.buf = .12 }, get runners() { return runners }, get COL() { return COL }, groundAt, applyPose, sampleClip, CLIP, get pAv() { return pAv }, get deskVis() { return deskVis }, teleport, P, applySky, doIPO, get cine() { return cine }, get fx() { return fxMode }, lootFx, dropPackage, rideSubway, rideElevator, get floor() { return curFloor }, rebuild: () => { buildPlayerBuilding(); buildDesks(); buildDecor() }, camAt: (a, b2) => { cine = a ? { cp: new T.Vector3(...a), lp: new T.Vector3(...b2), cut: true, drift: 0 } : null }, get busy() { return busy || PU.on }, PU, get dbg() { return { lamps: LAMPS.length, pool: poolMat && poolMat.opacity, halo: haloMat && haloMat.opacity, dayF, dyn: dynL.map(l => +l.intensity.toFixed(1)), ol: officeLight && officeLight.intensity, calls: R.info.render.calls } }, get st() { return st }, setYaw: v => yaw = v, setPitch: v => pitch = v, setDist: v => { dist = camD = v }, info: () => ({ calls: R.info.render.calls, tris: R.info.render.triangles, geos: R.info.memory.geometries, tex: R.info.memory.textures }) };
 window.claude?.hot?.snapshot?.(() => { save(); return JSON.parse(JSON.stringify(st)) });
-document.addEventListener('visibilitychange', () => { if (document.hidden) save(); else saveCheck() }); addEventListener('pagehide', save); document.addEventListener('freeze', save);
+document.addEventListener('visibilitychange', () => { if (document.hidden) save(); else { saveCheck(); verCheck() } }); addEventListener('pageshow', e => { if (e.persisted) verCheck() }); setInterval(verCheck, 180000); addEventListener('pagehide', save); document.addEventListener('freeze', save);
 try { navigator.storage?.persist?.() } catch (e) { } // ask the browser not to clear the save
-const boot = d => { const go = () => start(d); const f = document.fonts && document.fonts.ready; if (f) Promise.race([f, new Promise(r => setTimeout(r, 1500))]).then(go); else go() };
+const boot = d => { verCheck(); const go = () => start(d); const f = document.fonts && document.fonts.ready; if (f) Promise.race([f, new Promise(r => setTimeout(r, 1500))]).then(go); else go() };
 window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data ?? null);

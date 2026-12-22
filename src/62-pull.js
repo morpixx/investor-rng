@@ -76,19 +76,29 @@ const PWC = ['#fff', '#D7E0EA', '#5BE37A', '#6CB8FF', '#C58BFF', '#FFC933', '#FF
 // is the pull shown on the stage, or only next to the table?
 function pullWanted(r, manual) {
   if (!ok3d || st.set.skip) return false; if (manual) return !cur; const u = r.best.u;
-  return !cur && !cine && !PU.on && st.tut >= TDONE && !les && u.t >= Math.max(4, st.set.anim) && (r.best.isNew || u.t >= 8 || clock - PU.last > 30)
+  return !cur && !cine && !PU.on && st.tut >= TDONE && !les && u.t >= Math.max(4, st.set.anim) && (r.best.isNew || u.t >= 8 || (chanceOf(u.t) < 1 / 400 && clock - PU.last > 60))
+}
+// how special is this rarity for you right now? The big show is only for workers you rarely get at your current luck
+const chanceOf = t => { let p = 0; odds(luckNow() * evMult()).forEach((v, i) => { if (i >= t) p += v }); return p };
+let darkLast = -999; const isWow = (t, isNew) => t >= 6 && (isNew || t >= 8 || (chanceOf(t) < 1 / 2500 && clock - darkLast > 180));
+// shaders for the new worker are built next to the running game while the case still falls and climbs. Without this the
+// phone stops right before the reveal. The dark shape waits until they are ready (at most 3 seconds)
+let pullRdy = true, pullCN = 0;
+function pullCompile(obj) {
+  const n = ++pullCN, old = R.getRenderTarget(); pullRdy = false; const ok = () => { if (n === pullCN) pullRdy = true };
+  try { R.setRenderTarget(composer ? composer.readBuffer : null); R.compileAsync(obj, RC, RS).then(ok, ok) } catch (e) { ok() } R.setRenderTarget(old)
 }
 function pullStart(r) {
   if (!RS) buildPull(); buildCase(); const { u, isNew } = r.best, t = u.t; if (!PB.chart) { PB.chart = new T.Group(); RS.add(PB.chart) }
-  const lv = t >= 5 || (t === 4 && isNew) ? 2 : t === 4 || (isNew && t === 3) ? 1 : 0, sp = lv === 2 ? 1 : clamp(1.5 / Math.max(.5, coolNow()), 1, 1.8);
-  Object.assign(PU, { on: true, solid: false, ph: 'drop', t: 0, tt: 0, r, u, T: t, lv, sp, k: 0, st: 0, can: [], col: 0, mix: 0, kick: 0, jolt: 0, fl: 0, rays: .25, open: 0, ringT: 9, last: clock, others: [], cd: lv === 2 ? 11.5 : 10.6, cy: 1.05, hx: 0, frz: 0, done: false, vault: false, dk: 0, hit: 0, bn: 0, ris: 0 });
+  const wow = isWow(t, isNew), lv = wow || (t >= 4 && isNew) || (t >= 5 && chanceOf(t) < 1 / 400) ? 2 : t >= 4 || (isNew && t === 3) ? 1 : 0, sp = lv === 2 ? 1 : clamp(1.5 / Math.max(.5, coolNow()), 1, 1.8);
+  Object.assign(PU, { on: true, solid: false, ph: 'drop', t: 0, tt: 0, r, u, T: t, lv, wow, sp, k: 0, st: 0, can: [], col: 0, mix: 0, kick: 0, jolt: 0, fl: 0, rays: .25, open: 0, ringT: 9, last: clock, others: [], cd: lv === 2 ? 11.5 : 10.6, cy: 1.05, hx: 0, frz: 0, age: 0, pn: 0, ph0: '', done: false, pre: [], more: r.all.filter(e => e !== r.best).slice(0, 9), vault: false, dk: 0, hit: 0, bn: 0, ris: 0 });
   PV.a.copy(PCOL[0][0]); PV.b.copy(PCOL[0][1]); PV.r.copy(PCOL[0][2]);
-  const av = PU.av = workerAvatar(r.best.k); av.g.visible = false; av.g.position.set(0, .5, 0); av.g.rotation.y = 0; av.g.scale.setScalar(.4); RS.add(av.g); PU.mats = null;
+  const av = PU.av = workerAvatar(r.best.k); av.g.visible = false; av.g.position.set(0, .5, 0); av.g.rotation.y = 0; av.g.scale.setScalar(.4); RS.add(av.g); PU.mats = null; pullCompile(av.g);
   PU.box = PB.case; PB.shards.visible = false; PB.case.visible = PB.safe.visible = false; PU.box.visible = true; PU.box.position.set(0, 7, 0); PU.box.rotation.set(0, -.35, 0); PU.box.scale.setScalar(1); PB.lid.rotation.x = 0; PB.door.rotation.y = 0; PB.wheel.rotation.z = 0; PB.leak.material.color.set('#FFF6D8');
   PB.chart.visible = true; PB.chart.position.set(0, .3, -2.6); PB.chart.scale.setScalar(1); PB.cone.material.opacity = 0; PB.halo.material.opacity = 0; PB.ring.visible = false; PB.conf.visible = PB.coin.visible = PB.stars.visible = PB.moon.visible = PB.beams.visible = false;
   app.classList.add('pulling'); app.classList.toggle('pullbig', lv === 2); const el = $('#pull'); el.hidden = false; el.classList.remove('lit'); el.classList.toggle('big', lv === 2); $('#pword').textContent = ''; $('#pinfo').innerHTML = ''; SFX.whoosh();
 }
-const PSTEP = k => { const { lv, T: t } = PU; if (lv === 0) return .1; if (t >= 6 && k === 5) return .5; if (lv === 1) return k >= t ? .26 : .13; return k >= t ? .62 : k === t - 1 && t >= 6 ? .42 : .15 + k * .025 }; // the last step makes you wait
+const PSTEP = k => { const { lv, T: t, wow } = PU; if (lv === 0) return .1; if (wow && k === 5) return .5; if (lv === 1) return k >= t ? .26 : .13; return k >= t ? .62 : k === t - 1 && wow ? .42 : .15 + k * .025 }; // the last step makes you wait
 function pullStepUp() {
   const k = ++PU.k, c = PWC[k]; pullCandle(k - 1, TIERS[k].c === '#2B2F3A' ? '#FFD24A' : TIERS[k].c); PU.col = k; PU.mix = 0; PU.jolt = 1; PU.kick = PU.lv === 2 ? .12 + k * .03 : .06; SFX.step(k); PB.leak.material.color.set(c).multiplyScalar(1.5);
   if (k < PU.T || PU.lv < 2) { if (k < PU.T) pullWord(TIERS[k].n, c) } else pullWord('?', c);
@@ -97,7 +107,7 @@ function pullStepUp() {
 const DCOL = ['#FF1F45', '#FFB800', '#FFE9A8', '#6A3DFF', '#CFE4FF', '#FF2BD6'].map(c => new T.Color(c)); // Mythic to ???
 const buzz = n => { try { if (!RM && navigator.vibrate) navigator.vibrate(n) } catch (e) { } };
 function pullDark() {
-  Object.assign(PU, { ph: 'dark', t: 0, bn: 0, nb: .62, hit: 0, ris: 0, cut: false, bc: [3, 4, 4, 5, 5, 6][PU.T - 6] - (PU.r.best.isNew || PU.T > 7 ? 0 : 1) }); $('#pword').textContent = ''; PU.kick = .3; PU.fl = 0; SFX.dark(); buzz(60);
+  Object.assign(PU, { ph: 'dark', t: 0, bn: 0, nb: .62, hit: 0, ris: 0, cut: false, bc: [3, 4, 4, 5, 5, 6][PU.T - 6] - (PU.r.best.isNew || PU.T > 7 ? 0 : 1) }); $('#pword').textContent = ''; darkLast = clock; PU.kick = .3; PU.fl = 0; SFX.dark(); buzz(60);
 }
 function darkBeat() { // every beat is brighter and harder, and its colour climbs to the real rarity
   const i = PU.bn++, c = Math.min(PU.T, 6 + i); PU.col = c; PU.hit = .75 + i * .1; PU.jolt = 1; PU.kick = .22 + i * .1; PU.sq = .5; PU.ringT = .1; PB.shards.visible = true; PB.shards.children.forEach((m, j) => { m.visible = j < (i + 1) * 3 }); SFX.heart(i); buzz(35 + i * 15);
@@ -117,13 +127,13 @@ function pullOpen() { // the case bursts open
 function pullLit() { // light on: here is your new worker
   const { T: t, lv, av, r, u } = PU, m = r.best.m, TT = TIERS[t]; silhouette(av, false); PU.ph = 'hero'; PU.t = 0; PU.land = false; PU.y0 = av.g.position.y; if (lv === 2) { PU.fl = RM ? .15 : .5; PU.kick = .45; PU.ringT = 0; SFX.fan() } SFX.pling(t); pullConfetti(lv);
   pullWord(TT.n, PWC[t], true); const odds = t >= 3 ? '1 in ' + fmt(DEN[t]) : '';
-  $('#pinfo').innerHTML = `<strong>${esc(u.name)}</strong><span class="ln"><b>+$${fmt(u.inc * MUT[m].m)}/s</b>${m ? `<i class="mu m${m}">${MUT[m].n} ×${MUT[m].m}</i>` : ''}${r.best.isNew ? '<i class="nw">NEW</i>' : ''}${odds ? `<em>${odds}</em>` : ''}</span>`; $('#pull').classList.add('lit');
+  $('#pinfo').innerHTML = `<strong>${esc(u.name)}</strong><span class="ln"><b>+$${fmt(u.inc * MUT[m].m)}/s</b>${m ? `<i class="mu m${m}">${MUT[m].n} ×${MUT[m].m}</i>` : ''}${r.best.isNew ? '<i class="nw">NEW</i>' : ''}${r.best.sold ? '<i class="mu">Sold +$' + fmt(r.best.sold) + '</i>' : ''}${odds ? `<em>${odds}</em>` : ''}</span>`; $('#pull').classList.add('lit');
   if (t === 10) { app.classList.add('timestop'); PU.frz = .9 }
   // more workers from the same deal line up on both sides
-  r.all.filter(e => e !== r.best).slice(0, 9).forEach((e, i) => { const a = workerAvatar(e.k), row = i < 4 ? 0 : 1, j = row ? i - 4 : i, sd = j % 2 ? 1 : -1, n = j >> 1, wide = RC.aspect > 1.1; a.g.position.set(sd * (wide ? 2.5 + n * 1.75 + row * .8 : 1.25 + n * 1.1), row ? .7 : -.28, row ? -2.6 : -1.1); a.g.rotation.y = -sd * .22; a.g.scale.setScalar(.001); RS.add(a.g); const c = new T.Color(TIERS[e.u.t].c), d = new T.Mesh(geoCyl(.62, .66, .1, 24), new T.MeshBasicMaterial({ color: c.multiplyScalar(1.1), toneMapped: false })); d.position.copy(a.g.position); d.position.y -= .06; RS.add(d); const tg = tagSprite(e.u.name + (e.m ? ' · ' + MUT[e.m].n : ''), TIERS[e.u.t].c, 2.1); tg.position.set(a.g.position.x, a.g.position.y + (wide ? 2.35 : 2.1), a.g.position.z); tg.visible = false; RS.add(tg); PU.others.push({ a, d, tg, t: -.1 - i * .07 }) });
+  PU.pre.forEach((a, i) => { if (i >= PU.more.length) dropAvatar(a) }); PU.more.forEach((e, i) => { const a = PU.pre[i] || workerAvatar(e.k), row = i < 4 ? 0 : 1, j = row ? i - 4 : i, sd = j % 2 ? 1 : -1, n = j >> 1, wide = RC.aspect > 1.1; a.g.position.set(sd * (wide ? 2.5 + n * 1.75 + row * .8 : 1.25 + n * 1.1), row ? .7 : -.28, row ? -2.6 : -1.1); a.g.rotation.y = -sd * .22; a.g.scale.setScalar(.001); RS.add(a.g); const c = new T.Color(TIERS[e.u.t].c), d = new T.Mesh(geoCyl(.62, .66, .1, 24), new T.MeshBasicMaterial({ color: c.multiplyScalar(1.1), toneMapped: false })); d.position.copy(a.g.position); d.position.y -= .06; RS.add(d); const tg = tagSprite(e.sold ? 'Sold +$' + fmt(e.sold) : e.u.name + (e.m ? ' · ' + MUT[e.m].n : ''), TIERS[e.u.t].c, 2.1); tg.position.set(a.g.position.x, a.g.position.y + (wide ? 2.35 : 2.1), a.g.position.z); tg.visible = false; RS.add(tg); PU.others.push({ a, d, tg, t: -.1 - i * .07 }) }); PU.pre = []; PU.more = [];
 }
 function pullEnd(quick) {
-  const { r, u, av, T: t } = PU; if (!PU.on) return; PU.dk = PU.hit = 0; PB.hemi.intensity = 1.9; PB.key.intensity = 2.6; PB.rim.intensity = 3; PB.shards.visible = PB.veil.visible = false; PB.chart.visible = true; silhouette(av, false); PU.on = false; PU.ph = ''; app.classList.remove('pullbig', 'timestop', 'glitch'); $('#pull').classList.remove('lit'); $('#pull').hidden = true; clearTimeout(PU.hud); PU.hud = setTimeout(() => { if (!PU.on) app.classList.remove('pulling') }, quick ? 450 : 60);
+  const { r, u, av, T: t } = PU; if (!PU.on) return; crumb(''); PU.pre.forEach(a => dropAvatar(a)); PU.pre = []; PU.dk = PU.hit = 0; PB.hemi.intensity = 1.9; PB.key.intensity = 2.6; PB.rim.intensity = 3; PB.shards.visible = PB.veil.visible = false; PB.chart.visible = true; silhouette(av, false); PU.on = false; PU.ph = ''; app.classList.remove('pullbig', 'timestop', 'glitch'); $('#pull').classList.remove('lit'); $('#pull').hidden = true; clearTimeout(PU.hud); PU.hud = setTimeout(() => { if (!PU.on) app.classList.remove('pulling') }, quick ? 450 : 60);
   RS.remove(av.g); PU.can.forEach(c => { PB.chart.remove(c.g); c.m.dispose() }); PU.can = []; PU.others.forEach(o => { RS.remove(o.a.g); RS.remove(o.d); RS.remove(o.tg); o.d.material.dispose(); o.tg.material.map.dispose(); o.tg.material.dispose(); dropAvatar(o.a) }); PU.others = []; stopAct(av); av.g.scale.setScalar(1); av.g.rotation.set(0, 0, 0);
   if (curFloor || cine) { dropAvatar(av); releaseDesk(r.deskI) } else jumpOut(r, av);
   if (r.item) itemGot(r.item, true); pullAfter(u); if (PU.q.length && !cine && !cur) pullStart(PU.q.shift()); else { PU.q.forEach(x => releaseDesk(x.deskI)); PU.q.length = 0 }
@@ -136,19 +146,20 @@ function pullAfter(u) {
 function pullTap() {
   if (!PU.on) return true; if (PU.ph === 'hero') { if (PU.t > (PU.lv === 2 ? .5 : .1)) { pullEnd(true); return !PU.on } return false } if (PU.ph === 'out') { pullEnd(true); return !PU.on }
   if (PU.ph === 'sil') { if (PU.t > .15) pullLit(); return false } if (PU.ph === 'dark') { if (PU.t < .7) return false; pullDarkEnd(); pullOpen(); SFX.boom(); if (PU.ph === 'sil') pullLit(); return false }
-  if (PU.T >= 6) { while (PU.k < 5) pullStepUp(); PU.can.forEach(c => { c.t = 9 }); PU.box.position.y = 0; PU.box.rotation.z = 0; pullDark(); return false } while (PU.k < PU.T) pullStepUp(); PU.can.forEach(c => { c.t = 9 }); PU.box.position.y = 0; pullOpen(); if (PU.ph === 'sil') pullLit(); return false
+  if (PU.wow) { while (PU.k < 5) pullStepUp(); PU.can.forEach(c => { c.t = 9 }); PU.box.position.y = 0; PU.box.rotation.z = 0; pullDark(); return false } while (PU.k < PU.T) pullStepUp(); PU.can.forEach(c => { c.t = 9 }); PU.box.position.y = 0; pullOpen(); if (PU.ph === 'sil') pullLit(); return false
 }
 function updPull(dt0) {
-  if (!PU.on) return; let dt = dt0; if (PU.frz > 0 && PU.ph === 'hero' && PU.t > .35) { PU.frz -= dt0; dt = 0 } dt *= PU.ph === 'hero' || PU.ph === 'sil' ? 1 : PU.sp; PU.t += dt; PU.tt += dt; const { av, T: t, lv, box } = PU, big = lv === 2;
+  if (!PU.on) return; let dt = dt0; if (PU.frz > 0 && PU.ph === 'hero' && PU.t > .35) { PU.frz -= dt0; dt = 0 } dt *= PU.ph === 'hero' || PU.ph === 'sil' ? 1 : PU.sp; PU.t += dt; PU.tt += dt; PU.age += dt0; if (PU.age > 30) { oops('reveal', new Error('stuck in ' + PU.ph + ' tier ' + PU.T)); return } if (PU.pre.length < PU.more.length && PU.ph !== 'drop' && ++PU.pn % 4 === 0) PU.pre.push(workerAvatar(PU.more[PU.pre.length].k)); // the others of a multi deal: one at a time
+  const { av, T: t, lv, box } = PU, big = lv === 2; if (PU.ph !== PU.ph0) { PU.ph0 = PU.ph; crumb('reveal ' + PU.ph + ' T' + t) }
   if (PU.ph === 'drop') { // falls in, squashes, rattles
     const d = .3, p = Math.min(1, PU.t / d); box.position.y = 6.5 * (1 - p * p); if (p >= 1 && !PU.done) { PU.done = true; SFX.drop(); PU.kick = .16; PU.sq = 1; PU.ringT = .35 } const w = big ? .55 : .1; if (p >= 1) { const q = PU.t - d; box.rotation.z = Math.sin(q * 55) * .05 * (big ? 1 : .5); if (big && PU.t - dt < d + .15 && PU.t >= d + .15) SFX.rattle() } if (PU.t > d + w) { PU.ph = 'climb'; PU.t = 0; PU.st = 0; box.rotation.z = 0; pullStepUp() }
-  } else if (PU.ph === 'climb') { const need = PSTEP(PU.k); PU.st += dt; const wait = PU.k >= t; if (wait && big) { box.rotation.z = Math.sin(PU.tt * 60) * .035 * (PU.st / need); box.position.y = Math.abs(Math.sin(PU.tt * 26)) * .05; if (PU.st < .02 + dt) SFX.riser() } if (PU.st > need) { PU.st = 0; box.rotation.z = 0; if (t >= 6 && PU.k === 5) pullDark(); else if (PU.k < t) pullStepUp(); else pullOpen() }
+  } else if (PU.ph === 'climb') { const need = PSTEP(PU.k); PU.st += dt; const wait = PU.k >= t; if (wait && big) { box.rotation.z = Math.sin(PU.tt * 60) * .035 * (PU.st / need); box.position.y = Math.abs(Math.sin(PU.tt * 26)) * .05; if (PU.st < .02 + dt) SFX.riser() } if (PU.st > need) { PU.st = 0; box.rotation.z = 0; if (PU.wow && PU.k === 5) pullDark(); else if (PU.k < t) pullStepUp(); else pullOpen() }
   } else if (PU.ph === 'dark') {
     if (PU.bn < PU.bc) { if (PU.t >= PU.nb) { darkBeat(); PU.nb += Math.max(.38, .6 - .05 * PU.bn) } }
     else { const q = (PU.t - PU.nb) / (RM ? .35 : .8); if (q < 0) { } else if (q < 1) { if (!PU.ris) { PU.ris = 1; SFX.quake(); buzz([40, 30, 60, 20, 90, 20, 200]) } PU.kick = .3 + q * .75; PU.hit = .55 + q * .7; PU.jolt = Math.max(PU.jolt, q * .8); PB.shards.children.forEach((m, j) => { m.visible = j < 6 + q * 12 }); box.rotation.z = Math.sin(PU.tt * 70) * .06 * (.4 + q); box.position.y = Math.abs(Math.sin(PU.tt * 31)) * .16 * q; box.position.x = Math.sin(PU.tt * 53) * .06 * q }
       else if (!PU.cut) { PU.cut = true; PU.hit = 0; PU.kick = 0; PU.jolt = 0; PB.shards.visible = false; box.visible = false; box.position.x = 0 } // one breath of nothing
       else if (PU.t - PU.nb > (RM ? .35 : .8) + .3) { pullDarkEnd(); pullOpen(); PU.fl = RM ? .15 : .95; PU.kick = 1.1; SFX.boom(); buzz(260) } }
-  } else if (PU.ph === 'sil') { const p = Math.min(1, PU.t / 1.15), e = 1 - Math.pow(1 - p, 3); av.g.position.set(0, .25 + e * .75, .1); av.g.scale.setScalar(.35 + .65 * Math.min(1, e * 1.3)); av.g.rotation.y = (1 - e) * -7.2; animAvatar(av, dt, 'air', 0, 2); if (p >= 1) pullLit() }
+  } else if (PU.ph === 'sil') { const p = Math.min(1, PU.t / 1.15), e = 1 - Math.pow(1 - p, 3); av.g.position.set(0, .25 + e * .75, .1); av.g.scale.setScalar(.35 + .65 * Math.min(1, e * 1.3)); av.g.rotation.y = (1 - e) * -7.2; animAvatar(av, dt, 'air', 0, 2); if (p >= 1 && (pullRdy || PU.t > 4)) pullLit() }
   else if (PU.ph === 'hero') {
     const d = big ? .3 : .42, p = Math.min(1, PU.t / d), y0 = big ? PU.y0 : .45; av.g.position.set(0, lerp(y0, 0, p * p) + Math.sin(p * Math.PI) * (big ? .2 : .75), lerp(.1, .55, p)); av.g.scale.setScalar(big ? 1 : lerp(.4, 1, easeOutBack(Math.min(1, p * 1.2)))); if (!big) av.g.rotation.y = (1 - p) * -6.28; else av.g.rotation.y = 0;
     if (p >= 1 && !PU.land) { PU.land = true; PU.kick = big ? .3 : .08; av.squash = .24; PU.ringT = big ? 0 : .3; av.mood = 'happy'; av.moodT = 9; SFX.land(); playAct(av, t >= 6 ? 'raise' : t >= 3 ? 'cheer' : 'wave', { full: t >= 3, sp: 1.15, from: t >= 3 ? 0 : .25, loop: big ? 9 : 0 }) }

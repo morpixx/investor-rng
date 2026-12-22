@@ -31,22 +31,25 @@ const TIERS = [null,
   { n: 'Epic', c: '#A24CFF', l: 1, h: 2.4 }, { n: 'Legendary', c: '#FFB000', l: 1, h: 3.0 }, { n: 'Mythic', c: '#FF3B6B', l: 2, h: 4.2 },
   { n: 'Secret', c: '#2B2F3A', l: 2, h: 5.2 }, { n: 'Divine', c: '#F2C200', l: 3, h: 34 }, { n: 'Cosmic', c: '#5A3DFF', l: 3, h: 62 },
   { n: 'Eternal', c: '#8FA3C0', l: 4, h: 30 }, { n: '???', c: '#FF2BD6', l: 4, h: 30 }];
-const DEN = [0, 0, 4, 10, 50, 250, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8];
+// 1 in X at luck ×1. Mythic and rarer are moments you remember: about one per half hour in the first offices
+const wrapA = a => isFinite(a) ? a - Math.PI * 2 * Math.round(a / (Math.PI * 2)) : 0; // angle in -PI..PI without a loop: a broken number must never hang the page
+const VER = (() => { try { return new URL(import.meta.url).searchParams.get('v') || 'dev' } catch (e) { return 'dev' } })(); // build.py puts the version behind game.js?v=
+const DEN = [0, 0, 4, 16, 150, 2500, 6e4, 8e5, 1e7, 1e8, 1e9, 1e10];
 const UNITS = [
   [1, 'Coffee Intern', 'COFE', 1, 'Tech', 'human'], [1, 'Mail Carrier', 'PSTM', 1, 'Real estate', 'cap'], [1, 'Janitor', 'MOPP', 2, 'Energy', 'human'], [1, 'Bank Teller', 'TELR', 3, 'Finance', 'human'],
   [2, 'Accountant', 'ACCT', 5, 'Finance', 'glasses'], [2, 'Call Center Agent', 'CALL', 6, 'Tech', 'headset'], [2, 'Warehouse Worker', 'BOXX', 8, 'Energy', 'hardhat'], [2, 'Salesperson', 'SELL', 10, 'Leisure', 'human'],
   [3, 'Hamster Trader', 'HMST', 25, 'Finance', 'hamster'], [3, 'Spreadsheet Nerd', 'GRID', 30, 'Tech', 'glasses'], [3, 'Influencer Parrot', 'PRRT', 40, 'Leisure', 'parrot'], [3, 'Pizza Tycoon', 'PIZZ', 50, 'Leisure', 'chef'],
   [4, 'Stockbroker', 'BRKR', 150, 'Finance', 'human'], [4, 'Lawyer Fox', 'LAWF', 200, 'Real estate', 'fox'], [4, 'Real Estate Agent', 'RLTR', 250, 'Real estate', 'human'], [4, 'Startup Founder', 'IDEA', 300, 'Tech', 'cap'],
-  [5, 'Banker Cat', 'MEOW', 1e3, 'Finance', 'cat'], [5, 'Hedge Fund Shark', 'SHRK', 1300, 'Finance', 'shark'], [5, 'Penguin Auditor', 'PNGU', 1600, 'Energy', 'penguin'], [5, 'Yacht Captain', 'YACH', 2e3, 'Leisure', 'captain'],
-  [6, 'Oil Baron', 'OILB', 1e4, 'Energy', 'tophat'], [6, 'Tech Billionaire Bot', 'BOTS', 15e3, 'Tech', 'robot'], [6, 'Gold Rush Grandpa', 'NUGG', 2e4, 'Real estate', 'hardhat'],
-  [7, 'Golden Bull', 'GBUL', 25e4, 'Finance', 'bull'], [7, 'Bear Boss', 'BRBS', 3e5, 'Finance', 'bear'], [7, 'The Whale', 'WHAL', 35e4, 'Leisure', 'whale'], [7, 'The Insider', 'INSD', 4e5, 'Tech', 'shades'], [7, 'Vault Golem', 'VLTG', 45e4, 'Real estate', 'golem'], [7, 'Compound Interest Wizard', 'WZRD', 5e5, 'Energy', 'wizard'],
-  [8, 'Mercury, God of Trade', 'MRKR', 4e6, 'Finance', 'winged'], [8, 'King Midas', 'MIDA', 5e6, 'Real estate', 'crown'], [8, 'Golden Dragon', 'DRGN', 6e6, 'Energy', 'dragon'],
-  [9, 'Moon Property Shark', 'MOON', 8e7, 'Real estate', 'astro'], [9, 'Planet Broker', 'ORBT', 1e8, 'Tech', 'astro'], [9, 'Black Hole Bank', 'HOLE', 12e7, 'Finance', 'void'],
-  [10, 'The Invisible Hand', 'HAND', 2e9, 'Finance', 'ghost'], [10, 'Time-Traveling Investor', 'TMTX', 25e8, 'Tech', 'tophat'],
-  [11, 'The Megacorp', 'MEGA', 5e10, 'All', 'mega'],
+  [5, 'Banker Cat', 'MEOW', 3e3, 'Finance', 'cat'], [5, 'Hedge Fund Shark', 'SHRK', 4e3, 'Finance', 'shark'], [5, 'Penguin Auditor', 'PNGU', 5e3, 'Energy', 'penguin'], [5, 'Yacht Captain', 'YACH', 6e3, 'Leisure', 'captain'],
+  [6, 'Oil Baron', 'OILB', 8e4, 'Energy', 'tophat'], [6, 'Tech Billionaire Bot', 'BOTS', 12e4, 'Tech', 'robot'], [6, 'Gold Rush Grandpa', 'NUGG', 16e4, 'Real estate', 'hardhat'],
+  [7, 'Golden Bull', 'GBUL', 2e6, 'Finance', 'bull'], [7, 'Bear Boss', 'BRBS', 24e5, 'Finance', 'bear'], [7, 'The Whale', 'WHAL', 28e5, 'Leisure', 'whale'], [7, 'The Insider', 'INSD', 32e5, 'Tech', 'shades'], [7, 'Vault Golem', 'VLTG', 36e5, 'Real estate', 'golem'], [7, 'Compound Interest Wizard', 'WZRD', 4e6, 'Energy', 'wizard'],
+  [8, 'Mercury, God of Trade', 'MRKR', 4e7, 'Finance', 'winged'], [8, 'King Midas', 'MIDA', 5e7, 'Real estate', 'crown'], [8, 'Golden Dragon', 'DRGN', 6e7, 'Energy', 'dragon'],
+  [9, 'Moon Property Shark', 'MOON', 8e8, 'Real estate', 'astro'], [9, 'Planet Broker', 'ORBT', 1e9, 'Tech', 'astro'], [9, 'Black Hole Bank', 'HOLE', 12e8, 'Finance', 'void'],
+  [10, 'The Invisible Hand', 'HAND', 2e10, 'Finance', 'ghost'], [10, 'Time-Traveling Investor', 'TMTX', 25e9, 'Tech', 'tophat'],
+  [11, 'The Megacorp', 'MEGA', 5e11, 'All', 'mega'],
   // seasonal workers: only in briefcases during their month, they come back every year
-  [5, 'Christmas Elf Accountant', 'ELFA', 1800, 'Leisure', 'elf', 12], [6, 'Vampire Banker', 'VAMP', 18e3, 'Finance', 'vampire', 10],
-  [5, 'Easter Bunny Broker', 'BUNY', 1700, 'Finance', 'bunny', 4], [6, 'Surf Investor', 'SURF', 16e3, 'Leisure', 'surfer', 7]
+  [5, 'Christmas Elf Accountant', 'ELFA', 55e2, 'Leisure', 'elf', 12], [6, 'Vampire Banker', 'VAMP', 14e4, 'Finance', 'vampire', 10],
+  [5, 'Easter Bunny Broker', 'BUNY', 52e2, 'Finance', 'bunny', 4], [6, 'Surf Investor', 'SURF', 13e4, 'Leisure', 'surfer', 7]
 ].map(([t, name, tk, inc, sec, look, season], id) => ({ id, t, name, tk, inc, sec, look, season: season || 0 }));
 const CORE = UNITS.filter(u => !u.season);
 const inSeason = u => !u.season || u.season === MONTH || (u.season === 7 && MONTH === 8);
@@ -60,7 +63,7 @@ const UPG = [
   { id: 'luck', n: 'Luck', d: l => 'Rarer workers · now +' + (l * 5) + '%', max: 50, b: 100, f: 1.4 },
   { id: 'speed', n: 'Deal speed', d: l => 'Faster deals · now ' + (1.5 * Math.pow(.96, l)).toFixed(2) + ' s', max: 20, b: 150, f: 1.5 },
   { id: 'desks', n: 'Desks', d: () => deskN() >= deskCap() ? 'Building full · IPO adds floors' : 'More workers earn · now ' + deskN() + ' of ' + deskCap(), get max() { return Math.max(0, deskCap() - deskBase()) }, b: 300, f: 1.3, k: 30, f2: 1.08 },
-  { id: 'multi', n: 'Multi-Deal', d: l => 'More workers per deal · now ×' + (1 + l), max: 4, b: 5e4, f: 6 },
+  { id: 'multi', n: 'Multi-Deal', d: l => 'More workers per deal · now ×' + (1 + l), max: 4, b: 5e5, f: 12 },
   { id: 'pity', n: 'Guarantee', d: l => 'Epic at least every ' + (50 - 3 * l) + ' deals', max: 10, b: 1000, f: 1.6 },
   { id: 'item', n: 'Item chance', d: l => 'Bonus item chance · now ' + (5 + l) + '%', max: 15, b: 5000, f: 1.7 },
   { id: 'off', n: 'Offline time', d: l => 'Earn while away · up to ' + (2 + l * .5) + ' h', max: 8, b: 1000, f: 2 }];

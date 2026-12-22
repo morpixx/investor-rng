@@ -50,9 +50,9 @@ function movePlayer(dt) {
   if (ny <= gnd) { if (!P.ground && P.vy < -14) { pAv.squash = clamp(-P.vy / 120, .08, .28); dust(nx, gnd, nz, 6); SFX.land() } ny = gnd; P.vy = 0; P.ground = true } else if (ny > gnd + .06) P.ground = false;
   P.x = nx; P.y = ny; P.z = nz;
   const spd = Math.hypot(P.vx, P.vz);
-  const f0 = P.face; if (spd > .5 && has) { const tf = Math.atan2(P.vx, P.vz); let d = tf - P.face; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; P.face += d * Math.min(1, dt * 14) }
+  const f0 = P.face; if (spd > .5 && has) { const tf = Math.atan2(P.vx, P.vz); let d = tf - P.face; d = wrapA(d); P.face += d * Math.min(1, dt * 14) }
   player.position.set(P.x, P.y, P.z); player.rotation.y = P.face; pShadow.position.set(P.x, gnd + .03, P.z); pShadow.material.opacity = clamp(1 - (P.y - gnd) / 6, .2, 1);
-  { let tr = P.face - f0; while (tr > Math.PI) tr -= Math.PI * 2; while (tr < -Math.PI) tr += Math.PI * 2; pAv.turn = tr / Math.max(dt, .001) } pAv.look = near && spd < 1 ? lookAt(pAv, near.x, P.y + 1.8, near.z, 6) : null;
+  { let tr = P.face - f0; tr = wrapA(tr); pAv.turn = tr / Math.max(dt, .001) } pAv.look = near && spd < 1 ? lookAt(pAv, near.x, P.y + 1.8, near.z, 6) : null;
   if (pAv.A.act && pAv.A.act.emote && (spd > 1 || !P.ground)) stopAct(pAv);
   animAvatar(pAv, dt, !P.ground ? 'air' : spd > .5 ? 'walk' : 'idle', spd, P.vy);
   if (pBag) { pBag.parent.getWorldQuaternion(bagQ).invert(); bagT.setFromAxisAngle(bagY, P.face); bagQ.multiply(bagT); pBag.quaternion.slerp(bagQ, 1 - Math.exp(-dt * 16)) } // the briefcase always hangs down

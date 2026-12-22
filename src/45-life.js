@@ -1,5 +1,5 @@
 /* ================= LIFE: workers, passers-by, other players, emotes ================= */
-const angDiff = (a, b) => { let d = b - a; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return d };
+const angDiff = (a, b) => { let d = b - a; d = wrapA(d); return d };
 // one step towards a point: turns smoothly, walks, returns true on arrival
 function stepTo(av, x, z, sp, dt) {
   const p = av.g.position, dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz), a = d > .02 ? angDiff(av.g.rotation.y, Math.atan2(dx, dz)) * (1 - Math.exp(-dt * 10)) : 0;
@@ -33,7 +33,7 @@ function teamReact(job, sec, sector) { if (!ok3d) return; deskVis.forEach(v => {
 const runners = [];
 function jumpOut(r, av0) {
   const i = r.deskI, k = r.best.k, L = (x, z) => toW(myPlot, x, z), face0 = myPlot.rot ? Math.PI : 0;
-  if (!k || !ok3d || runners.length >= 4) { if (av0) dropAvatar(av0); releaseDesk(i); return }
+  if (!k || r.best.sold || !ok3d || runners.length >= 4) { if (av0) dropAvatar(av0); releaseDesk(i); return }
   const slot = i >= 0 && deskSlots[i] && !deskSlots[i].fl ? deskSlots[i] : null, up = !slot && floorsFor(st.ipo) > 0 && deskKeys().indexOf(k) >= LOBBY_DESKS, u = r.best.u;
   const sx = (slot ? (slot.x < 0 ? -1 : 1) : pick([-1, 1])) * rnd(1.5, 2), lz = TABLE_Z - 2.2, path = [];
   if (slot) { const ax = Math.abs(slot.x) > 5 ? Math.sign(slot.x) * 5 : 0, sd = Math.sign(ax - slot.x) || 1; path.push([ax, lz], [ax, slot.z - 1], [slot.x + sd * 1.25, slot.z - 1]) } else if (up) path.push([6, lz], [8.6, ELEV.z]);

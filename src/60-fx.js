@@ -1,18 +1,19 @@
 /* ================= AUDIO: effects and a soft lofi loop, separate volumes ================= */
-let AC = null, sfxG = null, musG = null, noiseB = null;
+const acOn = A => A && A.state === 'running'; // a stopped audio system (music app, call) would only collect sounds that never end
+let acT = 0, AC = null, sfxG = null, musG = null, noiseB = null;
 function ac() {
   if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)() } catch (e) { return null } sfxG = AC.createGain(); sfxG.connect(AC.destination); const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2400; musG = AC.createGain(); musG.connect(lp).connect(AC.destination); const n = AC.sampleRate; noiseB = AC.createBuffer(1, n, n); const d = noiseB.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; setVol() }
-  if (AC.state === 'suspended') AC.resume(); return AC
+  if (AC.state !== 'running') { const n = performance.now(); if (n - acT > 700) { acT = n; try { AC.resume().catch(() => 0) } catch (e) { } } } return AC
 }
 function setVol() { if (!AC) return; sfxG.gain.value = st.set.sfx; musG.gain.value = st.set.mus * .55 }
 function tone(f, d, type, v, delay, to) {
   try {
-    if (st.set.sfx <= 0) return; const A = ac(); if (!A) return;
+    if (st.set.sfx <= 0) return; const A = ac(); if (!acOn(A)) return;
     const t0 = A.currentTime + (delay || 0), o = A.createOscillator(), g = A.createGain(); o.type = type || 'sine'; o.frequency.setValueAtTime(f, t0); if (to) o.frequency.exponentialRampToValueAtTime(to, t0 + d);
     g.gain.setValueAtTime(.0001, t0); g.gain.exponentialRampToValueAtTime(v || .15, t0 + .01); g.gain.exponentialRampToValueAtTime(.0001, t0 + d); o.connect(g).connect(sfxG); o.start(t0); o.stop(t0 + d + .05)
   } catch (e) { }
 }
-function noise(d, f, v, type, delay) { try { if (st.set.sfx <= 0) return; const A = ac(); if (!A) return; const t = A.currentTime + (delay || 0), s = A.createBufferSource(), fl = A.createBiquadFilter(), g = A.createGain(); s.buffer = noiseB; fl.type = type || 'bandpass'; fl.frequency.value = f; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + d); s.connect(fl).connect(g).connect(sfxG); s.start(t, Math.random() * .5); s.stop(t + d + .05) } catch (e) { } }
+function noise(d, f, v, type, delay) { try { if (st.set.sfx <= 0) return; const A = ac(); if (!acOn(A)) return; const t = A.currentTime + (delay || 0), s = A.createBufferSource(), fl = A.createBiquadFilter(), g = A.createGain(); s.buffer = noiseB; fl.type = type || 'bandpass'; fl.frequency.value = f; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + d); s.connect(fl).connect(g).connect(sfxG); s.start(t, Math.random() * .5); s.stop(t + d + .05) } catch (e) { } }
 const SFX = {
   click: () => tone(700, .06, 'sine', .07), deal: () => { tone(320, .05, 'square', .04); tone(480, .06, 'square', .04, .07) }, drop: () => tone(160, .12, 'triangle', .1, 0, 90),
   pling: t => { const f = 420 * Math.pow(2, (t - 1) / 4); tone(f, .25 + t * .05, 'sine', .13); if (t >= 4) tone(f * 1.5, .3 + t * .05, 'sine', .07, .08); if (t >= 8) tone(f * 2, .6 + t * .05, 'sine', .06, .2) },
@@ -25,6 +26,7 @@ const SFX = {
   dark: () => { tone(420, .55, 'sawtooth', .07, 0, 32); tone(120, .5, 'sine', .2, 0, 30); noise(.3, 500, .16, 'lowpass') }, heart: i => { tone(62 + i * 5, .2, 'sine', .42, 0, 34); tone(54 + i * 5, .26, 'sine', .34, .15, 30); noise(.09, 260, .2, 'lowpass'); tone(660 + i * 130, .5, 'triangle', .03 + i * .008) },
   quake: () => { for (let i = 0; i < 9; i++) noise(.12, 240 + i * 40, .16 + i * .02, 'lowpass', i * .085); tone(70, .8, 'sawtooth', .07, 0, 300); tone(240, .8, 'triangle', .05, 0, 1500); noise(.8, 2200, .1) }, boom: () => { tone(110, .9, 'sine', .5, 0, 26); noise(.7, 420, .42, 'lowpass'); noise(.35, 3000, .14, 'highpass') },
   burst: t => { noise(.45, t >= 5 ? 700 : 1600, .3, 'lowpass'); tone(90, .35, 'sine', .22, 0, 40); [1, 1.25, 1.5, 2].slice(0, t >= 5 ? 4 : t >= 3 ? 3 : 2).forEach((m, i) => tone(523 * m, .5 + t * .06, 'triangle', .08, i * .03)) },
+  merge: s => { const f = 660 * Math.pow(1.19, s); tone(f, .09, 'triangle', .09); tone(f * 1.5, .22, 'triangle', .09, .07) },
   crack: () => { noise(.25, 2400, .3); tone(220, .2, 'square', .05, 0, 80) }, build: () => { for (let i = 0; i < 8; i++) { noise(.05, 3000, .18, 'bandpass', i * .22); tone(300, .05, 'square', .03, i * .22) } },
   train: () => { noise(1.6, 300, .25, 'lowpass'); for (let i = 0; i < 6; i++) noise(.08, 1200, .12, 'bandpass', .15 + i * .22); tone(660, .5, 'sine', .05, 1.2); tone(550, .6, 'sine', .05, 1.45) },
   loot: r => { const f = [880, 990, 1175, 1400][r]; tone(f, .12, 'triangle', .08); tone(f * 1.25, .2, 'triangle', .08, .1); if (r >= 2) tone(f * 1.5, .35, 'sine', .07, .2); if (r >= 3) [1, 1.25, 1.5, 2].forEach((m, i) => tone(f * m, .3, 'sine', .05, .35 + i * .08)) },
@@ -39,7 +41,7 @@ function mhit(t, k) {
   const s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain(); s.buffer = noiseB; f.type = k === 's' ? 'bandpass' : 'highpass'; f.frequency.value = k === 's' ? 1800 : 7000; g.gain.setValueAtTime(k === 's' ? .16 : .04, t); g.gain.exponentialRampToValueAtTime(.001, t + (k === 's' ? .18 : .05)); s.connect(f).connect(g).connect(musG); s.start(t, Math.random() * .5); s.stop(t + .25)
 }
 function musicTick() {
-  if (!AC || st.set.mus <= 0 || document.hidden) return;
+  if (!acOn(AC) || st.set.mus <= 0 || document.hidden) return;
   const fast = rushOn() || !!crash || st.boost.ny > 0 || nyLeft !== null, e8 = 60 / (fast ? 100 : 76) / 2;
   if (MUS.next < AC.currentTime) MUS.next = AC.currentTime + .05;
   while (MUS.next < AC.currentTime + .35) {
@@ -87,15 +89,13 @@ function hudFly(cls, html, x0, y0, el, delay, size) {
   setTimeout(() => { d.style.transform = `translate(${r.left + r.width / 2 - x0}px,${r.top + r.height / 2 - y0}px) scale(${size || .5})`; d.style.opacity = '.2' }, 30 + (delay || 0)); setTimeout(() => d.remove(), 900 + (delay || 0)); return d
 }
 function confetti() { if (RM) return; const cols = ['#FF4F8B', '#FFD24A', '#22D3FF', '#7EE33E', '#A24CFF']; for (let i = 0; i < 26; i++) { const d = document.createElement('i'); d.className = 'cf'; d.style.left = rnd(30, 70) + '%'; d.style.background = pick(cols); d.style.setProperty('--dx', rnd(-160, 160) + 'px'); d.style.animationDelay = rnd(0, .25) + 's'; $('#fxl').appendChild(d); setTimeout(() => d.remove(), 1800) } }
-function cardHtml(u, m, s) { return `<header style="background:${TIERS[u.t].c}"><b>IR:${u.tk}</b><span>${TIERS[u.t].n}</span></header><div><strong>${esc(u.name)}${s ? ' ' + '★'.repeat(s) : ''}</strong><span>${m ? MUT[m].n : ''}</span></div>` }
-function mergeFx(u, m, s) {
-  const w = document.createElement('div'); w.className = 'mfx'; w.innerHTML = [0, 1, 2].map(i => `<div class="mc g" style="--i:${i - 1}">${cardHtml(u, m, s - 1)}</div>`).join('') + '<div class="mflash"></div>'; $('#fxt').appendChild(w);
-  requestAnimationFrame(() => requestAnimationFrame(() => w.classList.add('go')));
-  setTimeout(() => { w.innerHTML = `<div class="mc g res">${cardHtml(u, m, s)}</div>`; w.classList.add('done') }, 520); setTimeout(() => w.remove(), 1900)
-}
+let flashK = null; // [worker key, colour]: the card that lights up at the next draw of the team window
+// merging and mutating never cover the screen: the new card in the list lights up (cardFlash after the window is drawn),
+// outside the window it is one line in the feed
+function mergeFx(u, m, s) { if (cur) return; st.feed.unshift(['#FFC928', u.name + ' ' + '★'.repeat(s)]); st.feed.length = Math.min(st.feed.length, 3); drawFeed() }
+function cardFlash(k, cls) { const c = document.querySelector(`#wb .wk[data-w="${k}"]`); if (!c) return; c.classList.remove('mg'); void c.offsetWidth; c.style.setProperty('--mc', cls || '#FFC928'); c.classList.add('mg') }
 function mutateFx(k, to) {
-  const { u } = parseK(k), col = ['#fff', '#FFC928', '#7FE3FF', '#FF4FD8'][to], i = st.desks.indexOf(k);
-  const w = document.createElement('div'); w.className = 'mfx mut m' + to; w.innerHTML = `<div class="mc g res">${cardHtml(u, to, parseK(k).s)}</div>`; $('#fxt').appendChild(w); setTimeout(() => w.remove(), 1700);
+  const { u } = parseK(k), col = ['#fff', '#FFC928', '#7FE3FF', '#FF4FD8'][to], i = st.desks.indexOf(k); flashK = [k, col];
   if (i >= 0 && deskSlots[i] && deskSlots[i].fl === curFloor) { const s = deskSlots[i]; sparks(new T.Vector3(s.wx, s.wy + 2.6, s.wz), new T.Color(col), 30); popAt(s.wx, s.wy + 4.2, s.wz, col, MUT[to].n + '!') }
 }
 function achBadge(a) { const d = document.createElement('div'); d.className = 'toast gold achb'; d.innerHTML = `<small>Achievement</small><b>${esc(a[1])}</b><span>${esc(a[5])}</span>`; const t = $('#toasts'); t.appendChild(d); while (t.children.length > 2) t.firstChild.remove(); setTimeout(() => d.remove(), 3600) }
