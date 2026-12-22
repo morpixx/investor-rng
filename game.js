@@ -2045,6 +2045,15 @@ function jmove(e) { const r = jw.getBoundingClientRect(), cx = r.left + r.width 
 jw.addEventListener('pointerdown', e => { jid = e.pointerId; jw.setPointerCapture(jid); jmove(e) });
 jw.addEventListener('pointermove', e => { if (e.pointerId === jid) jmove(e) });
 const jend = e => { if (e.pointerId !== jid) return; jid = null; joy = { x: 0, y: 0 }; kn.style.transform = '' }; jw.addEventListener('pointerup', jend); jw.addEventListener('pointercancel', jend);
+// The page itself must never zoom: one thumb on a button and one finger on the camera look like a pinch to the phone.
+// iOS ignores the zoom rules of the page in some cases, so gestures are stopped here too, and a zoomed page is put back
+['gesturestart', 'gesturechange', 'gestureend', 'dblclick'].forEach(n => document.addEventListener(n, e => e.preventDefault(), { passive: false }));
+document.addEventListener('touchmove', e => { if (e.cancelable && (e.touches.length > 1 || (e.scale && e.scale !== 1))) e.preventDefault() }, { passive: false });
+let zfT = 0; function zoomFix() {
+  const v = window.visualViewport, m = document.querySelector('meta[name=viewport]'); if (!v || !m || v.scale < 1.02 || performance.now() - zfT < 500) return; zfT = performance.now();
+  const c = m.content; m.content = c.replace('maximum-scale=1,', 'maximum-scale=1.001, minimum-scale=1,'); setTimeout(() => { m.content = c; scrollTo(0, 0); fit() }, 60)
+}
+if (window.visualViewport) { visualViewport.addEventListener('resize', zoomFix); setInterval(zoomFix, 1500) }
 const ptrs = new Map(); let pinch0 = 0, dist0 = 0;
 cv.addEventListener('pointerdown', e => { ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); cv.setPointerCapture(e.pointerId); if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch0 = Math.hypot(a.x - b.x, a.y - b.y); dist0 = dist } });
 cv.addEventListener('pointermove', e => {
