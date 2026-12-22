@@ -27,6 +27,8 @@ Add `?debug` to the address for test helpers in the browser console (`window.__i
 
 ## Characters and animations
 
+New workers appear on a stage of their own (`src/62-pull.js`): a stock chart climbs through the rarities, rare workers show as a dark shape first. From Mythic on the lights go out: the case beats like a heart, tears open, shakes, and after a short silence the worker is there. The subway ride (`src/64-metro.js`) is a cutscene with stairs, a station and a train; a tap skips it. `src/66-faces.js` draws the portraits for the Team and Index windows.
+
 Every character has the 15 joints of a Roblox R15 rig, with the same names. `src/32-anim.js` blends idle, walk, run, jump and land, plays gestures on top, and moves the hands of seated workers to the keyboard, mouse, mug, phone or tablet.
 
 Most clips are retargeted from two CC0 packs by `tools/bake_clips.py`:

@@ -296,11 +296,10 @@ function doDeal(manual) {
   st.deals += n; qProg('deals', n); cool = coolNow();
   if (onDeskId(13) && Math.random() < .05) { cool = 0; deskPop(deskIndexOfId(13), '#E8732C', 'Free deal!') }
   syncDesks();
-  const show = (manual || best.u.t >= st.set.anim) && !st.set.skip && !curFloor; // the briefcase is in the lobby: upstairs you get the card
-  if (show) { SFX.deal(); queueReveal({ best, all, item, deskI: holdDesk(best.k) }) } else { if (manual || best.u.t >= st.set.anim) { showCard(best.u, best.m, best.isNew); SFX.pling(best.u.t); if (curFloor && best.u.t >= 7 && !st.set.skip) showBan(best.u) } if (item) itemGot(item, manual) }
-  if (best.u.t >= 6 && player) pAv.mood = 'wow', pAv.moodT = 1.6;
-  if (ok3d && best.u.t >= 7) { setTimeout(() => { teamReact('cheer', 2.4); playersReact(); if (!cine && pAv && P.ground && Math.hypot(P.vx, P.vz) < 1) { playAct(pAv, 'cheer', { full: true }); pAv.A.act.emote = true } }, show ? 1800 : 100) }
-  else if (ok3d && manual && show && pAv && P.ground && Math.hypot(P.x - toW(myPlot, 0, TABLE_Z)[0], P.z - toW(myPlot, 0, TABLE_Z)[1]) < 5) playAct(pAv, 'interact', { sp: 1.7 });
+  const r = { best, all, item, deskI: holdDesk(best.k) }, stage = pullWanted(r, manual), show = stage || (best.u.t >= st.set.anim && !st.set.skip && !curFloor);
+  if (stage) { if (PU.on) { if (PU.q.length < 2) PU.q.push(r); else releaseDesk(r.deskI) } else pullStart(r) } else if (show) { SFX.deal(); queueReveal(r) }
+  else { releaseDesk(r.deskI); if (manual) { showCard(best.u, best.m, best.isNew); SFX.pling(best.u.t); if (best.u.t >= 7 && !st.set.skip) showBan(best.u) } if (item) itemGot(item, manual) }
+  if (stage && !manual) SFX.deal(); else if (ok3d && stage && !curFloor && pAv && P.ground && Math.hypot(P.x - toW(myPlot, 0, TABLE_Z)[0], P.z - toW(myPlot, 0, TABLE_Z)[1]) < 5) playAct(pAv, 'interact', { sp: 1.7 });
   if (st.tut === 0) tutGo(1); if (st.tut === 5 && st.best >= 4) tutGo(6); if (st.tut === 7 && usedClover) tutGo(8);
   checkAch(); drawAll(); return true;
 }
@@ -453,7 +452,7 @@ function setupPost() {
   if (lowGfx) { R.setPixelRatio(1); fit(); return }
   R.setPixelRatio(Math.min(dpr, gfxLevel === 'high' ? (TOUCH ? 1.75 : 2) : (TOUCH ? 1.25 : 1.5)));
   const rt = new T.WebGLRenderTarget(2, 2, { type: T.HalfFloatType, samples: gfxLevel === 'high' ? (TOUCH ? 2 : 4) : 2 });
-  composer = new EffectComposer(R, rt); composer.addPass(new RenderPass(S, cam));
+  composer = new EffectComposer(R, rt); worldPass = new RenderPass(S, cam); composer.addPass(worldPass); pullPass = new OverPass(); composer.addPass(pullPass);
   if (gfxLevel === 'high') { bloom = new UnrealBloomPass(new T.Vector2(256, 256), .3, .5, .9); composer.addPass(bloom) }
   composer.addPass(new OutputPass()); grade = new ShaderPass(GradeShader); composer.addPass(grade);
   fit();
@@ -491,7 +490,11 @@ function rr(g, x, y, w, h, r) { g.beginPath(); if (g.roundRect) g.roundRect(x, y
 const TX = {};
 function makeTextures() {
   TX.brick = ctex(256, 256, (g, w, h) => { g.fillStyle = '#7E3A2A'; g.fillRect(0, 0, w, h); for (let r = 0; r < 16; r++) for (let c = -1; c < 9; c++) { g.fillStyle = shade('#B95A40', (Math.random() - .5) * .22); g.fillRect(c * 32 + (r % 2 ? 16 : 0) + 1.5, r * 16 + 1.5, 29, 13) } });
-  TX.marble = ctex(256, 256, (g, w, h) => { g.fillStyle = '#ECE8E1'; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(160,150,140,.35)'; g.lineWidth = 2; for (let i = 0; i < 9; i++) { g.beginPath(); g.moveTo(Math.random() * w, 0); g.bezierCurveTo(Math.random() * w, h * .3, Math.random() * w, h * .7, Math.random() * w, h); g.stroke() } g.strokeStyle = 'rgba(120,110,100,.25)'; g.lineWidth = 3; g.strokeRect(0, 0, w, h) });
+  TX.marble = ctex(512, 512, (g, w, h) => { g.fillStyle = '#EFEBE4'; g.fillRect(0, 0, w, h); for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) { g.fillStyle = shade('#EFEBE4', (Math.random() - .5) * .05); g.fillRect(c * 128, r * 128, 128, 128); g.save(); g.beginPath(); g.rect(c * 128, r * 128, 128, 128); g.clip(); g.lineWidth = 2.5; for (let k = 0; k < 2; k++) { g.strokeStyle = 'rgba(150,142,132,' + rnd(.08, .2) + ')'; const x = c * 128 + rnd(0, 128), y = r * 128; g.beginPath(); g.moveTo(x, y); g.bezierCurveTo(x + rnd(-20, 40), y + 40, x + rnd(-30, 50), y + 90, x + rnd(10, 60), y + 128); g.stroke() } g.restore(); g.strokeStyle = 'rgba(120,112,100,.28)'; g.lineWidth = 2; g.strokeRect(c * 128, r * 128, 128, 128) } });
+  TX.concrete = ctex(512, 512, (g, w, h) => { for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) { g.fillStyle = (r + c) % 2 ? '#D5D9DD' : '#C2C9D0'; g.fillRect(c * 128, r * 128, 128, 128); g.fillStyle = 'rgba(255,255,255,.25)'; g.fillRect(c * 128, r * 128, 128, 3); g.fillStyle = 'rgba(0,0,0,.10)'; g.fillRect(c * 128, r * 128 + 125, 128, 3); g.fillRect(c * 128 + 125, r * 128, 3, 128) } for (let i = 0; i < 500; i++) { g.fillStyle = Math.random() > .5 ? 'rgba(255,255,255,.12)' : 'rgba(40,50,60,.07)'; g.fillRect(Math.random() * w, Math.random() * h, 3, 3) } });
+  // the chart board on the garage wall: a growth curve and three goals
+  TX.board = ctex(1024, 416, g => { g.fillStyle = '#F7F8F4'; g.fillRect(0, 0, 1024, 416); g.strokeStyle = 'rgba(60,90,130,.14)'; g.lineWidth = 2; for (let x = 40; x < 640; x += 60) { g.beginPath(); g.moveTo(x, 40); g.lineTo(x, 370); g.stroke() } for (let y = 40; y < 380; y += 55) { g.beginPath(); g.moveTo(40, y); g.lineTo(620, y); g.stroke() } g.strokeStyle = '#2B3446'; g.lineWidth = 7; g.beginPath(); g.moveTo(40, 34); g.lineTo(40, 372); g.lineTo(630, 372); g.stroke(); g.strokeStyle = '#1FA64A'; g.lineWidth = 15; g.lineCap = g.lineJoin = 'round'; g.beginPath(); [[56, 340], [140, 300], [210, 318], [300, 230], [370, 252], [480, 130], [600, 62]].forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke(); g.fillStyle = '#1FA64A'; g.beginPath(); g.moveTo(628, 36); g.lineTo(566, 50); g.lineTo(606, 100); g.fill();
+    g.fillStyle = '#1D2738'; g.font = '700 50px Fredoka, Arial'; g.fillText('Garage goals', 680, 84); g.font = '600 38px Fredoka, Arial'; ['Hire a team', 'Buy more desks', 'Go public'].forEach((t, i) => { const y = 160 + i * 82; g.strokeStyle = '#1D2738'; g.lineWidth = 5; g.strokeRect(682, y - 30, 34, 34); if (!i) { g.strokeStyle = '#E8432F'; g.lineWidth = 8; g.beginPath(); g.moveTo(686, y - 14); g.lineTo(698, y); g.lineTo(724, y - 38); g.stroke() } g.fillStyle = '#1D2738'; g.fillText(t, 736, y) }) });
   // plaza pavers: warm stone, 4x4 per tile, slight tint per stone, darker joints
   TX.tiles = ctex(256, 256, (g, w, h) => { g.fillStyle = '#A8977B'; g.fillRect(0, 0, w, h); for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) { const big = (r + c) % 2; g.fillStyle = shade(big ? '#E4D7BF' : '#D3C2A4', (Math.random() - .5) * .07); g.fillRect(c * 64 + 2, r * 64 + 2, 60, 60); g.fillStyle = 'rgba(255,255,255,.10)'; g.fillRect(c * 64 + 2, r * 64 + 2, 60, 4) } });
   TX.stud = ctex(64, 64, (g, w, h) => { g.fillStyle = '#C7D2DE'; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(0,0,0,.13)'; g.beginPath(); g.arc(34, 35, 16, 0, 7); g.fill(); g.fillStyle = '#DDE6EF'; g.beginPath(); g.arc(32, 32, 16, 0, 7); g.fill(); g.fillStyle = 'rgba(255,255,255,.6)'; g.beginPath(); g.arc(28, 27, 6, 0, 7); g.fill() });
@@ -523,28 +526,41 @@ function makeTextures() {
   TX.puff = ctex(64, 64, (g) => { const gr = g.createRadialGradient(32, 32, 2, 32, 32, 30); gr.addColorStop(0, 'rgba(255,255,255,.9)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64) });
 }
 const FAC = {};
+// window pictures. Houses: double-hung windows with frame, sill and blinds on a brick or stone wall. Towers: thin mullions, sky in the glass.
 function facade(key, base, cols, rows, glass, style) {
   if (FAC[key]) return FAC[key];
-  const GL = { blue: ['#9EE3FF', '#2F86C8'], teal: ['#B8FFF0', '#2A9C88'], dark: ['#7FA8D8', '#1A2F52'], purple: ['#C8B8FF', '#3A2A88'], gold: ['#3A3A48', '#0E0E14'] }[style] || ['#9EE3FF', '#2F86C8'];
+  const GL = { blue: ['#CDEBFA', '#6FB2DA', '#8CC4E4'], teal: ['#D2F5EC', '#5FB7A6', '#7FCBBB'], dark: ['#A9C4E6', '#3E5F8F', '#5577A8'], purple: ['#DAD0FF', '#5A48B0', '#7565C6'], gold: ['#5A5A6E', '#22222C', '#34343F'] }[style] || ['#CDEBFA', '#6FB2DA', '#8CC4E4'];
+  const W = Math.min(1024, cols * 128), H = Math.min(1024, rows * (rows === 1 ? 160 : 150)), on = [], bl = []; for (let i = 0; i < cols * rows; i++) { on.push(Math.random() < .55); bl.push(Math.random()) }
   const draw = lit => (g, w, h) => {
-    g.fillStyle = lit ? '#000' : base; g.fillRect(0, 0, w, h); const cw = w / cols, rh = h / rows;
-    if (!lit && style === 'deco') for (let c = 0; c <= cols; c++) { g.fillStyle = 'rgba(120,90,40,.35)'; g.fillRect(c * cw - 3, 0, 6, h) }
+    g.fillStyle = lit ? '#000' : base; g.fillRect(0, 0, w, h); const cw = w / cols, rh = h / rows, brick = !glass && style !== 'deco' && parseInt(base.slice(1, 3), 16) > parseInt(base.slice(5, 7), 16) * 1.55;
+    if (!lit && !glass) { // wall: brick courses or stone blocks
+      const bh = brick ? 10 : 30, bwid = brick ? 26 : 64; for (let y = 0, r = 0; y < h; y += bh, r++) for (let x = r % 2 ? -bwid / 2 : 0; x < w; x += bwid) { g.fillStyle = shade(base, (Math.random() - .5) * (brick ? .16 : .06)); g.fillRect(x + 1, y + 1, bwid - (brick ? 2 : 1.5), bh - (brick ? 2 : 1.5)) }
+      if (style === 'deco') for (let c = 0; c <= cols; c++) { g.fillStyle = 'rgba(120,90,40,.4)'; g.fillRect(c * cw - 5, 0, 10, h) }
+    }
     for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
-      const x = c * cw + cw * (glass ? .06 : .2), y = r * rh + rh * (glass ? .08 : .18), ww = cw * (glass ? .88 : .6), hh = rh * (glass ? .84 : .58);
-      const shape = () => { g.beginPath(); if (style === 'arch') { g.moveTo(x, y + hh); g.lineTo(x, y + ww / 2); g.arc(x + ww / 2, y + ww / 2, ww / 2, Math.PI, 0); g.lineTo(x + ww, y + hh); g.closePath() } else g.rect(x, y, ww, hh) };
-      if (lit) { if (Math.random() < .6) { g.fillStyle = '#FFD98A'; shape(); g.fill() } }
-      else { if (!glass) { g.fillStyle = style === 'arch' ? '#E8DCC8' : '#F4ECDD'; g.fillRect(x - 3, y - 3, ww + 6, hh + 6) } const gr = g.createLinearGradient(x, y, x + ww, y + hh); gr.addColorStop(0, glass ? GL[0] : '#5BA6E0'); gr.addColorStop(1, glass ? GL[1] : '#24619C'); g.fillStyle = gr; shape(); g.fill(); g.fillStyle = 'rgba(255,255,255,.3)'; g.fillRect(x, y + (style === 'arch' ? ww / 2 : 0), ww * .3, hh - (style === 'arch' ? ww / 2 : 0)); if (style === 'gold') { g.strokeStyle = '#FFC928'; g.lineWidth = 4; g.strokeRect(x, y, ww, hh) } }
+      const i = r * cols + c, x = c * cw + cw * (glass ? .035 : .23), y = r * rh + rh * (glass ? .03 : .2), ww = cw * (glass ? .93 : .54), hh = rh * (glass ? .8 : .58), arch = style === 'arch';
+      const shape = (o) => { o = o || 0; g.beginPath(); if (arch) { g.moveTo(x - o, y + hh + o); g.lineTo(x - o, y + ww / 2); g.arc(x + ww / 2, y + ww / 2, ww / 2 + o, Math.PI, 0); g.lineTo(x + ww + o, y + hh + o); g.closePath() } else g.rect(x - o, y - o, ww + o * 2, hh + o * 2) };
+      if (lit) { if (on[i]) { g.fillStyle = ['#FFD98A', '#FFE7B0', '#FFC56B'][i % 3]; shape(); g.fill(); if (!glass) { g.fillStyle = '#000'; g.fillRect(x, y + hh * .47, ww, 4) } } continue }
+      if (glass) { const gr = g.createLinearGradient(x, y, x, y + hh); gr.addColorStop(0, GL[0]); gr.addColorStop(.55, bl[i] > .75 ? GL[2] : GL[1]); gr.addColorStop(1, GL[2]); g.fillStyle = gr; g.fillRect(x, y, ww, hh); if (bl[i] < .16) { g.fillStyle = 'rgba(255,255,255,.28)'; g.fillRect(x, y, ww, hh) } g.fillStyle = shade(GL[1], -.18); g.fillRect(c * cw, r * rh + rh * .86, cw, rh * .14); if (style === 'gold') { g.strokeStyle = '#FFC928'; g.lineWidth = 6; g.strokeRect(x, y, ww, hh) } continue }
+      g.fillStyle = 'rgba(40,25,20,.22)'; g.save(); g.translate(5, 6); shape(8); g.fill(); g.restore(); g.fillStyle = brick ? '#F3E9D8' : '#FFFFFF'; shape(8); g.fill(); // frame with a soft shadow
+      const gr = g.createLinearGradient(x, y, x, y + hh); gr.addColorStop(0, '#A9D8F2'); gr.addColorStop(1, '#4F86B4'); g.fillStyle = gr; shape(); g.fill();
+      if (!arch && bl[i] < .5) { g.fillStyle = ['#F6E7C8', '#E9D0C0', '#D7E3EC'][i % 3]; g.fillRect(x, y, ww, hh * (.16 + bl[i] * .6)); g.fillStyle = 'rgba(0,0,0,.07)'; for (let k = 0; k < hh * (.16 + bl[i] * .6) - 3; k += 7) g.fillRect(x, y + k, ww, 2) }
+      g.fillStyle = 'rgba(255,255,255,.35)'; g.beginPath(); g.moveTo(x + ww * .15, y + hh); g.lineTo(x + ww * .5, y + hh * .52); g.lineTo(x + ww * .75, y + hh * .52); g.lineTo(x + ww * .4, y + hh); g.fill();
+      g.fillStyle = brick ? '#F3E9D8' : '#FFFFFF'; g.fillRect(x, y + hh * .47, ww, 6); if (arch) g.fillRect(x + ww / 2 - 2.5, y, 5, hh);
+      g.fillStyle = shade(brick ? '#E4D5BC' : '#F2ECDF', -.04); g.fillRect(x - 14, y + hh + 6, ww + 28, 10); g.fillStyle = 'rgba(40,25,20,.25)'; g.fillRect(x - 12, y + hh + 16, ww + 24, 4);
     }
   };
-  const m = new T.MeshStandardMaterial({ map: ctex(256, 256, draw(false)), emissiveMap: ctex(256, 256, draw(true)), emissive: 0xffffff, emissiveIntensity: 0, roughness: glass ? .2 : .6, metalness: glass ? .3 : 0 });
-  emis.push(m); const roof = mat(0x5E6370); return FAC[key] = [m, m, roof, roof, m, m]
+  const m = new T.MeshStandardMaterial({ map: ctex(W, H, draw(false)), emissiveMap: ctex(W >> 1, H >> 1, (g, w, h) => { g.scale(.5, .5); draw(true)(g, W, H) }), emissive: 0xffffff, emissiveIntensity: 0, roughness: glass ? .3 : .75, metalness: glass ? .15 : 0 });
+  emis.push(m); const roof = mat(0x5E6370), f = [m, m, roof, roof, m, m]; f.grid = [cols, rows]; f.glass = glass; return FAC[key] = f
 }
 const NEON = [['BLIPCO', '#22D3FF'], ['NOODLR', '#FF4F8B'], ['QUBIX', '#7EE33E'], ['ORBIT SODA', '#FFB800'], ['ZIGGY JOE', '#A24CFF']];
 function neonMat(text, col) { const t = ctex(512, 136, g => { g.fillStyle = '#0B1020'; rr(g, 0, 0, 512, 136, 22); g.fill(); g.strokeStyle = col; g.lineWidth = 7; g.shadowColor = col; g.shadowBlur = 18; rr(g, 12, 12, 488, 112, 16); g.stroke(); g.fillStyle = '#fff'; g.font = '900 70px Fredoka, Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.shadowBlur = 24; g.fillText(text, 256, 72, 460); g.fillStyle = col; g.shadowBlur = 0; g.globalAlpha = .45; g.fillText(text, 256, 72, 460) }); const m = new T.MeshStandardMaterial({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: .7, roughness: .4 }); neonMats.push(m); return m }
-function signTex(text, bg, fg, w, h, font) { return ctex(w || 512, h || 128, (g, W, H) => { g.fillStyle = '#fff'; rr(g, 0, 0, W, H, 18); g.fill(); g.fillStyle = bg; rr(g, 8, 8, W - 16, H - 16, 12); g.fill(); g.fillStyle = fg; g.font = font || '900 64px Overpass, Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, W / 2, H / 2 + 4, W - 40) }) }
+const ownT = t => { t.userData.own = 1; return t }; // made for one object: goes away with it
+function sweep(root) { root.traverse(o => { if (o.geometry) o.geometry.dispose(); [].concat(o.material || []).forEach(m => { if (m.map && m.map.userData.own) { m.map.dispose(); m.dispose(); const i = emis.indexOf(m); if (i >= 0) emis.splice(i, 1) } }) }) }
+function signTex(text, bg, fg, w, h, font) { return ownT(ctex(w || 512, h || 128, (g, W, H) => { g.fillStyle = '#fff'; rr(g, 0, 0, W, H, 18); g.fill(); g.fillStyle = bg; rr(g, 8, 8, W - 16, H - 16, 12); g.fill(); g.fillStyle = fg; g.font = font || '900 64px Overpass, Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, W / 2, H / 2 + 4, W - 40) })) }
 // street sign that is lit from inside at night
 function signMat(t) { const m = new T.MeshStandardMaterial({ map: t, roughness: .45, emissive: 0xFFFFFF, emissiveMap: t, emissiveIntensity: (1 - dayF) * .9 }); emis.push(m); return m }
-function pillTex(text, col) { const c = document.createElement('canvas'); c.width = 512; c.height = 112; const g = c.getContext('2d'); g.font = '900 50px Nunito, Arial, sans-serif'; const tw = Math.min(490, g.measureText(text).width + 64), x = (512 - tw) / 2; g.fillStyle = col; rr(g, x, 8, tw, 96, 48); g.fill(); g.fillStyle = '#E6F0F8'; rr(g, x + 6, 14, tw - 12, 84, 42); g.fill(); g.fillStyle = '#053056'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 256, 58, tw - 44); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t }
+function pillTex(text, col) { const c = document.createElement('canvas'); c.width = 512; c.height = 112; const g = c.getContext('2d'); g.font = '900 50px Nunito, Arial, sans-serif'; const tw = Math.min(490, g.measureText(text).width + 64), x = (512 - tw) / 2; g.fillStyle = col; rr(g, x, 8, tw, 96, 48); g.fill(); g.fillStyle = '#E6F0F8'; rr(g, x + 6, 14, tw - 12, 84, 42); g.fill(); g.fillStyle = '#053056'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 256, 58, tw - 44); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return ownT(t) }
 function sprite(t, sx, sy, o) { const s = new T.Sprite(new T.SpriteMaterial(Object.assign({ map: t, transparent: true, depthWrite: false }, o || {}))); s.scale.set(sx, sy, 1); return s }
 function tagSprite(text, col, w) { return sprite(pillTex(text, col), w || 2.6, (w || 2.6) * .219, { toneMapped: false, fog: false }) }
 
@@ -576,7 +592,8 @@ const CLIPD = {
    All parts of a character are merged into one skinned mesh (plus one per special material): 2 to 4 draw calls each. */
 const JN = ['LowerTorso', 'UpperTorso', 'Head', 'LeftUpperArm', 'LeftLowerArm', 'LeftHand', 'RightUpperArm', 'RightLowerArm', 'RightHand', 'LeftUpperLeg', 'LeftLowerLeg', 'LeftFoot', 'RightUpperLeg', 'RightLowerLeg', 'RightFoot'];
 const JP = [-1, 0, 1, 1, 3, 4, 1, 6, 7, 0, 9, 10, 0, 12, 13];
-const JR = [[0, 1.04, 0], [0, 1.26, 0], [0, 2.02, 0], [.745, 1.8, 0], [.745, 1.44, 0], [.745, 1.1, 0], [-.745, 1.8, 0], [-.745, 1.44, 0], [-.745, 1.1, 0], [.255, 1, 0], [.255, .56, 0], [.255, .16, 0], [-.255, 1, 0], [-.255, .56, 0], [-.255, .16, 0]];
+const AX = .655, LX = .235; // arm and leg distance from the middle
+const JR = [[0, 1.04, 0], [0, 1.26, 0], [0, 2.02, 0], [AX, 1.86, 0], [AX, 1.46, 0], [AX, 1.12, 0], [-AX, 1.86, 0], [-AX, 1.46, 0], [-AX, 1.12, 0], [LX, 1, 0], [LX, .56, 0], [LX, .16, 0], [-LX, 1, 0], [-LX, .56, 0], [-LX, .16, 0]];
 const [LT, UT, HD, LUA, LLA, LH, RUA, RLA, RH, LUL, LLL, LF, RUL, RLL, RF] = JN.map((_, i) => i);
 
 /* ---------- faces ---------- */
@@ -584,8 +601,8 @@ const FACES = {}, FACEM = {};
 function faceTex(kind) {
   if (FACES[kind]) return FACES[kind];
   const i = kind.indexOf('_'), base = i < 0 ? kind : kind.slice(0, i), ex = i < 0 ? '' : kind.slice(i + 1);
-  const t = ctex(128, 128, g => {
-    g.clearRect(0, 0, 128, 128); g.lineCap = 'round'; g.lineJoin = 'round';
+  const t = ctex(256, 256, g => {
+    g.scale(2, 2); g.clearRect(0, 0, 128, 128); g.lineCap = 'round'; g.lineJoin = 'round';
     const ink = '#1B1B22', line = (w, c, f) => { g.strokeStyle = c || ink; g.lineWidth = w; g.beginPath(); f(); g.stroke() };
     if (base === 'robot') {
       const c = ex === 'wow' ? '#7EE33E' : '#22D3FF'; g.fillStyle = c; g.shadowColor = c; g.shadowBlur = 10;
@@ -597,7 +614,7 @@ function faceTex(kind) {
       const y = 52, out = x < 64 ? -1 : 1;
       if (ex === 'blink' || ex === 'sleep') { line(7, ink, () => { g.moveTo(x - 10, y + 2); g.quadraticCurveTo(x, y + 8, x + 10, y + 2) }); return }
       if (ex === 'happy') { line(7, ink, () => { g.moveTo(x - 11, y + 5); g.quadraticCurveTo(x, y - 11, x + 11, y + 5) }); return }
-      const big = ex === 'wow', w = big ? 12 : 9.5, h = big ? 16 : 14;
+      const big = ex === 'wow', w = big ? 13 : 10.5, h = big ? 17 : 15.5;
       g.fillStyle = ink; g.beginPath(); g.ellipse(x, y, w, h, 0, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(x - 3, y - 5, big ? 5 : 4.2, 0, 7); g.fill(); g.beginPath(); g.arc(x + 3.5, y + 5, 2, 0, 7); g.fill();
       if (girl) { line(4, ink, () => { g.moveTo(x + out * 7, y - 9); g.lineTo(x + out * 14, y - 15) }); line(4, ink, () => { g.moveTo(x + out * 9, y - 4); g.lineTo(x + out * 16, y - 8) }) }
     };
@@ -618,61 +635,80 @@ function faceTex(kind) {
 const faceMat = k => FACEM[k] || (FACEM[k] = new T.MeshStandardMaterial({ map: faceTex(k), transparent: true, alphaTest: .35, roughness: .6, polygonOffset: true, polygonOffsetFactor: -2 }));
 const HEADC = { hamster: '#D08A4C', cat: '#F2A33A', fox: '#E8732C', penguin: '#20242C', bull: '#F5C542', bear: '#7A4E2D', whale: '#3E78C9', shark: '#8A97A8', parrot: '#39C24F', dragon: '#F5C542', robot: '#B8C4D2', golem: '#8C96A3', void: '#14121E', bunny: '#F2EEF2' };
 const ANIMAL = new Set(['hamster', 'cat', 'fox', 'penguin', 'bull', 'bear', 'whale', 'shark', 'parrot', 'dragon', 'bunny']);
+// hats, ears, snouts. Written for a head of .76, the caller scales the group to the real head
 function decorate(head, look, hm, s, o) {
-  const dk = mat(0x1B1B22), wh = mat(0xffffff), z = s / 2 + .01;
-  const c = (a, b, h, m, x, y, zz, rx, rz, seg) => { const ms = mesh(geoCyl(a, b, h, seg || 14), m, x, y, zz, head); if (rx) ms.rotation.x = rx; if (rz) ms.rotation.z = rz; return ms };
-  const cone = (r, h, m, x, y, zz, rx, rz, seg) => { const ms = mesh(new T.ConeGeometry(r, h, seg || 10), m, x, y, zz, head); if (rx) ms.rotation.x = rx; if (rz) ms.rotation.z = rz; return ms };
-  const sph = (r, m, x, y, zz) => mesh(new T.SphereGeometry(r, 12, 10), m, x, y, zz, head);
+  const dk = mat(0x1B1B22), wh = mat(0xffffff), z = s / 2 + .01, pk = mat(0xF29CA8);
+  const c = (a, b, h, m, x, y, zz, rx, rz, seg) => { const ms = mesh(geoCyl(a, b, h, seg || 18), m, x, y, zz, head); if (rx) ms.rotation.x = rx; if (rz) ms.rotation.z = rz; return ms };
+  const cone = (r, h, m, x, y, zz, rx, rz, seg) => { const ms = mesh(new T.ConeGeometry(r, h, seg || 12), m, x, y, zz, head); if (rx) ms.rotation.x = rx; if (rz) ms.rotation.z = rz; return ms };
+  const sph = (r, m, x, y, zz, sx, sy, sz) => { const q = mesh(new T.SphereGeometry(r, 14, 10), m, x, y, zz, head); if (sx) q.scale.set(sx, sy, sz); return q };
+  const dome = (m, y, h, w) => { const q = mesh(new T.SphereGeometry(.5, 20, 9, 0, 6.2832, 0, Math.PI / 2), m, 0, y, 0, head); q.scale.set((w || .92), h * 2, (w || .92)); return q };
+  const brim = (m, y, len, tilt) => { const q = mesh(geoCyl(.36, .36, .05, 20), m, 0, y, s / 2 + .27 - .36 * len, head); q.scale.set(1.04, 1, len); q.rotation.x = tilt || .12 };
+  const ear = (x, y, r, m, inner) => { sph(r, m, x, y, 0, 1, 1, .5); if (inner) sph(r * .6, inner, x, y, .06, 1, 1, .4) };
+  const pear = (x, w, h, m, inner) => { const q = cone(w, h, m, x, s + h * .32, -.02, 0, x > 0 ? -.18 : .18, 4); q.scale.z = .55; if (inner) { const r = cone(w * .55, h * .62, inner, x, s + h * .24, .075, 0, x > 0 ? -.18 : .18, 4); r.scale.z = .4 } };
   switch (look) {
-    case 'glasses': part(.56, .1, .04, dk, 0, .4, z + .02, head, { r: .02 }); break;
-    case 'headset': part(.86, .08, .14, dk, 0, s, 0, head); sph(.13, dk, -.42, .36, 0); part(.2, .05, .05, dk, -.3, .2, z, head, { r: .02 }); break;
-    case 'hardhat': c(.44, .46, .22, mat(0xFFC21A), 0, s + .1, 0); c(.52, .52, .04, mat(0xFFC21A), 0, s, .04); break;
-    case 'cap': c(.4, .42, .18, mat(o.capc || 0xE8432F), 0, s + .08, 0); part(.6, .05, .36, mat(o.capc || 0xE8432F), 0, s - .02, .45, head, { r: .02 }); break;
-    case 'chef': c(.38, .34, .45, wh, 0, s + .22, 0); break;
-    case 'captain': c(.44, .44, .16, wh, 0, s + .07, 0); part(.6, .05, .3, dk, 0, s - .02, .46, head, { r: .02 }); break;
-    case 'tophat': c(.32, .32, .52, dk, 0, s + .26, 0); c(.52, .52, .04, dk, 0, s, 0); c(.33, .33, .1, mat(0xC0262E), 0, s + .06, 0); break;
-    case 'crown': { const gm = mat(0xFFC928, { metalness: .9, roughness: .25 }); c(.4, .4, .2, gm, 0, s + .08, 0); [[-.3, 0], [.3, 0], [0, -.3], [0, .3]].forEach(([x, zz]) => cone(.08, .22, gm, x, s + .28, zz)); break }
-    case 'wizard': cone(.42, .95, mat(0x6A3DD9), 0, s + .48, 0); c(.56, .56, .04, mat(0x6A3DD9), 0, s, 0); sph(.06, mat(0xFFE066, { emissive: 0xFFE066, emissiveIntensity: 1 }), 0, s + .98, 0); break;
-    case 'winged': c(.42, .42, .2, mat(0xD7DEE8, { metalness: .8, roughness: .3 }), 0, s + .06, 0); part(.06, .3, .44, wh, -.45, s - .1, -.05, head); part(.06, .3, .44, wh, .45, s - .1, -.05, head); break;
+    case 'glasses': [-1, 1].forEach(k => { const t = mesh(new T.TorusGeometry(.13, .026, 8, 20), dk, k * .17, .44, z + .02, head) }); part(.08, .03, .03, dk, 0, .43, z + .02, head, { r: .01 }); [-1, 1].forEach(k => part(.03, .03, .4, dk, k * .41, .43, .2, head, { r: .01 })); break;
+    case 'headset': { const t = mesh(new T.TorusGeometry(.44, .04, 8, 20, Math.PI), dk, 0, .42, 0, head); sph(.14, dk, -.44, .38, 0, .6, 1, 1); sph(.14, dk, .44, .38, 0, .6, 1, 1); part(.04, .04, .34, dk, -.42, .24, .22, head, { r: .015 }); sph(.045, dk, -.36, .24, .42); break }
+    case 'hardhat': dome(mat(0xFFC21A), s * .74, .38, 1); c(.56, .56, .05, mat(0xFFC21A), 0, s * .74, .05); part(.12, .1, .9, mat(0xFFD95A), 0, s * .74 + .3, 0, head, { r: .05 }); break;
+    case 'cap': { const m = mat(o.capc || 0xE8432F), m2 = mat(new T.Color(o.capc || 0xE8432F).multiplyScalar(.72).getHex()); dome(m, s * .7, .36, .97); c(.487, .487, .07, m2, 0, s * .7 + .02, 0, 0, 0, 24); brim(m, s * .7 + .01, 1.15, .1); sph(.045, m2, 0, s * .7 + .36, 0); break }
+    case 'chef': c(.4, .38, .22, wh, 0, s + .02, 0); [0, 1, 2, 3, 4].forEach(k => { const a = k / 5 * 6.28; sph(.22, wh, Math.cos(a) * .2, s + .24, Math.sin(a) * .2) }); sph(.24, wh, 0, s + .32, 0); break;
+    case 'captain': c(.5, .42, .2, wh, 0, s + .06, 0); c(.43, .43, .1, dk, 0, s - .06, 0); brim(dk, s - .08, .9, .16); sph(.06, mat(0xFFC928, { metalness: .9, roughness: .25 }), 0, s + .03, .46); break;
+    case 'tophat': c(.36, .34, .56, dk, 0, s + .28, 0, 0, 0, 22); c(.56, .56, .05, dk, 0, s - .01, 0, 0, 0, 24); c(.355, .355, .11, mat(0xC0262E), 0, s + .07, 0, 0, 0, 22); break;
+    case 'crown': { const gm = mat(0xFFC928, { metalness: .9, roughness: .25 }); c(.42, .4, .2, gm, 0, s + .06, 0, 0, 0, 20); for (let k = 0; k < 6; k++) { const a = k / 6 * 6.28; cone(.09, .26, gm, Math.sin(a) * .36, s + .26, Math.cos(a) * .36); sph(.045, mat([0xE8334F, 0x22A7F0, 0x3FC25A][k % 3], { emissive: [0xE8334F, 0x22A7F0, 0x3FC25A][k % 3], emissiveIntensity: .5 }), Math.sin(a) * .42, s + .08, Math.cos(a) * .42) } break }
+    case 'wizard': cone(.44, .95, mat(0x6A3DD9), 0, s + .46, 0, -.06); c(.62, .62, .05, mat(0x6A3DD9), 0, s, 0, 0, 0, 24); c(.43, .43, .1, mat(0xFFD24A), 0, s + .06, 0); sph(.07, mat(0xFFE066, { emissive: 0xFFE066, emissiveIntensity: 1 }), 0, s + .94, -.05); part(.36, .5, .16, mat(0xF4F6F8), 0, -.3, z - .04, head, { r: .08 }); break;
+    case 'winged': dome(mat(0xD7DEE8, { metalness: .8, roughness: .3 }), s * .72, .36, .98); [-1, 1].forEach(k => [0, 1, 2].forEach(q => { const w = part(.06, .16, .42 - q * .09, wh, k * .49, s * .66 + q * .13, -.1 - q * .05, head, { r: .03 }); w.rotation.x = .35 })); break;
     case 'shades': break;
-    case 'flatcap': c(.42, .45, .13, mat(0x6B5B4B, { roughness: .9 }), 0, s + .05, -.02); part(.62, .05, .32, mat(0x5A4A3B, { roughness: .9 }), 0, s - .02, .4, head, { r: .02 }); break;
-    case 'elf': cone(.36, .7, mat(0x2BA84A), 0, s + .35, -.05, -.35); sph(.08, wh, 0, s + .62, -.28); cone(.06, .2, hm, -.42, .42, 0, 0, 1.2); cone(.06, .2, hm, .42, .42, 0, 0, -1.2); break;
-    case 'vampire': part(.8, .5, .08, mat(0x2A0A12), 0, .1, -.42, head); part(.08, .12, .04, wh, -.1, .2, z + .01, head, { r: .02 }); part(.08, .12, .04, wh, .1, .2, z + .01, head, { r: .02 }); break;
-    case 'bunny': part(.14, .5, .08, hm, -.18, s, 0, head); part(.14, .5, .08, hm, .18, s, 0, head); break;
-    case 'surfer': c(.42, .44, .12, mat(0xFFD24A), 0, s + .04, 0); break;
-    case 'hamster': c(.13, .13, .06, mat(0xF2B48A), -.28, s + .02, 0, Math.PI / 2); c(.13, .13, .06, mat(0xF2B48A), .28, s + .02, 0, Math.PI / 2); break;
-    case 'cat': cone(.14, .26, hm, -.22, s + .1, 0, 0, 0, 4); cone(.14, .26, hm, .22, s + .1, 0, 0, 0, 4); break;
-    case 'fox': cone(.14, .28, hm, -.22, s + .11, 0, 0, 0, 4); cone(.14, .28, hm, .22, s + .11, 0, 0, 0, 4); part(.34, .18, .2, wh, 0, .04, z + .06, head); break;
-    case 'penguin': part(.56, .44, .04, wh, 0, .08, z, head, { r: .02 }); cone(.08, .22, mat(0xFF9F1A), 0, .3, z + .11, Math.PI / 2); break;
-    case 'bull': cone(.08, .38, wh, -.46, s - .1, 0, 0, 1.2); cone(.08, .38, wh, .46, s - .1, 0, 0, -1.2); part(.36, .2, .12, mat(0xE9A53A), 0, .06, z + .04, head); break;
-    case 'bear': c(.13, .13, .06, hm, -.28, s + .04, 0, Math.PI / 2); c(.13, .13, .06, hm, .28, s + .04, 0, Math.PI / 2); part(.3, .18, .12, mat(0xC9986A), 0, .06, z + .04, head); break;
-    case 'whale': part(.7, .2, .04, mat(0xDCE8F5), 0, .04, z, head, { r: .02 }); break;
-    case 'shark': cone(.3, .4, hm, 0, s + .18, -.05, 0, 0, 3); part(.56, .1, .04, wh, 0, .1, z, head, { r: .02 }); break;
-    case 'parrot': cone(.09, .26, mat(0xFFC21A), 0, .3, z + .12, Math.PI / 2); part(.12, .24, .3, mat(0xE8432F), 0, s, 0, head); break;
-    case 'dragon': cone(.07, .4, mat(0xE8432F), -.22, s + .16, -.1, -.4); cone(.07, .4, mat(0xE8432F), .22, s + .16, -.1, -.4); part(.36, .2, .2, hm, 0, .04, z + .06, head); break;
-    case 'robot': c(.03, .03, .36, mat(0x888888), 0, s + .18, 0); sph(.08, mat(0xFF3B6B, { emissive: 0xFF3B6B, emissiveIntensity: 1.5 }), 0, s + .4, 0); break;
+    case 'flatcap': dome(mat(0x6B5B4B, { roughness: .9 }), s * .74, .26, 1.02); brim(mat(0x5A4A3B, { roughness: .9 }), s * .74, .8, .2); break;
+    case 'elf': cone(.42, .78, mat(0x2BA84A), 0, s + .3, -.06, -.3); c(.45, .45, .13, wh, 0, s * .84, 0); sph(.1, wh, 0, s + .62, -.26); [-1, 1].forEach(k => { const e = cone(.08, .3, hm, k * .48, .42, 0, 0, k * -1.2); e.scale.z = .5 }); break;
+    case 'vampire': { const cp = part(.96, .5, .1, mat(0x7A0F22), 0, -.06, -.42, head, { r: .05 }); part(.05, .1, .04, wh, -.09, .12, z + .01, head, { r: .02 }); part(.05, .1, .04, wh, .09, .12, z + .01, head, { r: .02 }); break }
+    case 'bunny': [-1, 1].forEach(k => { const e = sph(.12, hm, k * .17, s + .3, 0, 1, 3.2, .6); e.rotation.z = k * -.12; const q = sph(.07, pk, k * .17, s + .3, .06, 1, 3.2, .5); q.rotation.z = k * -.12 }); sph(.13, wh, -.08, .17, z - .02, 1, .8, .6); sph(.13, wh, .08, .17, z - .02, 1, .8, .6); break;
+    case 'surfer': { const m = mat(0xFFD24A); c(.445, .445, .1, m, 0, s * .8, 0, 0, 0, 22); break }
+    case 'hamster': ear(-.3, s + .02, .16, hm, pk); ear(.3, s + .02, .16, hm, pk); sph(.15, mat(0xFFF1DC), -.1, .17, z - .04, 1, .85, .7); sph(.15, mat(0xFFF1DC), .1, .17, z - .04, 1, .85, .7); part(.1, .1, .03, wh, 0, .04, z + .06, head, { r: .015 }); sph(.05, mat(0x5A2A20), 0, .27, z + .05); break;
+    case 'cat': pear(-.24, .17, .34, hm, pk); pear(.24, .17, .34, hm, pk); sph(.12, wh, -.08, .18, z - .03, 1, .8, .7); sph(.12, wh, .08, .18, z - .03, 1, .8, .7); sph(.045, pk, 0, .25, z + .05); [-1, 1].forEach(k => [-.02, .06].forEach(q => { const w = part(.22, .015, .015, dk, k * .3, .17 + q, z + .02, head, { r: .005 }); w.rotation.z = k * (q * 3) })); break;
+    case 'fox': pear(-.25, .2, .44, hm, dk); pear(.25, .2, .44, hm, dk); { const q = cone(.2, .42, wh, 0, .2, z + .12, Math.PI / 2, 0, 14); q.scale.z = .8 } sph(.06, dk, 0, .22, z + .32); break;
+    case 'penguin': part(.62, .5, .05, wh, 0, .06, z - .02, head, { r: .02 }); { const q = cone(.1, .24, mat(0xFF9F1A), 0, .24, z + .14, Math.PI / 2, 0, 12); q.scale.x = 1.5 } break;
+    case 'bull': [-1, 1].forEach(k => { const h1 = c(.1, .12, .24, wh, k * .48, s * .8, 0, 0, k * 1.35); const h2 = cone(.1, .34, wh, k * .62, s * .8 + .17, 0, 0, k * -.12) }); part(.46, .26, .2, mat(0xF7DDB0), 0, .02, z + .05, head, { r: .09 }); [-1, 1].forEach(k => sph(.035, dk, k * .1, .17, z + .16)); { const t = mesh(new T.TorusGeometry(.09, .022, 8, 16), mat(0xFFFFFF, { metalness: .8, roughness: .2 }), 0, .06, z + .17, head) } break;
+    case 'bear': ear(-.31, s + .02, .15, hm, mat(0xC9986A)); ear(.31, s + .02, .15, hm, mat(0xC9986A)); sph(.2, mat(0xC9986A), 0, .16, z - .02, 1.1, .85, .8); sph(.06, dk, 0, .25, z + .13); break;
+    case 'whale': part(.72, .24, .06, mat(0xDCE8F5), 0, .02, z - .03, head, { r: .03 }); [-1, 1].forEach(k => { const q = sph(.1, mat(0x9BE0FF, { emissive: 0x4FB8F0, emissiveIntensity: .4 }), k * .08, s + .2, 0, .6, 1.3, .6); q.rotation.z = k * -.5 }); c(.05, .05, .16, mat(0x9BE0FF), 0, s + .06, 0); break;
+    case 'shark': { const q = cone(.3, .52, hm, 0, s + .18, -.08, -.25, 0, 4); q.scale.x = .35 } part(.6, .16, .06, wh, 0, .08, z - .02, head, { r: .03 }); for (let k = -2; k <= 2; k++) cone(.045, .09, wh, k * .11, .06, z + .05, Math.PI, 0, 4); break;
+    case 'parrot': { const q = cone(.13, .3, mat(0xFFC21A), 0, .22, z + .12, Math.PI / 2 + .35, 0, 12); q.scale.x = .8 } [[0xE8432F, 0], [0xFFC21A, -.14], [0x2E8BFF, -.27]].forEach(([cc, zz], k) => { const f = sph(.09, mat(cc), 0, s + .12 - k * .02, zz + .06, .5, 2.1 - k * .3, 1); f.rotation.x = -.35 }); break;
+    case 'dragon': [-1, 1].forEach(k => cone(.09, .5, mat(0xE8432F), k * .24, s + .16, -.12, -.5)); part(.5, .24, .26, hm, 0, .03, z + .08, head, { r: .09 }); [-1, 1].forEach(k => sph(.035, dk, k * .13, .2, z + .2)); [0, 1, 2].forEach(k => cone(.08, .2, mat(0xE8432F), 0, s + .06 - k * .16, -.12 - k * .17, -.5 - k * .4, 0, 4)); break;
+    case 'robot': c(.03, .03, .3, mat(0x888888), 0, s + .14, 0); sph(.085, mat(0xFF3B6B, { emissive: 0xFF3B6B, emissiveIntensity: 1.5 }), 0, s + .32, 0); [-1, 1].forEach(k => c(.12, .12, .1, mat(0x6E7A8A, { metalness: .6, roughness: .3 }), k * .43, .38, 0, 0, Math.PI / 2)); part(.68, .5, .03, mat(0x10182A, { roughness: .25 }), 0, .12, z - .01, head, { r: .012 }); break;
     case 'astro': { const hl = mesh(new T.SphereGeometry(.62, 18, 14), new T.MeshStandardMaterial({ color: 0xCDEBFF, transparent: true, opacity: .3, roughness: .05, metalness: .2 }), 0, s / 2, 0, head, { noCast: true }); hl.renderOrder = 2; break }
     case 'void': { const r = mesh(new T.TorusGeometry(.62, .05, 8, 28), mat(0xA24CFF, { emissive: 0xA24CFF, emissiveIntensity: 2 }), 0, s / 2, 0, head); r.rotation.x = Math.PI / 2; break }
   }
 }
+// tails, fins and wings on the body: bx(joint, w, h, d, material, x, y, z, radius) in standing coordinates
+function tail(look, hm, add) {
+  const wh = mat(0xffffff), red = mat(0xE8432F), S1 = (j, r, m, x, y, z, sx, sy, sz, rx) => { const q = add(j, new T.SphereGeometry(r, 12, 9), m, x, y, z); q.scale.set(sx, sy, sz); if (rx) q.rotation.x = rx };
+  if (look === 'fox') { S1(LT, .2, hm, 0, 1.02, -.5, 1, 1, 1.9, .5); S1(LT, .19, hm, 0, 1.32, -.78, 1, 1.5, 1, -.2); S1(LT, .13, wh, 0, 1.6, -.76, 1, 1.3, 1) }
+  if (look === 'cat') { S1(LT, .08, hm, 0, 1.02, -.42, 1, 1, 2.4, .3); S1(LT, .08, hm, 0, 1.24, -.6, 1, 2.6, 1); S1(LT, .085, hm, 0, 1.46, -.54, 1, 1, 1.4, .5) }
+  if (look === 'dragon') { S1(LT, .2, hm, 0, .92, -.42, 1, .9, 1.8, -.3); S1(LT, .13, hm, 0, .72, -.82, 1, .9, 2, -.2); [-1, 1].forEach(k => S1(UT, .3, red, k * .5, 1.75, -.42, 1.3, .9, .12)) }
+  if (look === 'shark') { S1(UT, .26, hm, 0, 1.75, -.36, .22, 1.1, 1, -.5); S1(LT, .16, hm, 0, 1, -.46, .5, .9, 1.8); S1(LT, .2, hm, 0, 1.08, -.8, .22, 1.7, .7, -.3) }
+  if (look === 'whale') { S1(LT, .17, hm, 0, 1, -.46, .8, .8, 1.8); [-1, 1].forEach(k => S1(LT, .2, hm, k * .2, 1.04, -.86, 1.2, .25, .8)) }
+  if (look === 'bunny' || look === 'hamster' || look === 'bear') S1(LT, look === 'bunny' ? .17 : .1, look === 'bunny' ? wh : hm, 0, 1.06, -.32, 1, 1, 1);
+  if (look === 'parrot') { [[0xE8432F, -.1], [0xFFC21A, 0], [0x2E8BFF, .1]].forEach(([c, x]) => S1(LT, .1, mat(c), x, .92, -.46, .6, .4, 3, -.4)) }
+  if (look === 'penguin') S1(LT, .12, hm, 0, .94, -.32, 1.3, .5, 1.6, -.3);
+}
 function faceKind(look) { if (look === 'robot') return 'robot'; if (look === 'shades') return 'cool'; if (ANIMAL.has(look)) return 'animal'; return 'smile' }
 
-/* ---------- hair: 9 styles made of a few rounded blocks, `cap` = a hat covers the top ---------- */
-const HAIRC = ['#2B1B12', '#4A2E1B', '#7A4A24', '#B9783A', '#E3B95B', '#1A1A20', '#A33B1E', '#8C8F99', '#5B3A8C', '#C9485B'];
+/* ---------- hair: a closed rounded shell over the head plus a few locks, `cap` = a hat covers the top ---------- */
+const HAIRC = ['#2B1B12', '#4A2E1B', '#7A4A24', '#B9783A', '#E3B95B', '#23222B', '#A33B1E', '#8C8F99', '#5B3A8C', '#C9485B'];
 function hair(head, style, col, s, cap) {
-  const m = mat(new T.Color(col).getHex(), { roughness: .75 }), h = s / 2, p = (w, hh, d, x, y, z, r, rx, rz) => { const q = part(w, hh, d, m, x, y, z, head, { r: r === undefined ? .07 : r }); if (rx) q.rotation.x = rx; if (rz) q.rotation.z = rz; return q };
-  if (!cap) p(s + .08, .2, s + .08, 0, s - .1, -.01, .09);
-  const back = (y0, w) => p(w || s + .08, s - y0 - .02, .14, 0, y0, -h - .02, .06), sides = y0 => [-1, 1].forEach(k => p(.1, s - y0 - .04, s * .62, k * (h + .015), y0, -s * .17, .05));
+  const m = mat(new T.Color(col).getHex(), { roughness: .75 }), w = s + .06, h = s / 2, p = (a, b, d, x, y, z, r, rx, rz, ry) => { const q = mesh(rboxC(a, b, d, r === undefined ? .08 : r), m, x, y + b / 2, z, head); q.rotation.set(rx || 0, ry || 0, rz || 0); return q };
+  const ball = (r, x, y, z) => mesh(new T.SphereGeometry(r, 10, 8), m, x, y, z, head);
+  // shell from height y0 up to just above the head; the front edge stays behind the face
+  const shell = (y0, dp) => cap ? p(w + .08, s * .7 - Math.min(y0, .16), s * .56, 0, Math.min(y0, .16), -.25, .12) : p(w + .1, s + .07 - y0, s * (dp || .92), 0, y0, -.09, .2);
+  const locks = (y0, z, d) => cap ? [-1, 1].forEach(k => p(.07, s * .68 - y0 - .02, .14, k * (w / 2 + .01), y0 + .02, .12, .03)) : [-1, 1].forEach(k => p(.1, s * .66 - y0, d || .2, k * (w / 2 + .012), y0, z === undefined ? h - .16 : z, .045));
   switch (style) {
-    case 'short': back(.3); sides(.36); if (!cap) { p(s * .62, .14, .16, -.1, s - .1, h + .0, .06, 0, .12); p(.3, .13, .14, .2, s - .08, h - .01, .06, 0, -.2) } break;
-    case 'side': back(.26); sides(.34); if (!cap) { p(s + .1, .2, s * .7, .02, s + .02, .02, .1, 0, -.08); p(s * .75, .17, .18, .06, s - .12, h + .01, .07, 0, -.16) } break;
-    case 'spiky': back(.34); sides(.4); if (!cap) for (let i = 0; i < 7; i++) { const a = i / 7 * 6.28, c = mesh(new T.ConeGeometry(.13, .34, 6), m, Math.cos(a) * h * .55, s + .13, Math.sin(a) * h * .55, head); c.rotation.set(Math.sin(a) * .55, 0, -Math.cos(a) * .55) } if (!cap) mesh(new T.ConeGeometry(.15, .4, 6), m, 0, s + .2, 0, head); break;
-    case 'curly': { const b = (x, y, z, r) => mesh(new T.IcosahedronGeometry(r, 1), m, x, y, z, head); if (!cap) for (let i = 0; i < 9; i++) { const a = i / 8 * 6.28, k = i === 8 ? 0 : 1; b(Math.cos(a) * h * .72 * k, s + (k ? .02 : .1), Math.sin(a) * h * .72 * k, .2) } [-1, 1].forEach(k => { b(k * h, s * .62, -.08, .17); b(k * h, s * .36, -.12, .14) }); for (let i = -1; i < 2; i++) { b(i * .24, s * .6, -h, .19); b(i * .22, s * .3, -h, .16) } break }
-    case 'bob': back(.04); sides(.06); [-1, 1].forEach(k => p(.12, s * .8, .22, k * (h + .01), .06, h - .12, .05)); if (!cap) p(s * .94, .16, .14, 0, s - .15, h + .01, .05); break;
-    case 'long': back(-.62, s + .06); sides(-.1); [-1, 1].forEach(k => p(.15, 1, .17, k * (h - .03), -.38, h - .12, .06)); if (!cap) [-1, 1].forEach(k => p(s * .5, .15, .14, k * .18, s - .13, h + .01, .05, 0, k * -.22)); break;
-    case 'pony': back(.3); sides(.36); p(.26, .24, .2, 0, s * .66, -h - .14, .09); p(.2, .62, .18, 0, .02, -h - .24, .08, -.16); if (!cap) p(s * .8, .15, .14, -.04, s - .13, h + .01, .06, 0, .12); break;
-    case 'bun': back(.3); sides(.36); if (!cap) { mesh(new T.IcosahedronGeometry(.21, 1), m, 0, s + .2, -.12, head); [-1, 1].forEach(k => p(s * .48, .13, .13, k * .19, s - .11, h + .01, .05, 0, k * -.2)) } break;
-    case 'buzz': p(s + .04, s * .36, s * .8, 0, s * .6, -s * .1, .08); break;
+    case 'short': shell(.3); locks(.36); if (!cap) { p(w * .62, .19, .2, -.12, s - .16, h - .03, .09, .1, .16); p(w * .42, .17, .19, .22, s - .15, h - .03, .08, .1, -.3) } break;
+    case 'side': shell(.28); locks(.32); if (!cap) { p(w + .1, .24, s * .8, .03, s - .06, .05, .12, .06, -.13); p(w * .72, .2, .2, .1, s - .17, h - .02, .09, .1, -.2) } break;
+    case 'spiky': shell(.32); locks(.4); if (!cap) [[0, .1, .3], [-.24, .06, .2], [.24, .06, .2], [-.13, .24, .16], [.14, .25, .16], [0, -.12, .28], [-.24, -.16, .2], [.24, -.16, .2]].forEach(([x, z, k]) => { const c = mesh(new T.ConeGeometry(.15, .26 + k * .5, 8), m, x, s + .08 + k * .2, z, head); c.rotation.set(z * 1.6 + .1, 0, -x * 1.7) }); break;
+    case 'curly': shell(.3); if (!cap) [[-.28, .34], [0, .38], [.28, .34], [-.36, .04], [.36, .04], [0, .06], [-.24, -.26], [.24, -.26], [0, -.34]].forEach(([x, z], i) => ball(.19 + (i % 3) * .02, x, s + .02 - Math.abs(x) * .14, z)); [-1, 1].forEach(k => { ball(.15, k * (w / 2), s * .62, .1); ball(.16, k * (w / 2), s * .4, -.12) }); [-.24, 0, .24].forEach(x => ball(.18, x, s * .36, -h - .02)); break;
+    case 'bob': shell(-.02); [-1, 1].forEach(k => p(.13, s * .8, .3, k * (w / 2 + .02), -.02, h - .24, .06)); if (!cap) p(w * .92, .2, .16, 0, s - .2, h - .01, .07); break;
+    case 'long': shell(-.1); p(w + .06, .86, .22, 0, -.7, -h - .04, .1); [-1, 1].forEach(k => p(.15, 1.1, .2, k * (w / 2 + .01), -.46, h - .2, .07)); if (!cap) [-1, 1].forEach(k => p(w * .54, .19, .17, k * .2, s - .16, h - .02, .08, .08, k * -.28)); break;
+    case 'pony': shell(.3); locks(.3); ball(.15, 0, s * .8, -h - .16); p(.24, .7, .22, 0, .04, -h - .24, .1, -.12); if (!cap) p(w * .8, .19, .18, -.05, s - .17, h - .02, .08, .1, .14); break;
+    case 'bun': shell(.3); locks(.3); if (!cap) { ball(.23, 0, s + .22, -.14); [-1, 1].forEach(k => p(w * .52, .18, .17, k * .2, s - .15, h - .02, .08, .08, k * -.24)) } break;
+    case 'buzz': cap ? shell(.4) : p(w + .05, s * .52, s * .86, 0, s * .52, -.07, .18); break;
   }
 }
 /* ---------- building one character ---------- */
@@ -706,51 +742,56 @@ const RIGSPH = new T.Sphere(new T.Vector3(0, 1.5, 0), 2.6);
 function makeAvatar(o) {
   const g = new T.Group(), body = new T.Group(); g.add(body);
   const bones = JN.map((n, i) => { const b = new T.Bone(); b.name = n; const p = JP[i], a = JR[i], q = p < 0 ? [0, 0, 0] : JR[p]; b.position.set(a[0] - q[0], a[1] - q[1], a[2] - q[2]); return b }); bones.forEach((b, i) => (JP[i] < 0 ? body : bones[JP[i]]).add(b));
-  const s = (o.look === 'whale' || o.look === 'golem') ? .9 : .76, fk = o.look === 'ghost' ? null : (o.girl && faceKind(o.look) === 'smile' ? 'girl' : faceKind(o.look));
+  const s = (o.look === 'whale' || o.look === 'golem') ? .96 : .84, hw = s + .06, fk = o.look === 'ghost' ? null : (o.girl && faceKind(o.look) === 'smile' ? 'girl' : faceKind(o.look));
   let geos = o.key && RIGC[o.key];
-  if (!geos) {
-    const sp = !!o.mat, sh = o.mat || C_(o.shirt), pa = o.matP || C_(o.pants || '#2B3446'), skin = o.mat || C_(o.skin || '#F2C08B'), hc = o.matH || C_(HEADC[o.look] || o.skin || '#F2C08B'), fit = sp ? '' : o.fit || 'polo';
-    const paw = !sp && HEADC[o.look] && !o.mat ? hc : skin, shoe = C_(o.shoes || '#23252C'), sole = C_(o.sole || '#E9EDF2'), wh = C_('#FFFFFF'), dark = new T.Color(o.shirt || '#888').multiplyScalar(.72), dk = mat(dark.getHex());
+  if (!geos) { LO = o.lo ? 1 : 0;
+    const sp = !!o.mat, sh = o.mat || C_(o.shirt), pa = o.matP || C_(o.pants || '#46536E'), skin = o.mat || C_(o.skin || '#F2C08B'), hc = o.matH || C_(HEADC[o.look] || o.skin || '#F2C08B'), fit = sp ? '' : o.fit || 'polo';
+    const paw = !sp && HEADC[o.look] && !o.mat ? hc : skin, shoe = C_(o.shoes || '#2B2E38'), sole = C_(o.sole || '#8E99A6'), wh = C_('#FFFFFF'), dark = new T.Color(o.shirt || '#888').multiplyScalar(.74), dk = mat(dark.getHex());
     // box on joint j, given in standing body coordinates (y = bottom)
-    const bx = (j, w, h, d, m, x, y, z, r) => mesh(rboxL(w, h, d, r === undefined ? .1 : r), m, x - JR[j][0], y + h / 2 - JR[j][1], z - JR[j][2], bones[j]);
+    const bx = (j, w, h, d, m, x, y, z, r) => mesh(r > .06 ? rboxC(w, h, d, r) : rboxL(w, h, d, r === undefined ? .05 : r), m, x - JR[j][0], y + h / 2 - JR[j][1], z - JR[j][2], bones[j]);
+    const add = (j, geo, m, x, y, z) => mesh(geo, m, x - JR[j][0], y - JR[j][1], z - JR[j][2], bones[j]);
     const cyl = (j, r, w, m) => { const c = mesh(geoCyl(r, r, w, 14), m, 0, 0, 0, bones[j]); c.rotation.z = Math.PI / 2 };
     const over = fit === 'overall';
-    bx(LT, 1, .3, .53, pa, 0, .97, 0, .09); bx(UT, 1.04, .8, .55, sh, 0, 1.24, 0, .13);
-    if (!sp && !over) { bx(LT, 1.03, .08, .565, C_('#3A2618'), 0, 1.2, 0, .03); bx(LT, .16, .1, .03, mat(0xE8C04A), 0, 1.19, .28, .015) }
+    bx(LT, .92, .34, .5, pa, 0, .93, 0, .13); bx(UT, .98, .86, .53, sh, 0, 1.21, 0, .17); add(UT, geoCyl(.19, .21, .16, 14), skin, 0, 2.06, 0);
+    if (!sp && !over) { bx(LT, .95, .09, .525, C_('#3A2618'), 0, 1.17, 0, .035); bx(LT, .15, .11, .03, mat(0xE8C04A), 0, 1.16, .262, .015) }
     [[LUA, LLA, LH, LUL, LLL, LF, 1], [RUA, RLA, RH, RUL, RLL, RF, -1]].forEach(([ua, la, ha, ul, ll, ft, sd]) => {
-      const x = sd * .745, lx = sd * .255, slv = fit === 'tee' || fit === 'vest' || fit === 'apron' ? skin : sh;
-      bx(ua, .42, .66, .45, slv === skin && !sp ? skin : sh, x, 1.38, 0, .11); if (slv === skin && !sp) bx(ua, .455, .38, .485, sh, x, 1.67, 0, .11);
-      cyl(la, .2, .4, slv); bx(la, .4, .46, .42, slv, x, 1.04, 0, .1); if (fit === 'suit') bx(la, .41, .07, .43, wh, x, 1.06, 0, .03); if (fit === 'hoodie') bx(la, .43, .1, .45, dk, x, 1.06, 0, .04);
-      bx(ha, .37, .24, .38, paw, x, .9, 0, .12); bx(ha, .13, .15, .15, paw, x - sd * .17, .97, .1, .05);
-      bx(ul, .485, .58, .5, pa, lx, .48, 0, .1); cyl(ll, .225, .46, pa); bx(ll, .46, .5, .46, pa, lx, .12, 0, .08);
-      bx(ft, .5, .17, .66, shoe, lx, .04, .06, .08); bx(ft, .52, .06, .69, sole, lx, 0, .06, .03);
+      const x = sd * AX, lx = sd * LX, bare = !sp && (fit === 'tee' || fit === 'vest' || fit === 'apron'), slv = bare ? skin : sh;
+      bx(ua, .33, .6, .38, slv, x, 1.42, 0, .15); if (bare) bx(ua, .36, .36, .41, sh, x, 1.7, 0, .15); // shoulder and upper arm
+      cyl(la, .155, .29, slv); bx(la, .315, .46, .35, slv, x, 1.07, 0, .13); if (fit === 'suit') bx(la, .325, .07, .36, wh, x, 1.06, 0, .03); if (fit === 'hoodie') bx(la, .345, .1, .38, dk, x, 1.06, 0, .045);
+      bx(ha, .3, .3, .32, paw, x, .84, .01, .135); bx(ha, .11, .17, .13, paw, x - sd * .13, .95, .13, .05);
+      bx(ul, .45, .6, .48, pa, lx, .46, 0, .13); cyl(ll, .205, .42, pa); bx(ll, .43, .5, .44, pa, lx, .1, 0, .1);
+      bx(ft, .45, .2, .66, shoe, lx, .035, .08, .095); bx(ft, .47, .07, .69, sole, lx, 0, .08, .03);
     });
     if (!sp) {
       if (fit === 'suit') {
-        bx(UT, .34, .56, .03, wh, 0, 1.47, .268, .012); [-1, 1].forEach(k => { const l = bx(UT, .15, .56, .04, dk, k * .165, 1.46, .28, .015); l.rotation.z = k * -.2 }); bx(UT, .05, .05, .02, dk, 0, 1.38, .285, .01); bx(UT, .05, .05, .02, dk, 0, 1.29, .285, .01); bx(UT, .16, .06, .02, wh, .32, 1.72, .284, .01);
-        const tm = C_(o.tie || '#C0262E'); bx(UT, .12, .09, .05, tm, 0, 1.92, .285, .02); const t = bx(UT, .13, .4, .03, tm, 0, 1.53, .292, .012); t.userData.t = 1; bx(UT, .52, .09, .56, wh, 0, 1.975, 0, .04);
-      } else if (fit === 'polo') { bx(UT, .54, .09, .57, dk, 0, 1.97, 0, .04); bx(UT, .13, .3, .03, dk, 0, 1.69, .268, .01); [1.74, 1.86].forEach(y => bx(UT, .045, .045, .02, wh, 0, y, .288, .01)) }
-      else if (fit === 'tee') bx(UT, .5, .06, .5, dk, 0, 1.99, 0, .03);
-      else if (fit === 'hoodie') { bx(UT, .92, .42, .34, sh, 0, 1.74, -.3, .15); bx(UT, .62, .1, .6, dk, 0, 1.95, 0, .05); bx(UT, .6, .26, .05, dk, 0, 1.3, .268, .02); [-1, 1].forEach(k => bx(UT, .03, .24, .02, wh, k * .1, 1.68, .285, .01)) }
-      else if (fit === 'vest') { const y = mat(0xFFE14A, { emissive: 0x554400, emissiveIntensity: .4 }); [-1, 1].forEach(k => { bx(UT, .2, .74, .59, C_('#FF7A1A'), k * .37, 1.26, 0, .05); bx(UT, .08, .76, .605, y, k * .3, 1.255, 0, .02) }); bx(UT, 1.06, .09, .6, y, 0, 1.42, 0, .03) }
-      else if (fit === 'apron') { bx(UT, .72, .62, .04, wh, 0, 1.26, .27, .02); bx(LT, .8, .34, .05, wh, 0, .8, .28, .02); [-1, 1].forEach(k => bx(UT, .08, .26, .58, wh, k * .3, 1.8, 0, .02)); bx(UT, .5, .08, .57, C_(o.tie || '#E8432F'), 0, 1.97, 0, .03) }
-      else if (over) { bx(UT, .74, .46, .04, pa, 0, 1.24, .27, .02); [-1, 1].forEach(k => { bx(UT, .13, .8, .6, pa, k * .3, 1.255, 0, .03); bx(UT, .08, .08, .02, mat(0xE8C04A), k * .3, 1.66, .305, .01) }); bx(LT, 1.03, .12, .56, pa, 0, 1.2, 0, .04) }
-      if (o.pack) { const pk = C_(o.pack); bx(UT, .7, .7, .3, pk, 0, 1.26, -.42, .1); bx(UT, .5, .3, .1, C_('#FFFFFF').color.getHex() === pk.color.getHex() ? dk : mat(pk.color.clone().multiplyScalar(.75).getHex()), 0, 1.32, -.58, .04); [-1, 1].forEach(k => bx(UT, .11, .7, .58, pk, k * .3, 1.36, .01, .03)) }
-      if (o.badge) { bx(UT, .02, .4, .02, C_(o.badge), .1, 1.6, .285, .005); bx(UT, .16, .2, .02, wh, .1, 1.42, .29, .01); bx(UT, .1, .06, .02, C_(o.badge), .1, 1.53, .296, .005) }
+        bx(UT, .32, .52, .03, wh, 0, 1.46, .254, .012); [-1, 1].forEach(k => { const l = bx(UT, .15, .56, .04, dk, k * .16, 1.42, .264, .018); l.rotation.z = k * -.24 }); bx(UT, .05, .05, .02, dk, 0, 1.36, .27, .01); bx(UT, .05, .05, .02, dk, 0, 1.27, .27, .01); bx(UT, .15, .06, .02, wh, .3, 1.68, .268, .01);
+        const tm = C_(o.tie || '#C0262E'); bx(UT, .13, .1, .06, tm, 0, 1.86, .265, .025); bx(UT, .13, .38, .035, tm, 0, 1.49, .272, .014); bx(UT, .46, .1, .46, wh, 0, 1.98, 0, .045);
+      } else if (fit === 'polo') { bx(UT, .5, .1, .5, dk, 0, 1.98, 0, .045); bx(UT, .13, .3, .03, dk, 0, 1.68, .254, .012); [1.73, 1.85].forEach(y => bx(UT, .045, .045, .02, wh, 0, y, .272, .01)) }
+      else if (fit === 'tee') bx(UT, .46, .07, .46, dk, 0, 2, 0, .03);
+      else if (fit === 'hoodie') { bx(UT, .78, .44, .34, dk, 0, 1.68, -.27, .15); bx(UT, .56, .13, .54, dk, 0, 1.96, 0, .06); bx(UT, .58, .26, .05, dk, 0, 1.3, .252, .022); [-1, 1].forEach(k => bx(UT, .035, .24, .025, wh, k * .1, 1.68, .27, .012)) }
+      else if (fit === 'vest') { const y = mat(0xFFE14A, { emissive: 0x554400, emissiveIntensity: .4 }); [-1, 1].forEach(k => { bx(UT, .24, .74, .57, C_('#FF7A1A'), k * .33, 1.24, 0, .1); bx(UT, .08, .7, .585, y, k * .27, 1.26, 0, .02) }); bx(UT, 1.0, .09, .575, y, 0, 1.42, 0, .03) }
+      else if (fit === 'apron') { bx(UT, .68, .6, .04, wh, 0, 1.24, .255, .018); bx(LT, .78, .36, .05, wh, 0, .8, .262, .022); [-1, 1].forEach(k => bx(UT, .08, .26, .54, wh, k * .28, 1.82, 0, .02)); bx(UT, .46, .09, .5, C_(o.tie || '#E8432F'), 0, 1.98, 0, .035) }
+      else if (over) { bx(UT, .7, .46, .04, pa, 0, 1.22, .255, .02); [-1, 1].forEach(k => { bx(UT, .13, .84, .56, pa, k * .28, 1.23, 0, .06); bx(UT, .08, .08, .02, mat(0xE8C04A), k * .28, 1.64, .285, .01) }); bx(LT, .95, .14, .53, pa, 0, 1.16, 0, .05) }
+      if (o.pack) { const pk = C_(o.pack); bx(UT, .66, .72, .3, pk, 0, 1.24, -.4, .12); bx(UT, .48, .3, .1, C_('#FFFFFF').color.getHex() === pk.color.getHex() ? dk : mat(pk.color.clone().multiplyScalar(.75).getHex()), 0, 1.3, -.56, .045); [-1, 1].forEach(k => bx(UT, .11, .72, .56, pk, k * .3, 1.3, 0, .05)) }
+      if (o.badge) { bx(UT, .02, .4, .02, C_(o.badge), .1, 1.58, .268, .005); bx(UT, .16, .2, .02, wh, .1, 1.4, .272, .01); bx(UT, .1, .06, .02, C_(o.badge), .1, 1.51, .278, .005) }
+      if (HEADC[o.look]) tail(o.look, hc, add); if (o.look === 'vampire') bx(UT, 1.1, 1.3, .08, mat(0x7A0F22), 0, .78, -.32, .04);
     }
-    mesh(rboxL(s, s, s, s * .17), hc, 0, s / 2, 0, bones[HD]);
+    mesh(rboxC(hw, s, s, s * .29, 3), hc, 0, s / 2, 0, bones[HD]); if (!HEADC[o.look] && !sp) [-1, 1].forEach(k => { const e = mesh(new T.SphereGeometry(.1, 10, 8), hc, k * hw / 2, s * .42, 0, bones[HD]); e.scale.set(.6, 1.1, .8) });
     const hat = o.hat || o.look, covered = ['cap', 'hardhat', 'chef', 'captain', 'tophat', 'crown', 'wizard', 'winged', 'flatcap', 'elf', 'surfer'].includes(hat);
     if (!sp && !HEADC[o.look] && !['astro', 'ghost', 'mega'].includes(o.look) && o.hair !== 'none') hair(bones[HD], o.hair || 'short', o.hairc || HAIRC[0], s, covered);
-    decorate(bones[HD], o.look, hc, s, o); if (o.hat) decorate(bones[HD], o.hat, hc, s, o);
+    const dg = new T.Group(); dg.scale.set(hw / .76, s / .76, s / .76); bones[HD].add(dg); decorate(dg, o.look, hc, .76, o); if (o.hat) decorate(dg, o.hat, hc, .76, o);
     geos = mergeRig(bones, g); if (o.key) RIGC[o.key] = geos;
   }
-  g.updateMatrixWorld(true); const sk = new T.Skeleton(bones), low = gfxLevel === 'low';
+  LO = 0; g.updateMatrixWorld(true); const sk = new T.Skeleton(bones), low = gfxLevel === 'low';
   geos.forEach(([geo, m]) => { const sm = new T.SkinnedMesh(geo, m); sm.castShadow = !m.transparent && !low; sm.receiveShadow = true; sm.boundingSphere = RIGSPH; body.add(sm); sm.bind(sk, new T.Matrix4()) });
-  let face = null; if (fk) { face = new T.Mesh(PLANE62, faceMat(fk)); face.position.set(0, s * .48, s / 2 + .012); face.scale.setScalar(s / .76); bones[HD].add(face); face.userData.kind = fk }
+  let face = null; if (fk) { face = new T.Mesh(faceGeo(hw, s, s * .29), faceMat(fk)); face.position.set(0, s * .5, s / 2 + (o.look === 'penguin' || o.look === 'robot' ? .03 : .008)); bones[HD].add(face); face.userData.kind = fk }
   const av = { g, body, bones, face, la: bones[LH], ra: bones[RH], head: bones[HD], blinkT: rnd(1, 4), mood: '', moodT: 0, squash: 0, ph: Math.random() * 6, wave: 0, look: null, shared: !!o.key, A: newAnim() };
   sampleClip(CLIP.idle, 0, av.A.out); return av;
 }
-const PLANE62 = new T.PlaneGeometry(.64, .64);
+// the face follows the rounded front of the head, so it never floats in front of it
+const FGEO = {}; function faceGeo(w, h, r) { const k = [w, h].join(); if (FGEO[k]) return FGEO[k]; const q = h * .9, g = new T.PlaneGeometry(q, q, 10, 10), a = g.attributes.position; for (let i = 0; i < a.count; i++) { const dx = Math.max(0, Math.abs(a.getX(i)) - (w / 2 - r)), dy = Math.max(0, Math.abs(a.getY(i)) - (h / 2 - r)); a.setZ(i, -(r - Math.sqrt(Math.max(0, r * r - dx * dx - dy * dy)))) } g.computeVertexNormals(); return FGEO[k] = g }
+let LO = 0; // characters you only see from a few steps away get one bevel step less
+const RBC = {}; function rboxC(w, h, d, r, seg) { if (LO) seg = seg > 2 ? 2 : 1; r = Math.min(r, Math.min(w, h, d) * .48); const k = [w, h, d, r, seg || 2].map(v => v.toFixed(3)).join(); return RBC[k] || (RBC[k] = new RoundedBoxGeometry(w, h, d, seg || 2, r)) }
 // light rounded box for characters: one bevel step with smooth normals
 const RBL = {}; function rboxL(w, h, d, r) { r = Math.min(r, Math.min(w, h, d) * .48); const k = [w, h, d, r].map(v => v.toFixed(3)).join(); return RBL[k] || (RBL[k] = new RoundedBoxGeometry(w, h, d, 1, r)) }
 const MOODS = new Set(['happy', 'talk', 'sad', 'sleep', 'wow', 'focus']);
@@ -762,14 +803,14 @@ const WLOOK = {
   'Coffee Intern': { fit: 'apron', hair: 'pony', hairc: 4, girl: 1, pants: '#3B4A66' }, 'Mail Carrier': { fit: 'polo', hair: 'short', hairc: 1, pack: '#7A4A24', shirt: '#5C7FA8', capc: 0x3D5C86 }, 'Janitor': { fit: 'overall', hair: 'buzz', hairc: 7, pants: '#3D6B8F', shirt: '#E8D9B8' }, 'Bank Teller': { fit: 'suit', hair: 'side', hairc: 2, tie: '#2E8BFF' },
   'Accountant': { fit: 'suit', hair: 'side', hairc: 1, tie: '#1B1B22' }, 'Call Center Agent': { fit: 'polo', hair: 'bob', hairc: 6, girl: 1, badge: '#FF4F8B' }, 'Warehouse Worker': { fit: 'vest', hair: 'buzz', hairc: 0 }, 'Salesperson': { fit: 'suit', hair: 'spiky', hairc: 3, tie: '#FFB000' },
   'Hamster Trader': { fit: 'suit', tie: '#FFB000' }, 'Spreadsheet Nerd': { fit: 'polo', hair: 'curly', hairc: 1, badge: '#7EE33E' }, 'Influencer Parrot': { fit: 'hoodie' }, 'Pizza Tycoon': { fit: 'apron', hair: 'short', hairc: 5 },
-  'Stockbroker': { fit: 'suit', hair: 'side', hairc: 5, tie: '#E8432F', pants: '#1E2433' }, 'Lawyer Fox': { fit: 'suit', tie: '#1B1B22' }, 'Real Estate Agent': { fit: 'suit', hair: 'long', hairc: 4, girl: 1, tie: '#FF4F8B' }, 'Startup Founder': { fit: 'hoodie', hair: 'short', hairc: 2, pants: '#4A5C7A', shoes: '#FFFFFF' },
-  'Banker Cat': { fit: 'suit', tie: '#1C8A14' }, 'Hedge Fund Shark': { fit: 'suit', tie: '#E8432F', pants: '#1E2433' }, 'Penguin Auditor': { fit: 'suit', tie: '#0EA5E0' }, 'Yacht Captain': { fit: 'suit', hair: 'short', hairc: 7, tie: '#1F3A5F', pants: '#FFFFFF', shoes: '#FFFFFF' },
-  'Oil Baron': { fit: 'suit', hair: 'short', hairc: 7, tie: '#FFC928', pants: '#22252E' }, 'Gold Rush Grandpa': { fit: 'overall', hair: 'curly', hairc: 7, pants: '#5B4630', shirt: '#C0392B' }, 'The Insider': { fit: 'suit', hair: 'side', hairc: 5, tie: '#1B1B22', pants: '#14161C' },
-  'Christmas Elf Accountant': { fit: 'polo', hair: 'none' }, 'Vampire Banker': { fit: 'suit', hair: 'side', hairc: 5, tie: '#C0262E', pants: '#14161C' }, 'Surf Investor': { fit: 'tee', hair: 'long', hairc: 4, pants: '#22A7C9' }, 'Mercury, God of Trade': { fit: 'tee', hair: 'curly', hairc: 4, pants: '#F4F6F8' }, 'King Midas': { fit: 'suit', hair: 'long', hairc: 7, tie: '#FFC928', pants: '#7A1030' }
+  'Stockbroker': { fit: 'suit', hair: 'side', hairc: 5, tie: '#E8432F', pants: '#38415A' }, 'Lawyer Fox': { fit: 'suit', tie: '#1B1B22' }, 'Real Estate Agent': { fit: 'suit', hair: 'long', hairc: 4, girl: 1, tie: '#FF4F8B' }, 'Startup Founder': { fit: 'hoodie', hair: 'short', hairc: 2, pants: '#4A5C7A', shoes: '#FFFFFF' },
+  'Banker Cat': { fit: 'suit', tie: '#1C8A14' }, 'Hedge Fund Shark': { fit: 'suit', tie: '#E8432F', pants: '#38415A' }, 'Penguin Auditor': { fit: 'suit', tie: '#0EA5E0' }, 'Yacht Captain': { fit: 'suit', hair: 'short', hairc: 7, tie: '#1F3A5F', pants: '#FFFFFF', shoes: '#FFFFFF' },
+  'Oil Baron': { fit: 'suit', hair: 'short', hairc: 7, tie: '#FFC928', pants: '#3B4150' }, 'Gold Rush Grandpa': { fit: 'overall', hair: 'curly', hairc: 7, pants: '#5B4630', shirt: '#C0392B' }, 'The Insider': { fit: 'suit', hair: 'side', hairc: 5, tie: '#1B1B22', pants: '#2E323E' },
+  'Christmas Elf Accountant': { fit: 'polo', hair: 'none' }, 'Vampire Banker': { fit: 'suit', hair: 'side', hairc: 5, tie: '#C0262E', pants: '#2E323E' }, 'Surf Investor': { fit: 'tee', hair: 'long', hairc: 4, pants: '#22A7C9' }, 'Mercury, God of Trade': { fit: 'tee', hair: 'curly', hairc: 4, pants: '#F4F6F8' }, 'King Midas': { fit: 'suit', hair: 'long', hairc: 7, tie: '#FFC928', pants: '#7A1030' }
 };
 const HSTY = ['short', 'side', 'spiky', 'curly', 'bob', 'long', 'pony', 'bun', 'buzz'], GIRLS = new Set(['bob', 'long', 'pony', 'bun']);
-function workerAvatar(k) {
-  const { u, m } = parseK(k), tc = TIERS[u.t].c, key = 'w' + u.id + '|' + m; let mt = null, mh = null;
+function workerAvatar(k, lo) {
+  const { u, m } = parseK(k), tc = TIERS[u.t].c, key = 'w' + u.id + '|' + m + (lo ? '|lo' : ''); let mt = null, mh = null;
   if (!RIGC[key]) {
     if (m === 1) mt = mat(0xFFC928, { metalness: .9, roughness: .25, emissive: 0x5a3c00, emissiveIntensity: .25 });
     if (m === 2) mt = mat(0x9BEAFF, { metalness: .2, roughness: .05, transparent: true, opacity: .85, emissive: 0x2a7fa0, emissiveIntensity: .4 });
@@ -777,10 +818,10 @@ function workerAvatar(k) {
     if (u.look === 'ghost') { mt = new T.MeshStandardMaterial({ color: 0xDDE6F2, transparent: true, opacity: .32, roughness: .2 }); mh = mt }
   }
   const w = WLOOK[u.name] || {};
-  return makeAvatar(Object.assign({ key, look: u.look, skin: SKINS[u.id % SKINS.length], fit: u.t >= 4 ? 'suit' : 'polo', hair: HSTY[u.id % 9], tie: u.t >= 4 ? '#ffffff' : null }, w, { shirt: w.shirt || tc, hairc: HAIRC[w.hairc === undefined ? u.id % 10 : w.hairc], mat: mt, matH: mh }));
+  return makeAvatar(Object.assign({ key, look: u.look, skin: SKINS[u.id % SKINS.length], fit: u.t >= 4 ? 'suit' : 'polo', hair: HSTY[u.id % 9], tie: u.t >= 4 ? '#ffffff' : null }, w, { shirt: w.shirt || tc, hairc: HAIRC[w.hairc === undefined ? u.id % 10 : w.hairc], mat: mt, matH: mh, lo }));
 }
 // a random passer-by
-function townie(i) { const h = HSTY[i * 5 % 9]; return { shirt: ['#2E8BFF', '#45C25B', '#FFB000', '#A24CFF', '#FF4F8B', '#0EA5E0', '#E8432F', '#22D3FF', '#7EE33E', '#FFD24A'][i % 10], pants: ['#2B3446', '#4A5C7A', '#5B4630', '#22252E', '#7A8794'][i * 3 % 5], fit: ['tee', 'suit', 'hoodie', 'polo', 'tee', 'suit', 'hoodie'][i % 7], tie: '#C0262E', hair: h, girl: GIRLS.has(h), hairc: HAIRC[i * 7 % 10], skin: SKINS[i % 6], look: ['human', 'cap', 'glasses', 'headset', 'human', 'human', 'shades', 'human', 'cap', 'human'][i % 10], capc: [0x2E8BFF, 0xE8432F, 0x22283A][i % 3], shoes: ['#23252C', '#FFFFFF', '#E8432F'][i % 3], pack: i % 5 === 2 ? '#3B6EA5' : null, key: 't' + i } }
+function townie(i) { const h = HSTY[i * 5 % 9]; return { lo: 1, shirt: ['#2E8BFF', '#45C25B', '#FFB000', '#A24CFF', '#FF4F8B', '#0EA5E0', '#E8432F', '#22D3FF', '#7EE33E', '#FFD24A'][i % 10], pants: ['#46536E', '#5F7699', '#7A6044', '#3B4150', '#8A98A6'][i * 3 % 5], fit: ['tee', 'suit', 'hoodie', 'polo', 'tee', 'suit', 'hoodie'][i % 7], tie: '#C0262E', hair: h, girl: GIRLS.has(h), hairc: HAIRC[i * 7 % 10], skin: SKINS[i % 6], look: ['human', 'cap', 'glasses', 'headset', 'human', 'human', 'shades', 'human', 'cap', 'human'][i % 10], capc: [0x2E8BFF, 0xE8432F, 0x22283A][i % 3], shoes: ['#23252C', '#FFFFFF', '#E8432F'][i % 3], pack: i % 5 === 2 ? '#3B6EA5' : null, key: 't' + i } }
 function blobShadow(r) { const b = new T.Mesh(new T.PlaneGeometry(r * 2, r * 2), new T.MeshBasicMaterial({ map: TX.blob, transparent: true, depthWrite: false })); b.rotation.x = -Math.PI / 2; b.renderOrder = 1; return b }
 
 /* ================= CHARACTER ANIMATION =================
@@ -813,7 +854,7 @@ function setJ(p, j, x, y, z) { const o = 3 + j * 4; Q0.setFromEuler(QE.set(x, y,
 /* two-bone reach: puts a hand on a point given in chest space (origin = waist joint, standing directions) */
 const vS = new T.Vector3(), vD = new T.Vector3(), vN = new T.Vector3(), vQ = new T.Vector3(), vX = new T.Vector3(), vU = new T.Vector3(), vV = new T.Vector3(), vZ = new T.Vector3();
 function reach(p, left, x, y, z, w, wrist, out) {
-  if (w <= .001) return; const sd = left ? 1 : -1, ja = left ? LUA : RUA, L1 = .36, L2 = .43; vS.set(sd * .745, .54, 0); vD.set(x, y, z).sub(vS); const D = clamp(vD.length(), .2, L1 + L2 - .012); vN.copy(vD).normalize();
+  if (w <= .001) return; const sd = left ? 1 : -1, ja = left ? LUA : RUA, L1 = .4, L2 = .46; vS.set(sd * AX, .6, 0); vD.set(x, y, z).sub(vS); const D = clamp(vD.length(), .2, L1 + L2 - .012); vN.copy(vD).normalize();
   vQ.set(sd * (out === undefined ? .45 : out), -.75, -.6); vQ.addScaledVector(vN, -vQ.dot(vN)).normalize(); // elbows point down, back and a little out
   const a = (L1 * L1 + D * D - L2 * L2) / (2 * D), h = Math.sqrt(Math.max(0, L1 * L1 - a * a)); vU.copy(vN).multiplyScalar(a).addScaledVector(vQ, h).normalize(); vV.copy(vN).multiplyScalar(D - a).addScaledVector(vQ, -h).normalize(); vX.crossVectors(vN, vQ).normalize();
   const fr = (d, q) => { const y1 = d.clone().negate(); vZ.crossVectors(vX, y1); q.setFromRotationMatrix(M4.makeBasis(vX, y1, vZ)) };
@@ -826,9 +867,76 @@ function footLow(p) {
   let low = 9; for (const c of [[LUL, LLL, LF], [RUL, RLL, RF]]) {
     fA.set(p[3], p[4], p[5], p[6]); fP.set(p[0], JR[0][1] + p[1], p[2]); let pr = LT;
     for (const j of c) { const a = JR[j], b = JR[pr], o = 3 + j * 4; fV.set(a[0] - b[0], a[1] - b[1], a[2] - b[2]).applyQuaternion(fA); fP.add(fV); fA.multiply(fB.set(p[o], p[o + 1], p[o + 2], p[o + 3])); pr = j }
-    for (let k = 0; k < 4; k++) { fV.set(k & 1 ? .2 : -.2, -.16, k & 2 ? .32 : -.2).applyQuaternion(fA); low = Math.min(low, fP.y + fV.y) }
+    for (let k = 0; k < 4; k++) { fV.set(k & 1 ? .19 : -.19, -.16, k & 2 ? .36 : -.2).applyQuaternion(fA); low = Math.min(low, fP.y + fV.y) }
   } return low;
 }
+/* ---------- our own clips for everything you see most: idle, walk, run, jump, fall, land, wave, cheer, raise, watch, stretch ----------
+   Written for these short square bodies: big clear poses, both feet planted, arms close to the body. */
+const TAU = Math.PI * 2, smooth = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x) };
+function bake(name, dur, n, loop, sp, f, ground) {
+  const data = new Float32Array(n * PL), p = new Float32Array(PL);
+  for (let i = 0; i < n; i++) { p.fill(0); for (let j = 0; j < NJ; j++) p[6 + j * 4] = 1; const lift = f(p, loop ? i / n : i / (n - 1)) || 0; if (ground !== false) p[1] -= footLow(p); p[1] += lift; data.set(p, i * PL) }
+  CLIP[name] = { n, dur, loop, sp, data };
+}
+// key poses: [time 0..1, height, {joint: [x, y, z]}]; joints that are left out stay straight
+function poseKeys(p, u, K) {
+  let i = 0; while (i < K.length - 2 && u > K[i + 1][0]) i++; const a = K[i], b = K[i + 1], k = smooth((u - a[0]) / Math.max(1e-4, b[0] - a[0])), Z = [0, 0, 0];
+  for (let j = 0; j < NJ; j++) { const x = a[2][j] || Z, y = b[2][j] || Z; setJ(p, j, lerp(x[0], y[0], k), lerp(x[1], y[1], k), lerp(x[2], y[2], k)) } return lerp(a[1], b[1], k);
+}
+// one leg of a step: phase 0 = passing under the body on the way forward, a quarter later = reaching forward
+function stepLeg(p, left, ph, amp, bias, bend, soft, lean) {
+  const sd = left ? 1 : -1, a = left ? LUL : RUL, c = Math.cos(ph), hip = -(bias + amp * Math.sin(ph)), knee = soft + bend * Math.pow(Math.max(0, Math.cos(ph + .45)), 1.25), st = clamp(.5 - c * 1.6, 0, 1), off = clamp(-Math.sin(ph) * 1.4 - .3, 0, 1) * st;
+  setJ(p, a, hip, 0, sd * .02); setJ(p, a + 1, knee, 0, 0); setJ(p, a + 2, lerp(-.12, clamp(-(hip + knee + lean), -.5, .7), st) + off * .5, 0, 0);
+}
+bake('idle', 4, 48, true, 0, (p, u) => {
+  const b = Math.sin(u * TAU * 2), w = Math.sin(u * TAU), x = w * .035; p[0] = x;
+  setJ(p, LT, 0, w * .03, w * .012); setJ(p, UT, .015 + b * .022, w * .04, -w * .02); setJ(p, HD, -.02 - b * .03, -w * .05, w * .015);
+  setJ(p, LUL, -.02, .14, -x + .03); setJ(p, RUL, -.02, -.14, -x - .03); setJ(p, LLL, .04, 0, 0); setJ(p, RLL, .04, 0, 0); setJ(p, LF, -.02, 0, x - .03); setJ(p, RF, -.02, 0, x + .03);
+  const z = .1 + b * .028; setJ(p, LUA, .06 + b * .03, 0, z); setJ(p, RUA, .06 - b * .02, 0, -z); setJ(p, LLA, -.2 - b * .03, 0, -.05); setJ(p, RLA, -.24 - b * .04, 0, .05);
+});
+bake('walk', .86, 30, true, 2.35, (p, u) => {
+  const f = u * TAU, s = Math.sin(f), c = Math.cos(f); p[0] = -c * .035;
+  setJ(p, LT, .02, s * -.12, c * .035); setJ(p, UT, .05, s * .24, c * -.05); setJ(p, HD, -.04 + Math.cos(f * 2) * .025, s * -.12, 0);
+  stepLeg(p, true, f, .56, .06, .8, .08, .02); stepLeg(p, false, f + Math.PI, .56, .06, .8, .08, .02);
+  setJ(p, RUA, .04 - s * .62, 0, -.1); setJ(p, LUA, .04 + s * .62, 0, .1); setJ(p, RLA, -.35 - Math.max(0, s) * .45, 0, .06); setJ(p, LLA, -.35 - Math.max(0, -s) * .45, 0, -.06);
+});
+bake('run', .56, 28, true, 8.2, (p, u) => {
+  const f = u * TAU, s = Math.sin(f), c = Math.cos(f); p[0] = -c * .03;
+  setJ(p, LT, .1, s * -.2, c * .05); setJ(p, UT, .16, s * .42, c * -.07); setJ(p, HD, -.2 + Math.cos(f * 2) * .03, s * -.22, 0);
+  stepLeg(p, true, f, .98, .22, 1.5, .18, .1); stepLeg(p, false, f + Math.PI, .98, .22, 1.5, .18, .1);
+  setJ(p, RUA, .18 - s * 1.12, .3 * Math.max(0, s), -.16); setJ(p, LUA, .18 + s * 1.12, -.3 * Math.max(0, -s), .16); setJ(p, RLA, -1.5 - s * .3, 0, .1); setJ(p, LLA, -1.5 + s * .3, 0, -.1);
+  return .17 * Math.pow(Math.max(0, -Math.cos(f * 2)), 1.2);
+});
+bake('jump', .5, 16, false, 0, (p, u) => poseKeys(p, u, [
+  [0, 0, { [UT]: [.3, 0, 0], [HD]: [.05, 0, 0], [LUA]: [.8, 0, .3], [RUA]: [.8, 0, -.3], [LLA]: [-.4, 0, 0], [RLA]: [-.4, 0, 0], [LUL]: [-.7, 0, 0], [RUL]: [-.7, 0, 0], [LLL]: [1.2, 0, 0], [RLL]: [1.2, 0, 0], [LF]: [-.4, 0, 0], [RF]: [-.4, 0, 0] }],
+  [.28, 0, { [UT]: [-.08, 0, 0], [HD]: [-.2, 0, 0], [LUA]: [-2.7, 0, .15], [RUA]: [-2.7, 0, -.15], [LLA]: [-.3, 0, 0], [RLA]: [-.3, 0, 0], [LUL]: [.1, 0, 0], [RUL]: [.05, 0, 0], [LLL]: [.1, 0, 0], [RLL]: [.1, 0, 0], [LF]: [.6, 0, 0], [RF]: [.6, 0, 0] }],
+  [1, 0, { [UT]: [.06, .12, 0], [HD]: [-.05, -.1, 0], [LUA]: [-2.2, 0, .55], [RUA]: [-2.3, 0, -.55], [LLA]: [-.6, 0, 0], [RLA]: [-.6, 0, 0], [LUL]: [-1.15, 0, .05], [RUL]: [.1, 0, -.05], [LLL]: [1.5, 0, 0], [RLL]: [.75, 0, 0], [LF]: [.3, 0, 0], [RF]: [.5, 0, 0] }]]), false);
+bake('air', .7, 20, true, 0, (p, u) => {
+  const s = Math.sin(u * TAU), c = Math.cos(u * TAU); setJ(p, UT, .1, s * .08, 0); setJ(p, HD, .1, 0, 0); setJ(p, LUA, -2.1 + s * .35, 0, .8 + c * .2); setJ(p, RUA, -2.1 - s * .35, 0, -.8 + c * .2); setJ(p, LLA, -.6, 0, 0); setJ(p, RLA, -.6, 0, 0);
+  setJ(p, LUL, -.55 + s * .25, 0, .1); setJ(p, RUL, -.15 - s * .25, 0, -.1); setJ(p, LLL, .85, 0, 0); setJ(p, RLL, .6, 0, 0); setJ(p, LF, .25, 0, 0); setJ(p, RF, .35, 0, 0);
+}, false);
+bake('land', .46, 18, false, 0, (p, u) => { poseKeys(p, u, [
+  [0, 0, { [UT]: [.15, 0, 0], [LUA]: [-1.2, 0, .8], [RUA]: [-1.2, 0, -.8], [LLA]: [-.5, 0, 0], [RLA]: [-.5, 0, 0], [LUL]: [-.3, .1, .06], [RUL]: [-.3, -.1, -.06], [LLL]: [.5, 0, 0], [RLL]: [.5, 0, 0], [LF]: [-.2, 0, 0], [RF]: [-.2, 0, 0] }],
+  [.3, 0, { [UT]: [.5, 0, 0], [HD]: [-.25, 0, 0], [LUA]: [.5, 0, .55], [RUA]: [.5, 0, -.55], [LLA]: [-.5, 0, 0], [RLA]: [-.5, 0, 0], [LUL]: [-1.15, .15, .1], [RUL]: [-1.15, -.15, -.1], [LLL]: [1.75, 0, 0], [RLL]: [1.75, 0, 0], [LF]: [-.6, 0, 0], [RF]: [-.6, 0, 0] }],
+  [1, 0, { [UT]: [.015, 0, 0], [LUA]: [.06, 0, .1], [RUA]: [.06, 0, -.1], [LLA]: [-.2, 0, 0], [RLA]: [-.24, 0, 0], [LUL]: [-.02, .14, .03], [RUL]: [-.02, -.14, -.03], [LLL]: [.04, 0, 0], [RLL]: [.04, 0, 0] }]]) });
+bake('wave', 1.7, 48, false, 0, (p, u) => {
+  const e = smooth(u / .16) * smooth((1 - u) / .18), w = Math.sin(u * TAU * 3.5) * e, hop = Math.max(0, Math.sin(u * TAU * 1.75)) * e; setJ(p, LT, 0, 0, .05 * e); setJ(p, UT, -.04 * e, .16 * e, .1 * e); setJ(p, HD, -.06 * e, -.12 * e, -.14 * e + w * .05);
+  setJ(p, RUA, -.2 * e, 0, -.1 - 2.45 * e); setJ(p, RLA, -.24 * (1 - e), 0, (-.35 + w * .55) * e); setJ(p, RH, 0, 0, w * .25); setJ(p, LUA, .06 + .1 * e, 0, .1 + .14 * e); setJ(p, LLA, -.2 - .3 * e, 0, 0);
+  setJ(p, LUL, -.02, .14, .03 - .05 * e); setJ(p, RUL, -.02, -.14, -.03 - .05 * e); setJ(p, LF, 0, 0, 0); p[0] = .03 * e; return hop * .03;
+});
+bake('cheer', 1.8, 54, false, 0, (p, u) => {
+  const e = smooth(u / .12) * smooth((1 - u) / .15), h = Math.sin(clamp((u - .1) / .72, 0, 1) * Math.PI * 3), up = Math.abs(h) * e, k = (1 - Math.abs(h)) * e; setJ(p, UT, .16 * k - .1 * up, 0, 0); setJ(p, HD, -.24 * up, 0, 0);
+  [[LUA, LLA, 1], [RUA, RLA, -1]].forEach(([a, b, sd]) => { setJ(p, a, .06 - 2.6 * e - .25 * up, 0, sd * (.1 + .25 * e)); setJ(p, b, -.2 - 1.25 * k, 0, 0) });
+  [[LUL, 1], [RUL, -1]].forEach(([a, sd]) => { setJ(p, a, -.02 - .75 * k - .2 * up, sd * .14, sd * (.03 + .14 * up)); setJ(p, a + 1, .04 + 1.35 * k + .5 * up, 0, 0); setJ(p, a + 2, -.02 - .6 * k + .4 * up, 0, 0) }); return up * .55;
+});
+bake('raise', 2.3, 64, false, 0, (p, u) => poseKeys(p, u, [
+  [0, 0, { [LUA]: [.06, 0, .1], [RUA]: [.06, 0, -.1], [LLA]: [-.2, 0, 0], [RLA]: [-.24, 0, 0] }],
+  [.17, 0, { [UT]: [.45, -.3, 0], [HD]: [.15, .1, 0], [LUA]: [.35, 0, .3], [RUA]: [.5, 0, -.35], [LLA]: [-.8, 0, 0], [RLA]: [-1.5, 0, 0], [LUL]: [-.85, .15, .05], [RUL]: [-.85, -.15, -.05], [LLL]: [1.4, 0, 0], [RLL]: [1.4, 0, 0], [LF]: [-.55, 0, 0], [RF]: [-.55, 0, 0] }],
+  [.32, 0, { [UT]: [-.14, .35, .05], [HD]: [-.38, -.2, 0], [LUA]: [.35, 0, .72], [RUA]: [-3.02, 0, -.12], [LLA]: [-1.35, 0, -.75], [RLA]: [-.05, 0, 0], [LUL]: [-.12, .25, .22], [RUL]: [.05, -.2, -.22], [LLL]: [.12, 0, 0], [RLL]: [.02, 0, 0], [LF]: [0, 0, -.2], [RF]: [0, 0, .2] }],
+  [.82, 0, { [UT]: [-.1, .3, .04], [HD]: [-.3, -.18, 0], [LUA]: [.35, 0, .7], [RUA]: [-2.94, 0, -.14], [LLA]: [-1.35, 0, -.75], [RLA]: [-.12, 0, 0], [LUL]: [-.12, .25, .22], [RUL]: [.05, -.2, -.22], [LLL]: [.12, 0, 0], [RLL]: [.02, 0, 0], [LF]: [0, 0, -.2], [RF]: [0, 0, .2] }],
+  [1, 0, { [LUA]: [.06, 0, .1], [RUA]: [.06, 0, -.1], [LLA]: [-.2, 0, 0], [RLA]: [-.24, 0, 0] }]]));
+bake('watch', 2.6, 40, false, 0, (p, u) => { const e = smooth(u / .16) * smooth((1 - u) / .16), t = Math.sin(clamp((u - .35) / .35, 0, 1) * TAU * 2) * e; setJ(p, RUA, .06 - .95 * e, .35 * e, -.1 - .1 * e); setJ(p, RLA, -.24 - 1.35 * e, 0, .5 * e); setJ(p, RH, 0, -.5 * e, 0); setJ(p, HD, .34 * e, -.3 * e, 0); setJ(p, UT, .06 * e, -.08 * e, 0); setJ(p, LUA, .06, 0, .1); setJ(p, LLA, -.2, 0, 0); setJ(p, LF, Math.min(0, t) * .25, 0, 0) });
+bake('stretch', 2.8, 44, false, 0, (p, u) => { const e = smooth(u / .28) * smooth((1 - u) / .22), w = Math.sin(clamp((u - .3) / .45, 0, 1) * TAU) * e; [[LUA, LLA, 1], [RUA, RLA, -1]].forEach(([a, b, sd]) => { setJ(p, a, .06 - 2.95 * e, 0, sd * (.1 + .12 * e)); setJ(p, b, -.2 - .25 * e, 0, 0) }); setJ(p, UT, -.2 * e, 0, w * .2); setJ(p, HD, -.3 * e, 0, w * .12); setJ(p, LF, .22 * e, 0, 0); setJ(p, RF, .22 * e, 0, 0); return 0 });
 /* our own dance: 24 beats at 126 bpm in three parts (pumps, hands in the air, point and spin), baked into a clip like the others */
 (() => {
   const dur = 24 / 2.1, n = 230, data = new Float32Array(n * PL), p = new Float32Array(PL), sm = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x) };
@@ -845,9 +953,9 @@ function footLow(p) {
 function newAnim() { return { st: '', t: 0, ph: Math.random(), fadeT: 1, fadeD: .01, from: new Float32Array(PL), out: new Float32Array(PL), act: null, ly: 0, lp: 0, lean: 0, acc: 0, sp0: 0, sp: 0, air: 0, fid: rnd(4, 12), sit: null } }
 function goState(A, s, fade) { if (A.st === s) return; if (A.st) { A.from.set(A.out); A.fadeT = 0; A.fadeD = fade } A.st = s; A.t = 0 }
 /* one-shot action on top of the base state. o: full (whole body), fade, loop (seconds to repeat), sp (speed), from, to */
-function playAct(av, name, o) { const c = CLIP[name]; if (!c) return; o = o || {}; av.A.act = { c, name, t: o.from || 0, end: o.loop ? o.loop : (o.to || c.dur), rep: !!o.loop, el: 0, sp: o.sp || 1, full: !!o.full, fade: o.fade || .16, w: 0, now: new Float32Array(PL) } }
+function playAct(av, name, o) { const c = CLIP[name]; if (!c) return; o = o || {}; av.A.act = { c, name, idle: !!o.idle, t: o.from || 0, end: o.loop ? o.loop : (o.to || c.dur), rep: !!o.loop, el: 0, sp: o.sp || 1, full: !!o.full, fade: o.fade || .16, w: 0, now: new Float32Array(PL) } }
 function stopAct(av) { const a = av.A.act; if (a) a.end = Math.min(a.end, (a.rep ? a.el : a.t) + a.fade * a.sp) }
-const isActing = av => !!av.A.act;
+const isActing = av => !!av.A.act && !av.A.act.idle;
 /* mode: idle, walk (blends walk to run by speed), air, sit, dance */
 function animAvatar(av, dt, mode, speed, vy) {
   const A = av.A, T_ = TP1; av.ph += dt * 2; A.t += dt;
@@ -855,23 +963,24 @@ function animAvatar(av, dt, mode, speed, vy) {
   av.blinkT -= dt; if (av.moodT > 0) av.moodT -= dt; const md = av.moodT > 0 && MOODS.has(av.mood) ? av.mood : '';
   if (av.blinkT < 0 && md !== 'happy' && md !== 'sleep') { setFace(av, 'blink'); if (av.blinkT < -.11) av.blinkT = Math.random() < .2 ? .12 : rnd(2.2, 5) } else setFace(av, md === 'talk' ? (Math.sin(av.ph * 9) + Math.sin(av.ph * 5.3) > 0 ? 'talk' : '') : md);
   if (av.wave > 0) { if (!A.act) playAct(av, 'wave'); av.wave = 0 }
+  if (A.act && A.act.idle && mode !== 'idle') stopAct(av);
   // base state
   A.sp = lerp(A.sp, speed || 0, 1 - Math.exp(-dt * 12)); const s = A.sp;
   if (mode === 'air') { A.air += dt; if (A.st !== 'jump' && A.st !== 'fall') { if (vy > 2) goState(A, 'jump', .07); else if (A.air > .09) goState(A, 'fall', .22) } else if (A.st === 'jump' && vy < -7) goState(A, 'fall', .2) }
   else {
     const was = A.st === 'jump' || A.st === 'fall'; if (was) A.landed = A.air; A.air = 0;
     if (mode === 'walk') goState(A, 'move', was ? .1 : .16); else if (mode === 'sit' || mode === 'dance') goState(A, mode, .3);
-    else if (was && A.landed > .25) goState(A, 'land', .06); else if (A.st !== 'land' || A.t > .42) goState(A, 'idle', A.st === 'land' ? .22 : .2);
+    else if (was && A.landed > .25) goState(A, 'land', .06); else if (A.st !== 'land' || A.t > .44) goState(A, 'idle', A.st === 'land' ? .22 : .2);
   }
   if (A.st === 'move') {
-    // walk (1.4 units per second) blends into run (5.5): both clips run on one shared phase so the feet stay in step
-    const w = clamp((s - 2.4) / 2.6, 0, 1), W = CLIP.walk, U = CLIP.run, gs = lerp(W.sp, U.sp, w), cyc = lerp(1 / W.dur, 1 / U.dur, w) * clamp(s / gs, .55, 2.05); A.ph = (A.ph + cyc * dt) % 1;
+    // walk (2.35 units per second) blends into run (8.2): both clips run on one shared phase so the feet stay in step
+    const w = clamp((s - 3) / 3.4, 0, 1), W = CLIP.walk, U = CLIP.run, gs = lerp(W.sp, U.sp, w), cyc = lerp(1 / W.dur, 1 / U.dur, w) * clamp(s / gs, .6, lerp(1.8, 1.32, w)); A.ph = (A.ph + cyc * dt) % 1;
     if (w < .999) sampleClip(W, A.ph * W.dur, T_); if (w > .001) { const B = w < .999 ? TP2 : T_; sampleClip(U, A.ph * U.dur, B); if (w < .999) { mixPose(T_, 0, B, 0, w, T_, 0, NJ); for (let e = 0; e < 3; e++) T_[e] = lerp(T_[e], B[e], w) } }
     T_[1] -= footLow(T_) * (1 - w * w); // only a real run leaves the ground
-  } else if (A.st === 'jump') sampleClip(CLIP.jump, .3 + A.t * 1.1, T_); else if (A.st === 'fall') { sampleClip(CLIP.air, A.t, T_) }
-  else if (A.st === 'land') sampleClip(CLIP.land, .06 + A.t * 1.25, T_); else if (A.st === 'dance') sampleClip(CLIP.dance, A.t, T_);
-  else if (A.st === 'sit') poseSit(av, T_, dt); else { sampleClip(CLIP.idle, A.t, T_); A.fid -= dt; if (A.fid < 0) { A.fid = rnd(7, 15); A.fy = rnd(-.7, .7); A.fd = rnd(1.2, 2.6) } if (A.fd > 0) A.fd -= dt }
-  if (A.st === 'jump' || A.st === 'fall') T_[1] = Math.max(T_[1], -.12);
+  } else if (A.st === 'jump') sampleClip(CLIP.jump, A.t, T_); else if (A.st === 'fall') { sampleClip(CLIP.air, A.t, T_) }
+  else if (A.st === 'land') sampleClip(CLIP.land, A.t, T_); else if (A.st === 'dance') sampleClip(CLIP.dance, A.t, T_);
+  else if (A.st === 'sit') poseSit(av, T_, dt); else { sampleClip(CLIP.idle, A.t, T_); A.fid -= dt; if (A.fid < 0) { A.fid = rnd(6, 13); if (Math.random() < .4 && !A.act && !av.look && s < .3) playAct(av, Math.random() < .6 ? 'watch' : 'stretch', { full: false, fade: .25, idle: true }); else { A.fy = rnd(-.7, .7); A.fd = rnd(1.2, 2.6) } } if (A.fd > 0) A.fd -= dt }
+  if (A.st === 'jump' || A.st === 'fall') T_[1] = clamp(T_[1], -.12, .1);
   // cross-fade from the pose we had when the state changed
   const O = A.out; if (A.fadeT < A.fadeD) { A.fadeT += dt; let k = Math.min(1, A.fadeT / A.fadeD); k = k * k * (3 - 2 * k); mixPose(A.from, 0, T_, 0, k, O, 0, NJ); for (let e = 0; e < 3; e++) O[e] = lerp(A.from[e], T_[e], k) } else O.set(T_);
   // action on top
@@ -885,7 +994,7 @@ function animAvatar(av, dt, mode, speed, vy) {
   const F = TP3; let hy = 0, hp = 0; if (av.look) { hy = clamp(av.look[0], -1.15, 1.15); hp = clamp(av.look[1] || 0, -.6, .6) } else if (A.st === 'idle' && A.fd > 0) hy = A.fy;
   const kl = 1 - Math.exp(-dt * 6); A.ly += (hy - A.ly) * kl; A.lp += (hp - A.lp) * kl; if (Math.abs(A.ly) + Math.abs(A.lp) > .004) { turnJ(F, HD, A.lp * .8, A.ly * .72, 0); turnJ(F, UT, A.lp * .12, A.ly * .28, 0) }
   if (mode === 'walk' || Math.abs(A.lean) > .002) { A.lean += (clamp((av.turn || 0) * .035 * Math.min(1, s / 8), -.22, .22) - A.lean) * (1 - Math.exp(-dt * 9)); const ac = clamp(((speed || 0) - A.sp0) / Math.max(dt, .001) * .004, -.16, .16); A.acc += (ac - A.acc) * (1 - Math.exp(-dt * 8)); turnJ(F, LT, A.acc, 0, -A.lean); turnJ(F, HD, 0, 0, A.lean * .5) } A.sp0 = speed || 0;
-  if (av.squash > 0) av.squash = Math.max(0, av.squash - dt * 1.6); const q = av.squash; av.body.scale.set(1 + q * .6, 1 - q, 1 + q * .6);
+  if (av.squash > 0) av.squash = Math.max(0, av.squash - dt * 1.6); A.str = lerp(A.str || 0, mode === 'air' ? clamp((vy || 0) * .005, -.03, .1) : 0, 1 - Math.exp(-dt * 14)); const q = av.squash - A.str; av.body.scale.set(1 + q * .6, 1 - q, 1 + q * .6);
   applyPose(av, F);
 }
 function applyPose(av, F) { const B = av.bones; B[0].position.set(F[0], JR[0][1] + F[1], F[2]); for (let j = 0; j < NJ; j++) { const o = 3 + j * 4; B[j].quaternion.set(F[o], F[o + 1], F[o + 2], F[o + 3]) } }
@@ -939,8 +1048,8 @@ function lookAt(av, x, y, z, max) { const g = av.g.position, e = av.g.matrixWorl
    Map: the Wall Street plaza in the middle, a ring road, two rows of city blocks, then the plot street with
    four plots on each side (north and south). Your office is about ten seconds away on foot, or one subway ride. */
 const PLOTS = [];          // {cx, cz, rot, owner, ipo, g}
-let officeLight = null, myPlot = null, bldG = null, flG = [], roofG = null, roomG = null, flCol = null, curFloor = 0, deskCols = [], yardG = null, scafG = null, deskSlots = [], deskVis = [], decorG = null, brief, lid, bodyMat, sticker, vaultG, vaultDoor, chartG, chartTop, bellG, bellRing, tickerTex, tickerMat, statueG, hugoAv, hugoTag, hugoBang, hugoSh, inspectorAv = null, stageTex = null, stageBall = null, vipCol = null;
-const CHART_TOP = 5.4, TABLE_Z = -13.6, BELL = { x: 12.4, z: 0 };
+let officeLight = null, myPlot = null, bldG = null, flG = [], roofG = null, roomG = null, flCol = null, curFloor = 0, deskCols = [], yardG = null, scafG = null, deskSlots = [], deskVis = [], decorG = null, brief, lid, bodyMat, sticker, vaultG, vaultDoor, bellG, bellRing, tickerTex, tickerMat, statueG, hugoAv, hugoTag, hugoBang, hugoSh, inspectorAv = null, stageTex = null, stageBall = null, vipCol = null;
+const TABLE_Z = -13.6, BELL = { x: 12.4, z: 0 };
 const PLOT_X = [-45, -15, 15, 45], PLOT_Z = 98, LIM = { x: 79, z: 134 };
 const INTER = [], cars = [], walkers = [], birds = [], steams = [], clouds = [], bubbles = [], boards = [], LAMPS = [], SUBWAY = [];
 let riverMat = null, subBeacon = null, ghostG = null;
@@ -951,7 +1060,13 @@ function colL(p, x0, x1, z0, z1, y0, top, camB) { const [a, b] = toW(p, x0, z0),
 function slab(B, x0, x1, z0, z1, h, m) { B.box(x1 - x0, h, z1 - z0, m, (x0 + x1) / 2, 0, (z0 + z1) / 2, { sharp: true }); collide(x0, x1, z0, z1, 0, h) }
 const lampPole = () => mat(0x1F4D3A, { metalness: .5, roughness: .4 }), lampHead = () => { const m = mat(0xFFF3C4, { emissive: 0xFFE08A, emissiveIntensity: 0 }); if (!lampMats.includes(m)) lampMats.push(m); return m };
 function lamp(B, x, z, h, y0) { y0 = y0 || .2; B.add(geoCyl(.1, .14, h, 8), lampPole(), x, y0 + h / 2, z); B.add(new T.SphereGeometry(.38, 14, 10), lampHead(), x, y0 + h + .3, z); collide(x - .2, x + .2, z - .2, z + .2, 0, y0 + h); LAMPS.push({ x, z, y: y0 + h + .3 }) }
-function tree(B, x, z, pot) { const y = pot ? 1.22 : .2; if (pot) { B.box(2.2, 1, 2.2, mat(0xB9B2A6), x, .22, z); collide(x - 1.1, x + 1.1, z - 1.1, z + 1.1, 0, 1.22) } else collide(x - .3, x + .3, z - .3, z + .3, 0, 3); B.add(geoCyl(.2, .28, 2.2, 8), mat(0x7A5233), x, y + 1.1, z); B.add(new T.IcosahedronGeometry(1.7, 1), mat(0x55C24A, { roughness: .8, flatShading: true }), x, y + 3, z) }
+// leaves: a loose cluster of soft balls in two greens (sunny top, darker below)
+const LEAF = [0x6FD35A, 0x47AE46], leafM = i => mat(LEAF[i], { roughness: .85 });
+function leaves(B, r, x, y, z, rich) {
+  const q = (k, dx, dy, dz, i) => B.add(new T.SphereGeometry(r * k, rich ? 12 : 9, rich ? 8 : 6), leafM(i), x + dx * r, y + dy * r, z + dz * r), a0 = (x * 1.7 + z * .9) % 6.28; q(.78, 0, .28, 0, 0);
+  for (let i = 0; i < 4; i++) { const a = a0 + i * 1.57, v = i % 2; q(.52 + v * .08, Math.cos(a) * .56, -.2 + v * .2, Math.sin(a) * .56, v ? 0 : 1) } q(.62, 0, -.3, 0, 1);
+}
+function tree(B, x, z, pot) { const y = pot ? 1.22 : .2; if (pot) { B.box(2.2, 1, 2.2, mat(0xB9B2A6), x, .22, z); collide(x - 1.1, x + 1.1, z - 1.1, z + 1.1, 0, 1.22) } else collide(x - .3, x + .3, z - .3, z + .3, 0, 3); B.add(geoCyl(.2, .28, 2.2, 8), mat(0x7A5233), x, y + 1.1, z); leaves(B, 1.75, x, y + 3.1, z, true) }
 function zebra(B, x, z, alongZ, len) { const w = mat(0xF4F6F8, { roughness: .7 }); for (let i = -2; i <= 2; i++) alongZ ? B.box(.75, .04, len, w, x + i * 1.35, .015, z, { sharp: true }) : B.box(len, .04, .75, w, x, .015, z + i * 1.35, { sharp: true }) }
 
 function buildWorld() {
@@ -979,12 +1094,15 @@ function buildWorld() {
 function buildExchange(B) {
   const mar = new T.MeshStandardMaterial({ map: TX.marble, roughness: .35 }), mar2 = mat(0xE4DED3, { roughness: .4 }), gold = mat(0xFFC928, { metalness: .9, roughness: .25 });
   for (let i = 0; i < 3; i++) B.box(1.2, .5 * (i + 1), 24, mar2, 15.2 + i * 1.1, .22, 0, { col: true });
-  B.box(12, 1.7, 24, mar, 23, .22, 0, { col: 'cam' });
-  B.box(10.5, 11, 22, mar, 24, 1.9, 0, { col: 'cam' });
+  B.box(12, 1.7, 24, mat(0xCFC7B8, { roughness: .6 }), 23, .22, 0, { col: 'cam' });
+  const body = mat(0xEEE7DA, { roughness: .6 }), glassD = mat(0x3D6F9C, { roughness: .18, metalness: .35 }), fr = mat(0xC9BEA8, { roughness: .6 });
+  B.box(10.5, 11, 22, body, 24, 1.9, 0, { col: 'cam' }); B.box(11.1, .7, 22.6, mar2, 24, 12.3, 0, { sharp: true }); B.box(10.8, .35, 22.3, fr, 24, 7.1, 0, { sharp: true });
+  [-1, 1].forEach(k => { for (let i = 0; i < 5; i++) B.box(.7, 10.4, .35, mar2, 19.4 + i * 2.35, 1.9, k * 11.1, { sharp: true }); for (let i = 0; i < 4; i++) [2.9, 8.2].forEach(y => { B.box(1.35, 3.2, .16, fr, 20.57 + i * 2.35, y, k * 11.02, { sharp: true }); B.box(1.05, 2.9, .2, glassD, 20.57 + i * 2.35, y + .15, k * 11.03, { sharp: true }) }) });
+  for (let i = 0; i < 9; i++) { B.box(.35, 10.4, .7, mar2, 29.3, 1.9, -10.6 + i * 2.65, { sharp: true }); if (i < 8) [2.9, 8.2].forEach(y => B.box(.2, 2.9, 1.2, glassD, 29.24, y, -9.28 + i * 2.65, { sharp: true })) }
   for (let i = 0; i < 8; i++) { const z = -9.5 + i * 2.72; B.add(geoCyl(.55, .62, 8.6, 18), mar2, 18, 1.9 + 4.3, z); B.box(1.5, .4, 1.5, mar2, 18, 1.9, z, { sharp: true }); B.box(1.5, .4, 1.5, mar2, 18, 10.1, z, { sharp: true }); collide(17.4, 18.6, z - .6, z + .6, 0, 10.5) }
   B.box(2.2, 1.4, 23, mar2, 18.2, 10.5, 0);
   const tri = new T.Shape(); tri.moveTo(-11.5, 0); tri.lineTo(11.5, 0); tri.lineTo(0, 3.6); tri.closePath();
-  const pg = new T.ExtrudeGeometry(tri, { depth: 2, bevelEnabled: false }); pg.rotateY(Math.PI / 2); B.add(pg, mar, 17.2, 11.9, 0);
+  const pg = new T.ExtrudeGeometry(tri, { depth: 2, bevelEnabled: false }); pg.rotateY(Math.PI / 2); B.add(pg, body, 17.2, 11.9, 0);
   B.box(.3, .5, 23.4, gold, 17.05, 11.85, 0, { sharp: true });
   // ticker band on the entablature
   tickerTex = new T.CanvasTexture(document.createElement('canvas')); tickerMat = new T.MeshBasicMaterial({ map: tickerTex, toneMapped: false });
@@ -1060,7 +1178,7 @@ function buildPlazaProps(B) {
   [[-9, 20], [12, 20], [-9, -20]].forEach(([x, z]) => { B.box(3, .14, .9, bench, x, .85, z); B.box(3, .9, .14, bench, x, 1, z + (z > 0 ? .45 : -.45)); B.box(.12, .62, .8, iron, x - 1.3, .22, z); B.box(.12, .62, .8, iron, x + 1.3, .22, z); collide(x - 1.5, x + 1.5, z - .5, z + .5, 0, 1) });
   [[-26, 19], [26, 19], [-26, -19], [26, -19], [-4, 20], [-11, -20]].forEach(([x, z]) => tree(B, x, z, true));
   // the plaza subway station
-  const sub = new T.Group(); sub.position.set(-19, .22, 18); sub.rotation.y = Math.PI / 2; S.add(sub); buildSubway(sub); collide(-20, -18, 16.3, 19.7, 0, 1.2);
+  const sub = new T.Group(); sub.position.set(-18.2, .22, 18); sub.rotation.y = Math.PI / 2; S.add(sub); buildSubway(sub); collide(-23.5, -18.4, 16.2, 19.8, 0, 1.2);
   SUBWAY.push({ id: 'plaza', name: 'Wall Street Plaza', x: -16.6, z: 18, face: Math.PI / 2 }); INTER.push({ x: -16.6, z: 18, r: 2.6, label: 'Ride the subway', act: () => openPanel('subway') });
 }
 // event stage: shows the next event, the Wall Street Rush and the New Year countdown
@@ -1116,8 +1234,8 @@ function yardInto(B, p) {
   B.box(28, .24, 10.2, yard, 0, 0, -5.1, { sharp: true }); B.box(28, .28, .35, [mat(0xB1BAC4), mat(0xD7DEE8, { metalness: .5, roughness: .3 }), mat(0xFFC928, { metalness: .85, roughness: .25 })][dist], 0, 0, -.1, { sharp: true });
   B.box(28, .2, 24, mat(0x9AA6B4), 0, 0, -22, { sharp: true });
   // hedges between plots
-  [-13.6, 13.6].forEach(x => B.box(.8, 1.1, 10, mat(0x3F9A3A, { roughness: .9, flatShading: true }), x, .24, -5, { r: .3 }));
-  if (dist === 1) [-6.5, 6.5].forEach(x => { B.box(1.6, .6, 1.6, mat(0xE7EEF5, { metalness: .5, roughness: .3 }), x, .24, -1.4); B.add(new T.IcosahedronGeometry(.8, 1), mat(0x55C24A, { roughness: .8, flatShading: true }), x, 1.6, -1.4) });
+  [-13.6, 13.6].forEach(x => B.box(.8, 1.1, 10, leafM(1), x, .24, -5, { r: .3 }));
+  if (dist === 1) [-6.5, 6.5].forEach(x => { B.box(1.6, .6, 1.6, mat(0xE7EEF5, { metalness: .5, roughness: .3 }), x, .24, -1.4); leaves(B, .85, x, 1.65, -1.4) });
   if (dist === 2) for (let i = 0; i < 6; i++) B.add(geoCyl(.16, .2, .9, 12), mat(0xFFC928, { metalness: .85, roughness: .25 }), -6.5 + i * 2.6, .69, -.6);
 }
 function plotCols(p) { colL(p, -14, 14, -10.2, 0, 0, .24); [-13.6, 13.6].forEach(x => colL(p, x - .4, x + .4, -10, 0, 0, 1.34)) }
@@ -1125,15 +1243,15 @@ function buildYardG() { if (!yardG) return; while (yardG.children.length) { cons
 function buildPlot(p) {
   p.g = plotGroup(p); const B = new Batch(), dist = district(p.ipo); plotCols(p);
   // a subway entrance on every plot (game plan): it takes you to the plaza and back
-  const sub = new T.Group(); sub.position.set(-9.5, .24, -4.2); p.g.add(sub); buildSubway(sub); colL(p, -11.2, -7.8, -5.2, -3.2, 0, 1.2);
-  { const [x, z] = toW(p, -9.5, -1.6); SUBWAY.push({ id: p.me ? 'home' : 'p' + PLOTS.indexOf(p), name: p.me ? 'Your office' : p.owner + "'s office", x, z, face: p.rot ? 0 : Math.PI, me: !!p.me }); INTER.push({ x, z, r: 2.6, label: 'Ride the subway', act: () => openPanel('subway') }) }
+  const sub = new T.Group(); sub.position.set(-7.6, .24, -4.4); sub.rotation.y = Math.PI / 2; p.g.add(sub); buildSubway(sub); colL(p, -12.8, -7.8, -6.2, -2.6, 0, 1.2);
+  { const [x, z] = toW(p, -6, -4.4); SUBWAY.push({ id: p.me ? 'home' : 'p' + PLOTS.indexOf(p), name: p.me ? 'Your office' : p.owner + "'s office", x, z, face: p.rot ? -Math.PI / 2 : Math.PI / 2, me: !!p.me }); INTER.push({ x, z, r: 2.6, label: 'Ride the subway', act: () => openPanel('subway') }) }
   lamp(B, -12.6, -1, 4.4, .24); lamp(B, 12.6, -1, 4.4, .24);
-  if (p.me) { const bm = new T.MeshBasicMaterial({ color: 0x7CFF9A, transparent: true, opacity: .35, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false }); subBeacon = new T.Mesh(new T.CylinderGeometry(1.4, 1.8, 30, 20, 1, true), bm); subBeacon.position.set(-9.5, 15, -4.2); p.g.add(subBeacon); subBeacon.visible = false;
+  if (p.me) { const bm = new T.MeshBasicMaterial({ color: 0x7CFF9A, transparent: true, opacity: .35, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false }); subBeacon = new T.Mesh(new T.CylinderGeometry(1.4, 1.8, 30, 20, 1, true), bm); subBeacon.position.set(-10, 15, -4.4); p.g.add(subBeacon); subBeacon.visible = false;
     B.done(p.g); yardG = new T.Group(); p.g.add(yardG); buildYardG(); bldG = new T.Group(); p.g.add(bldG); buildPlayerBuilding(); buildDesks(); buildDealTable(); buildDecor(); buildHugo(); return }
   yardInto(B, p); buildShell(B, p, p.ipo, false); B.done(p.g);
   const s = tagSprite(p.owner + (p.ipo ? ' · IPO ' + p.ipo : ''), ['#0EA5E0', '#7EE33E', '#FFB800'][dist], 4.2); const [x, z] = toW(p, 0, -10); s.position.set(x, 11 + floorsFor(p.ipo) * 3.6, z); S.add(s);
   // other offices have a few workers and their lights on
-  const dB = new Batch(), wood = mat(0x8F5E3C, { roughness: .6 }); for (let i = 0; i < 4; i++) { const x = -6 + i * 4; dB.box(3, .12, 1.3, wood, x, 1.2, -17.6); [-1.35, 1.35].forEach(q => dB.box(.12, .95, 1.1, wood, x + q, .26, -17.6)); dB.box(1.1, .7, .07, mat(0x1E2433, { roughness: .4 }), x, 1.52, -17.3); dB.box(1, .14, 1, mat(0x2E3A4E), x, .56, -18.65); dB.box(1, 1, .13, mat(0x2E3A4E), x, .8, -19.15); const av = workerAvatar(keyOf(pick(CORE.filter(u => u.t <= 2 + p.ipo)).id, 0, 0)); av.g.position.set(x, .26, -18.6); p.g.add(av.g); walkers.push({ av, sit: true, w: toW(p, x, -19) }) } dB.done(p.g);
+  const dB = new Batch(), wood = mat(0x8F5E3C, { roughness: .6 }); for (let i = 0; i < 4; i++) { const x = -6 + i * 4; dB.box(3, .12, 1.3, wood, x, 1.2, -17.6); [-1.35, 1.35].forEach(q => dB.box(.12, .95, 1.1, wood, x + q, .26, -17.6)); dB.box(1.1, .7, .07, mat(0x1E2433, { roughness: .4 }), x, 1.52, -17.3); dB.box(1, .14, 1, mat(0x2E3A4E), x, .56, -18.65); dB.box(1, 1, .13, mat(0x2E3A4E), x, .8, -19.15); const av = workerAvatar(keyOf(pick(CORE.filter(u => u.t <= 2 + p.ipo)).id, 0, 0), 1); av.g.position.set(x, .26, -18.6); p.g.add(av.g); walkers.push({ av, sit: true, w: toW(p, x, -19) }) } dB.done(p.g);
 }
 const floorsFor = ipo => [0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 12][Math.min(ipo, 10)];
 const FLOOR_H = 3.6, SHELL_H = 9;
@@ -1155,7 +1273,7 @@ function buildShell(B, p, ipo, isMe) {
   // your own building keeps every floor and the roof apart, so the floors above you can be hidden when you take the elevator
   const FB = [], RB = isMe ? new Batch() : B, fb = i => isMe ? (FB[i] || (FB[i] = new Batch())) : B;
   if (isMe) { flG = []; for (let i = 0; i < fl; i++) { const g = new T.Group(); bldG.add(g); flG.push(g) } roofG = new T.Group(); bldG.add(roofG) }
-  let wall; if (sp.wall === 'brick') { const t = TX.brick.clone(); t.needsUpdate = true; t.repeat.set(4.5, 2.2); wall = new T.MeshStandardMaterial({ map: t, color: sp.tint || 0xffffff, roughness: .8 }) } else if (sp.wall === 'glass') wall = mat(sp.col, { roughness: .15, metalness: .4 }); else if (sp.wall === 'stone') wall = mat(sp.col, { roughness: .7 }); else wall = new T.MeshStandardMaterial({ map: TX.marble, roughness: .35 });
+  let wall; if (sp.wall === 'brick') { const t = ownT(TX.brick.clone()); t.needsUpdate = true; t.repeat.set(4.5, 2.2); wall = new T.MeshStandardMaterial({ map: t, color: sp.tint || 0xffffff, roughness: .8 }) } else if (sp.wall === 'glass') wall = mat(sp.col, { roughness: .15, metalness: .4 }); else if (sp.wall === 'stone') wall = mat(sp.col, { roughness: .7 }); else wall = new T.MeshStandardMaterial({ map: TX.marble, roughness: .35 });
   const trim = mat(sp.trim, sp.gold || sp.trim === 0xE7EEF5 || sp.trim === 0xC0C8D0 ? { metalness: .8, roughness: .25 } : { roughness: .6 });
   B.box(22, H, .7, wall, 0, 0, -31.65); B.box(.7, H, 22, wall, -10.65, 0, zc); B.box(.7, H, 22, wall, 10.65, 0, zc);
   B.box(3, H, .7, wall, -9.5, 0, -10.35); B.box(3, H, .7, wall, 9.5, 0, -10.35); B.box(16, 2, .7, wall, 0, 7, -10.35);
@@ -1170,7 +1288,7 @@ function buildShell(B, p, ipo, isMe) {
   if (fl) RB.box(23, .6, 23, trim, 0, topY, zc, sp.twist ? { ry: fl * .09 } : undefined);
   if (R === 'water') { const wd = mat(0x8A5A3A, { roughness: .8 }); [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => RB.box(.2, 2.2, .2, wd, 5 + a, ry, -25 + b, { sharp: true })); RB.add(geoCyl(1.6, 1.6, 2.6, 16), wd, 5, ry + 3.5, -25); RB.add(new T.ConeGeometry(1.8, 1.2, 16), mat(0x3A2A22), 5, ry + 5.4, -25) }
   if (R === 'ac') { RB.box(4, 2.4, 4, mat(0x5E6370), 5, ry, -26); RB.box(2.6, 1.6, 2.6, mat(0x8C96A3, { metalness: .5, roughness: .4 }), -5, ry, -16) }
-  if (R === 'garden') { RB.box(20, .3, 20, mat(0x5DBB4A, { roughness: .95 }), 0, ry, zc, { sharp: true }); [[-6, -27], [6, -27], [-6, -15], [6, -15], [0, -21]].forEach(([x, z]) => { RB.add(geoCyl(.15, .2, 1.6, 8), mat(0x7A5233), x, ry + 1.1, z); RB.add(new T.IcosahedronGeometry(1.3, 1), mat(0x55C24A, { roughness: .8, flatShading: true }), x, ry + 2.5, z) }) }
+  if (R === 'garden') { RB.box(20, .3, 20, mat(0x5DBB4A, { roughness: .95 }), 0, ry, zc, { sharp: true }); [[-6, -27], [6, -27], [-6, -15], [6, -15], [0, -21]].forEach(([x, z]) => { RB.add(geoCyl(.15, .2, 1.6, 8), mat(0x7A5233), x, ry + 1.1, z); leaves(RB, 1.3, x, ry + 2.5, z) }) }
   if (R === 'setback') { RB.box(16, 5, 16, wall, 0, ry, zc); RB.box(16.6, .4, 16.6, trim, 0, ry + 5, zc, { sharp: true }); RB.box(10, 4, 10, wall, 0, ry + 5.4, zc); RB.box(10.6, .4, 10.6, trim, 0, ry + 9.4, zc, { sharp: true }); RB.add(geoCyl(.08, .08, 6, 8), trim, 0, ry + 12.8, zc) }
   if (R === 'helipad') { RB.add(geoCyl(7, 7, .3, 32), mat(0x2B2F3A, { roughness: .8 }), 0, ry + .15, zc); const y2 = mat(0xFFD24A, { roughness: .6 }); const ring = new T.TorusGeometry(5.6, .18, 6, 40); ring.rotateX(Math.PI / 2); RB.add(ring, y2, 0, ry + .32, zc); RB.box(.7, .06, 4.2, y2, -1.3, ry + .3, zc, { sharp: true }); RB.box(.7, .06, 4.2, y2, 1.3, ry + .3, zc, { sharp: true }); RB.box(2.6, .06, .7, y2, 0, ry + .3, zc, { sharp: true }) }
   if (R === 'crown') { const led = mat(0xC78BFF, { emissive: 0xA24CFF, emissiveIntensity: 1.4 }); const ring = new T.TorusGeometry(10.5, .25, 8, 40); ring.rotateX(Math.PI / 2); RB.add(ring, led, 0, ry + 2.5, zc); [[-11, -31.5], [11, -31.5], [-11, -10.5], [11, -10.5]].forEach(([x, z]) => RB.box(.3, topY - H, .3, led, x, H + .6, z, { sharp: true })); RB.box(14, 1.6, 14, wall, 0, ry, zc) }
@@ -1213,7 +1331,7 @@ const OSTY = [
   { floor: 'marble', fcol: 0x3A3A46, wall: 0x1C1C24, desk: 0x15151C, chair: 0x7A1030, lamp: 'chandelier', window: true, dual: true, lounge: true, ticker: true, gold: true },
   { floor: 'marble', wall: 0xF4EEDD, desk: 0xFFC928, chair: 0x7A1030, lamp: 'chandelier', window: true, plants: true, dual: true, lounge: true, ticker: true, gold: true, aisle: 0x9E1149, goldDesk: true }];
 function floorMat(y) {
-  return { stud: () => { const t = TX.stud.clone(); t.needsUpdate = true; t.repeat.set(18, 18); return new T.MeshStandardMaterial({ map: t, roughness: .6 }) }, wood: () => { const t = TX.wood.clone(); t.needsUpdate = true; t.repeat.set(5, 5); return new T.MeshStandardMaterial({ map: t, roughness: .55 }) }, darkwood: () => { const t = TX.wood.clone(); t.needsUpdate = true; t.repeat.set(5, 5); return new T.MeshStandardMaterial({ map: t, color: 0x6B4A36, roughness: .4 }) }, carpet: () => { const t = TX.carpet.clone(); t.needsUpdate = true; t.repeat.set(6, 6); return new T.MeshStandardMaterial({ map: t, color: y.fcol || 0x5B8FE0, roughness: .95 }) }, marble: () => { const t = TX.marble.clone(); t.needsUpdate = true; t.repeat.set(4, 4); return new T.MeshStandardMaterial({ map: t, color: y.fcol || 0xffffff, roughness: .18, metalness: .1 }) } }[y.floor]();
+  return { stud: () => { const t = ownT(TX.concrete.clone()); t.needsUpdate = true; t.repeat.set(3, 3); return new T.MeshStandardMaterial({ map: t, roughness: .75 }) }, wood: () => { const t = ownT(TX.wood.clone()); t.needsUpdate = true; t.repeat.set(5, 5); return new T.MeshStandardMaterial({ map: t, roughness: .55 }) }, darkwood: () => { const t = ownT(TX.wood.clone()); t.needsUpdate = true; t.repeat.set(5, 5); return new T.MeshStandardMaterial({ map: t, color: 0x6B4A36, roughness: .4 }) }, carpet: () => { const t = ownT(TX.carpet.clone()); t.needsUpdate = true; t.repeat.set(6, 6); return new T.MeshStandardMaterial({ map: t, color: y.fcol || 0x5B8FE0, roughness: .95 }) }, marble: () => { const t = ownT(TX.marble.clone()); t.needsUpdate = true; t.repeat.set(4, 4); return new T.MeshStandardMaterial({ map: t, color: y.fcol || 0xffffff, roughness: .18, metalness: .1 }) } }[y.floor]();
 }
 function buildInterior(y) {
   const IB = new Batch(), gold = mat(0xFFC928, { metalness: .85, roughness: .25 });
@@ -1221,18 +1339,27 @@ function buildInterior(y) {
   const fl = mesh(new T.PlaneGeometry(21.4, 21.4), fm, 0, .26, -21, bldG, { noCast: true }); fl.rotation.x = -Math.PI / 2;
   if (y.wall) { const w = mat(y.wall, { roughness: .8 }), sk = y.gold || y.trimGold ? gold : mat(0x8F5E3C, { roughness: .6 }); IB.box(20.4, 8.2, .1, w, 0, .26, -31.2, { sharp: true }); IB.box(.1, 8.2, 20.6, w, -10.2, .26, -21, { sharp: true }); IB.box(.1, 8.2, 20.6, w, 10.2, .26, -21, { sharp: true }); IB.box(20.4, .5, .14, sk, 0, .26, -31.1, { sharp: true }); IB.box(.14, .5, 20.6, sk, -10.1, .26, -21, { sharp: true }); IB.box(.14, .5, 20.6, sk, 10.1, .26, -21, { sharp: true }); if (y.gold || y.trimGold) { IB.box(20.4, .2, .14, gold, 0, 7.8, -31.1, { sharp: true }); IB.box(.14, .2, 20.6, gold, -10.1, 7.8, -21, { sharp: true }); IB.box(.14, .2, 20.6, gold, 10.1, 7.8, -21, { sharp: true }) } }
   if (y.garage) { // a real garage: boxes, tires, a workbench, an oil stain
-    const card = mat(0xC9955B, { roughness: .9 }); [[-8.6, -30.2, 0], [-7.4, -30.3, 0], [-8.1, -30.1, 1.1], [8.6, -29.8, 0]].forEach(([x, z, yy]) => IB.box(1.1, 1.1, 1.1, card, x, .26 + yy, z));
-    [0, .4, .8].forEach((h, i) => { const t = new T.TorusGeometry(.44, .2, 10, 22); t.rotateX(Math.PI / 2); IB.add(t, mat(0x3A3F49, { roughness: .95 }), 8.7 + (i % 2) * .08, .47 + h, -12.4); IB.add(geoCyl(.3, .3, .22, 14), mat(0xAEB6C2, { metalness: .5, roughness: .4 }), 8.7 + (i % 2) * .08, .47 + h, -12.4) });
-    IB.box(4, .2, 1.2, mat(0x6E4A2E), 6.5, 1.3, -30.4); IB.box(.15, 1.3, 1, mat(0x555B66), 4.7, .26, -30.4); IB.box(.15, 1.3, 1, mat(0x555B66), 8.3, .26, -30.4);
-    const st2 = mesh(new T.CircleGeometry(1.4, 24), new T.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: .25, depthWrite: false }), -4, .27, -15.8, bldG, { noCast: true }); st2.rotation.x = -Math.PI / 2;
-    const sg = mesh(new T.PlaneGeometry(6, 1.6), new T.MeshStandardMaterial({ map: signTex('GARAGE INC.', '#8A5A2B', '#FFF3C4'), roughness: .7 }), 0, 6, -31.25, bldG, { noCast: true });
+    const card = mat(0xC9955B, { roughness: .9 }); [[-8.6, -30.2, 0], [-7.4, -30.3, 0], [-8.1, -30.1, 1.1], [-6.3, -30.4, 0]].forEach(([x, z, yy]) => IB.box(1.1, 1.1, 1.1, card, x, .26 + yy, z));
+    [0, .4, .8].forEach((h, i) => { const t = new T.TorusGeometry(.44, .2, 10, 22); t.rotateX(Math.PI / 2); IB.add(t, mat(0x4B515D, { roughness: .95 }), 9.2 + (i % 2) * .08, .47 + h, -12.2); IB.add(geoCyl(.3, .3, .22, 14), mat(0xAEB6C2, { metalness: .5, roughness: .4 }), 9.2 + (i % 2) * .08, .47 + h, -12.2) });
+    const wd = mat(0x9A6A44, { roughness: .7 }), dkm = mat(0x3A4152, { roughness: .6 }), red = mat(0xE8432F, { roughness: .4 }), teal = mat(0x2FA7A0, { roughness: .85 });
+    // a stage carpet under the deal table, a tired sofa with a lamp, a red fridge with a mug on top
+    const rg = mesh(new T.CircleGeometry(2.7, 40), mat(0x2F7F8F, { roughness: .95 }), 0, .27, TABLE_Z, bldG, { noCast: true }); rg.rotation.x = -Math.PI / 2; const rg2 = mesh(new T.RingGeometry(2.15, 2.4, 40), mat(0xFFD98A, { roughness: .95 }), 0, .275, TABLE_Z, bldG, { noCast: true }); rg2.rotation.x = -Math.PI / 2;
+    IB.box(1.2, .5, 3.4, teal, -9.3, .3, -14.4, { r: .16 }); IB.box(.42, 1.05, 3.4, teal, -9.85, .35, -14.4, { r: .16 }); [-1.7, 1.7].forEach(z => IB.box(1.25, .8, .4, teal, -9.3, .3, -14.4 + z, { r: .16 })); IB.box(.3, .4, .7, mat(0xFFB800, { roughness: .9 }), -9.5, .85, -15.4, { r: .12 });
+    IB.box(1.1, .1, 1.7, wd, -7.6, .72, -14.4); [[-.4, -.7], [.4, -.7], [-.4, .7], [.4, .7]].forEach(([a, b]) => IB.box(.09, .46, .09, wd, -7.6 + a, .26, -14.4 + b)); IB.box(.62, .09, .62, mat(0xD9A05B, { roughness: .9 }), -7.6, .82, -14.1); IB.add(geoCyl(.09, .07, .18, 12), red, -7.75, .92, -14.95);
+    IB.box(1.15, 2.5, 1.1, red, 9.35, .26, -14.5, { r: .1 }); IB.box(.06, .05, 1.02, dkm, 8.77, 1.75, -14.5, { sharp: true }); [1.1, 2.0].forEach(h => IB.box(.07, .5, .07, mat(0xE7EEF5, { metalness: .8, roughness: .2 }), 8.72, h, -14.12)); IB.add(geoCyl(.14, .11, .26, 14), mat(0xFFFFFF), 9.3, 2.9, -14.7);
+    // shelves with boxes, a peg board with tools, a workbench, a chart board
+    [1.5, 2.9].forEach(h => { IB.box(4.6, .1, .9, wd, 7.2, h, -30.7); [[5.5, .7, 0xC9955B], [6.5, .5, 0x5B8FE0], [7.4, .8, 0xC9955B], [8.5, .6, 0xE8432F]].forEach(([x, q, c], n) => IB.box(q, q * (.7 + (n % 2) * .25), .65, mat(c, { roughness: .85 }), x + (h > 2 ? .2 : 0), h + .1, -30.7)) }); [5, 9.4].forEach(x => IB.box(.1, 3, .8, dkm, x, .26, -30.7));
+    IB.box(3.6, 1.9, .08, mat(0xC99A66, { roughness: .9 }), 7.2, 4.2, -31.2); [[5.9, .9, .1], [6.5, .7, .16], [7.2, 1, .08], [7.9, .6, .2], [8.5, .85, .1]].forEach(([x, l, w], n) => { IB.box(w, l, .06, n % 2 ? mat(0xAEB8C4, { metalness: .7, roughness: .3 }) : red, x, 5.75 - l, -31.12); IB.box(w + .16, .16, .07, dkm, x, 5.75 - l, -31.11) });
+    const cb = mesh(new T.PlaneGeometry(6.4, 2.6), new T.MeshStandardMaterial({ map: TX.board, roughness: .6 }), -1, 4.6, -31.2, bldG, { noCast: true }); IB.box(6.7, .14, .16, wd, -1, 5.9, -31.2, { sharp: true }); IB.box(6.7, .14, .16, wd, -1, 3.18, -31.2, { sharp: true }); [-4.3, 2.3].forEach(x => IB.box(.14, 2.8, .16, wd, x, 3.2, -31.2, { sharp: true }));
+    // a string of warm bulbs across the room
+    const bm = [mat(0xFFE0A0, { emissive: 0xFFC860, emissiveIntensity: 1.8 }), mat(0x222833)]; [-13.2, -20, -26].forEach(z => { for (let i = 0; i <= 14; i++) { const x = -9.8 + i * 1.4, dy = Math.sin((i % 5) / 5 * Math.PI) * -.5; IB.add(new T.SphereGeometry(.13, 8, 6), bm[0], x, 6.75 + dy, z); if (i < 14) { const y2 = Math.sin(((i + 1) % 5) / 5 * Math.PI) * -.5, g = new T.CylinderGeometry(.02, .02, Math.hypot(1.4, y2 - dy), 4); g.rotateZ(Math.PI / 2 + Math.atan2(y2 - dy, 1.4)); IB.add(g, bm[1], x + .7, 6.9 + (dy + y2) / 2, z) } } });
   } else { const ps = mesh(new T.PlaneGeometry(y.window ? 6 : 8, y.window ? 2.4 : 3.2), new T.MeshBasicMaterial({ map: TX.poster }), y.window ? -6.5 : 0, y.window ? 6.6 : 5.4, -31.1, bldG, { noCast: true }); if (y.window) ps.position.x = 0, ps.position.y = 7.2 }
   if (y.window) { const wv = mesh(new T.PlaneGeometry(17, 4.4), new T.MeshBasicMaterial({ map: TX.cityview }), 0, 3.8, -31.12, bldG, { noCast: true }); IB.box(17.4, .2, .2, y.gold ? gold : mat(0x5E6370, { metalness: .5, roughness: .3 }), 0, 1.5, -31.05, { sharp: true }); IB.box(17.4, .2, .2, y.gold ? gold : mat(0x5E6370, { metalness: .5, roughness: .3 }), 0, 5.9, -31.05, { sharp: true }); for (let i = -2; i <= 2; i++) IB.box(.16, 4.4, .16, mat(0x5E6370, { metalness: .5, roughness: .3 }), i * 4.2, 1.6, -31.05, { sharp: true }) }
   if (y.ticker && tickerTex) { const tk = mesh(new T.PlaneGeometry(14, 1.2), tickerMat, -10.08, 6.4, -21, bldG, { noCast: true }); tk.rotation.y = Math.PI / 2 }
   if (y.strip) { const sm = mat(y.strip, { emissive: y.strip, emissiveIntensity: 1.6 }); IB.box(20.4, .14, .14, sm, 0, 8.2, -31.05, { sharp: true }); IB.box(.14, .14, 20.6, sm, -10.05, 8.2, -21, { sharp: true }); IB.box(.14, .14, 20.6, sm, 10.05, 8.2, -21, { sharp: true }); IB.box(20.4, .1, .1, sm, 0, .5, -31.05, { sharp: true }) }
   if (y.loft) { const steel = mat(0x2B2F3A, { metalness: .6, roughness: .4 }); [-14, -21, -28].forEach(z => IB.box(21, .5, .4, steel, 0, 8.2, z, { sharp: true })); IB.box(9, 3.6, .1, mat(0xE8DCC8, { roughness: .8 }), 0, 3, -31.2, { sharp: true }) }
-  if (y.jungle) [[-9.3, -16], [9.3, -16], [-9.3, -24], [9.3, -24]].forEach(([x, z]) => { IB.box(1, .8, 1, mat(0xFFFFFF), x, .26, z); IB.add(new T.IcosahedronGeometry(1, 1), mat(0x3FA34D, { roughness: .8, flatShading: true }), x, 2.1, z) });
-  if (y.plants) [[-9.4, -12.2], [9.4, -12.2], [-9.4, -30.2], [9.4, -30.2]].forEach(([x, z]) => { IB.box(1.2, .9, 1.2, y.gold ? gold : mat(0xE7EEF5), x, .26, z); IB.add(new T.IcosahedronGeometry(.8, 1), mat(0x55C24A, { roughness: .8, flatShading: true }), x, 1.9, z) });
+  if (y.jungle) [[-9.3, -16], [9.3, -16], [-9.3, -24], [9.3, -24]].forEach(([x, z]) => { IB.box(1, .8, 1, mat(0xFFFFFF), x, .26, z); leaves(IB, 1.05, x, 2.1, z) });
+  if (y.plants) [[-9.4, -12.2], [9.4, -12.2], [-9.4, -30.2], [9.4, -30.2]].forEach(([x, z]) => { IB.box(1.2, .9, 1.2, y.gold ? gold : mat(0xE7EEF5), x, .26, z); leaves(IB, .85, x, 1.9, z) });
   if (y.rug) { const r = mesh(new T.CircleGeometry(2.4, 32), mat(y.rug, { roughness: .95 }), 0, .27, TABLE_Z, bldG, { noCast: true }); r.rotation.x = -Math.PI / 2 }
   if (y.aisle) IB.box(2.4, .02, 6, mat(y.aisle, { roughness: .95 }), 0, .26, -12.8, { sharp: true });
   if (y.lounge) { const so = mat(y.gold ? 0x7A1030 : 0x3B5BA5, { roughness: .7 }); IB.box(1.1, .55, 3.2, so, -9.2, .26, -14.2); IB.box(.35, .9, 3.2, so, -9.75, .26, -14.2); IB.box(1.2, .5, 1.2, y.gold ? gold : mat(0x2B2F3A), -7.5, .26, -14.2) }
@@ -1244,7 +1371,7 @@ function buildInterior(y) {
   IB.done(bldG, false);
 }
 function buildPlayerBuilding() {
-  if (!bldG) return; while (bldG.children.length) { const c = bldG.children.pop(); c.traverse(o => { if (o.geometry) o.geometry.dispose() }) }
+  if (!bldG) return; while (bldG.children.length) { const c = bldG.children.pop(); sweep(c) }
   for (let i = COL.length - 1; i >= 0; i--) if (COL[i].mine) COL.splice(i, 1);
   const n0 = COL.length; const B = new Batch(); buildShell(B, myPlot, st.ipo, true);
   B.done(bldG); for (let i = n0; i < COL.length; i++) COL[i].mine = true;
@@ -1281,10 +1408,12 @@ function deskMesh(g, y, i, wood, chair) {
     const h = new T.Group(), p = (w, hh, d, m, x, yy, z, r) => part(w, hh, d, m, x, yy, z, h, { r: r === undefined ? .03 : r });
     p(3, .12, 1.4, wood, 0, .94, 0, .05); if (old) [[-1.35, -.55], [1.35, -.55], [-1.35, .55], [1.35, .55]].forEach(([a, c]) => p(.13, .95, .13, wood, a, 0, c)); else { p(.1, .95, 1.26, wood, -1.42, 0, 0); p(.78, .95, 1.26, wood, 1.08, 0, 0); [.08, .38, .68].forEach(q => { p(.66, .24, .04, gy, 1.08, q, -.65); p(.22, .04, .05, dk, 1.08, q + .11, -.68) }); p(2.2, .5, .06, wood, -.3, .4, .58) }
     const mon = (x, ry) => { const m = new T.Group(); m.position.set(x, 1.06, .3); m.rotation.y = ry; h.add(m); part(.5, .04, .3, dk, 0, 0, 0, m, { r: .015 }); part(.09, .3, .07, dk, 0, .02, .04, m, { r: .02 }); part(.98, .6, .07, dk, 0, .2, 0, m, { r: .03 }); const s = mesh(new T.PlaneGeometry(.9, .52), scrB || (scrB = new T.MeshBasicMaterial({ map: screenTex(), toneMapped: false })), 0, .5, -.042, m, { noCast: true }); s.rotation.y = Math.PI; part(.16, .16, .02, mat(0x7EE33E, { emissive: 0x7EE33E, emissiveIntensity: .7 }), 0, .42, .037, m, { r: .008 }) };
-    if (y.dual) { mon(-.88, .42); mon(.88, -.42) } else mon(.82, -.4);
-    p(.86, .035, .3, dk, 0, 1.06, -.36, .015); p(.78, .02, .06, wh, 0, 1.09, -.29, .008); p(.78, .02, .06, wh, 0, 1.09, -.36, .008); p(.6, .02, .06, wh, 0, 1.09, -.43, .008); p(.13, .06, .2, wh, -.62, 1.06, -.36, .025);
+    // a laptop with a low screen: the face and the typing hands stay in view
+    p(1, .05, .64, gy, 0, 1.06, -.3, .02); p(.84, .012, .3, dk, 0, 1.11, -.24, .005); [-.33, -.24, -.15].forEach(z => p(.78, .008, .05, wh, 0, 1.121, z, .003)); p(.13, .06, .2, wh, -.72, 1.06, -.36, .025);
+    { const l = new T.Group(); l.position.set(0, 1.09, .03); l.rotation.x = .42; h.add(l); part(1, .4, .035, gy, 0, 0, 0, l, { r: .015 }); const s = mesh(new T.PlaneGeometry(.92, .34), scrB || (scrB = new T.MeshBasicMaterial({ map: screenTex(), toneMapped: false })), 0, .2, -.02, l, { noCast: true }); s.rotation.y = Math.PI; part(.13, .13, .012, mat(0x7EE33E, { emissive: 0x7EE33E, emissiveIntensity: .7 }), 0, .13, .02, l, { r: .006 }) }
+    if (y.dual) mon(1.12, -.75);
     if (i % 4 !== 2) { const c = mesh(geoCyl(.1, .08, .18, 12), mat([0xFF4F8B, 0x0EA5E0, 0xFFB000, 0x45C25B][i % 4], { roughness: .3 }), -.98, 1.15, -.34, h); mesh(geoCyl(.085, .085, .01, 12), mat(0x5A3418), -.98, 1.24, -.34, h) }
-    if (i % 2) { p(.42, .05, .5, wh, .98, 1.06, -.36, .01); p(.4, .04, .48, mat(0xFFE7A8), 1, 1.11, -.34, .01) } else { p(.26, .2, .26, mat(0x9A6A44), y.dual ? 0 : -1.1, 1.06, .42, .04); mesh(new T.IcosahedronGeometry(.2, 1), mat(0x55C24A, { roughness: .8, flatShading: true }), y.dual ? 0 : -1.1, 1.38, .42, h) }
+    if (i % 2) { p(.42, .05, .5, wh, .98, 1.06, -.36, .01); p(.4, .04, .48, mat(0xFFE7A8), 1, 1.11, -.34, .01) } else { p(.26, .2, .26, mat(0x9A6A44), -1.22, 1.06, .38, .04); mesh(new T.IcosahedronGeometry(.2, 2), mat(0x55C24A, { roughness: .8 }), -1.22, 1.38, .38, h) }
     // chair: five-star base, seat, back, arm rests
     const c = new T.Group(); c.position.set(0, 0, -1.08); h.add(c); if (old) { part(1, .1, .95, wood, 0, .33, 0, c, { r: .03 }); [[-.42, -.4], [.42, -.4], [-.42, .4], [.42, .4]].forEach(([a, z]) => part(.1, .34, .1, wood, a, 0, z, c, { r: .02 })); part(1, .9, .1, wood, 0, .5, -.44, c, { r: .03 }) }
     else { for (let k = 0; k < 5; k++) { const a = k / 5 * 6.283, l = part(.09, .06, .44, dk, Math.sin(a) * .22, .05, Math.cos(a) * .22, c, { r: .02 }); l.rotation.y = a; mesh(new T.SphereGeometry(.06, 8, 6), dk, Math.sin(a) * .42, .06, Math.cos(a) * .42, c) } mesh(geoCyl(.06, .06, .3, 10), gy, 0, .22, 0, c); part(1.06, .14, 1, chair, 0, .3, 0, c, { r: .06 }); const b = part(1.02, 1.12, .13, chair, 0, .52, -.5, c, { r: .06 }); b.rotation.x = -.1 }
@@ -1326,12 +1455,12 @@ function buildElevator(par, by, f) {
 }
 // the floor you ride to: low walls and glass, no ceiling, so the camera looks in from above (like a doll house)
 function buildRoom(f) {
-  if (roomG) { bldG.remove(roomG); roomG.traverse(o => { if (o.geometry) o.geometry.dispose() }); roomG = null }
+  if (roomG) { bldG.remove(roomG); sweep(roomG); roomG = null }
   if (!f) return;
   const y = OSTY[ostage(st.ipo)], sp = BSPEC[Math.min(st.ipo, 10)], fy = floorY(f - 1), IB = new Batch(), gold = mat(0xFFC928, { metalness: .85, roughness: .25 }), gy = y.gold || y.trimGold;
   roomG = new T.Group(); bldG.add(roomG);
   const fl = mesh(new T.PlaneGeometry(20.6, 20.6), floorMat(y), 0, fy + .02, -21, roomG, { noCast: true }); fl.rotation.x = -Math.PI / 2;
-  let wm; if (sp.wall === 'brick') { const t = TX.brick.clone(); t.needsUpdate = true; t.repeat.set(4.5, .45); wm = new T.MeshStandardMaterial({ map: t, color: sp.tint || 0xffffff, roughness: .8 }) } else if (sp.wall === 'marble') wm = new T.MeshStandardMaterial({ map: TX.marble, roughness: .35 }); else if (sp.wall === 'stone') wm = mat(sp.col, { roughness: .7 }); else wm = mat(sp.gold ? 0x1C1C24 : 0x34405A, { roughness: .45, metalness: .3 });
+  let wm; if (sp.wall === 'brick') { const t = ownT(TX.brick.clone()); t.needsUpdate = true; t.repeat.set(4.5, .45); wm = new T.MeshStandardMaterial({ map: t, color: sp.tint || 0xffffff, roughness: .8 }) } else if (sp.wall === 'marble') wm = new T.MeshStandardMaterial({ map: TX.marble, roughness: .35 }); else if (sp.wall === 'stone') wm = mat(sp.col, { roughness: .7 }); else wm = mat(sp.gold ? 0x1C1C24 : 0x34405A, { roughness: .45, metalness: .3 });
   const sill = 1.1, top = 3.4, rail = gy ? gold : mat(sp.trim, { metalness: .6, roughness: .3 });
   // walls fill the gap between the facade (22.6 wide) and the room (20.6 wide)
   IB.box(22.6, sill, 1, wm, 0, fy, -31.8, { sharp: true }); IB.box(22.6, sill, 1, wm, 0, fy, -10.2, { sharp: true }); IB.box(1, sill, 20.6, wm, -10.8, fy, -21, { sharp: true }); IB.box(1, sill, 20.6, wm, 10.8, fy, -21, { sharp: true });
@@ -1344,8 +1473,8 @@ function buildRoom(f) {
   // a big floor number on the floor, so you always know where you are
   const ft = signTex(floorName(f).toUpperCase(), sp.sign, sp.gold ? '#FFD24A' : '#fff', 512, 128), fs = mesh(PLANE_FLAT(6.4, 1.6), new T.MeshStandardMaterial({ map: ft, roughness: .6 }), -1.5, fy + .04, -13.2, roomG, { noCast: true });
   // corners: plants, a sofa, a water cooler
-  const pot = gy ? gold : mat(0xE7EEF5), leaf = mat(0x55C24A, { roughness: .8, flatShading: true });
-  [[-9.3, -30.3], [9.3, -30.3], [-9.3, -11.8]].forEach(([x, z]) => { IB.box(1.1, .85, 1.1, pot, x, fy, z); IB.add(new T.IcosahedronGeometry(y.jungle ? 1.1 : .8, 1), leaf, x, fy + (y.jungle ? 2.1 : 1.8), z) });
+  const pot = gy ? gold : mat(0xE7EEF5);
+  [[-9.3, -30.3], [9.3, -30.3], [-9.3, -11.8]].forEach(([x, z]) => { IB.box(1.1, .85, 1.1, pot, x, fy, z); leaves(IB, y.jungle ? 1.15 : .85, x, fy + (y.jungle ? 2.1 : 1.8), z) });
   const so = mat(y.lounge ? (y.gold ? 0x7A1030 : 0x3B5BA5) : 0x5E6370, { roughness: .7 }); IB.box(1.1, .55, 3.2, so, -9.3, fy, -15.4); IB.box(.35, .95, 3.2, so, -9.85, fy, -15.4); IB.box(1.2, .45, 1.2, gy ? gold : mat(0x2B2F3A), -7.6, fy, -15.4);
   IB.add(geoCyl(.32, .32, 1.1, 14), mat(0xF4F6F8, { roughness: .4 }), 4.2, fy + .55, -11.6); IB.add(geoCyl(.28, .28, .55, 14), mat(0x7FD3FF, { transparent: true, opacity: .7, roughness: .1 }), 4.2, fy + 1.38, -11.6);
   IB.done(roomG);
@@ -1365,16 +1494,17 @@ function rideElevator(f) {
   if (cine || f === curFloor) return; closePanel(); SFX.ding(); fadeFlash(); setFloor(f);
   const d = floorDesks(f); toast(floorName(f) + ': ' + (d.own ? d.used + ' of ' + d.own + ' desks taken' : 'no desks bought here yet'), 'g');
 }
-function removeDeskVis(v) { myPlot.g.remove(v.av.g); dropAvatar(v.av); myPlot.g.remove(v.sh); v.sh.geometry.dispose(); v.sh.material.dispose(); S.remove(v.tag); if (v.aura) { myPlot.g.remove(v.aura); v.aura.geometry.dispose(); v.aura.material.dispose() } if (v.mark) S.remove(v.mark); v.tag.material.map.dispose(); v.tag.material.dispose() }
+function removeDeskVis(v) { myPlot.g.remove(v.plate); v.plate.geometry.dispose(); v.plate.material.map.dispose(); v.plate.material.dispose(); myPlot.g.remove(v.av.g); dropAvatar(v.av); myPlot.g.remove(v.sh); v.sh.geometry.dispose(); v.sh.material.dispose(); S.remove(v.tag); if (v.aura) { myPlot.g.remove(v.aura); v.aura.geometry.dispose(); v.aura.material.dispose() } if (v.mark) S.remove(v.mark); v.tag.material.map.dispose(); v.tag.material.dispose() }
 function syncDesks() {
   if (!ok3d) return;
   deskSlots.forEach((s, i) => {
     const k = st.desks[i] || null, v = deskVis[i]; if (v && v.k === k) return; if (v) { removeDeskVis(v); deskVis[i] = null } if (!k) return;
-    const { u, s: stars } = parseK(k); const av = workerAvatar(k); av.g.position.set(s.x, s.wy + .26, s.z - 1.0); myPlot.g.add(av.g); av.g.scale.setScalar(.01); av.A.sit = newSit();
+    const { u, s: stars } = parseK(k); const av = workerAvatar(k, 1); av.g.position.set(s.x, s.wy + .26, s.z - 1.0); myPlot.g.add(av.g); av.g.scale.setScalar(.01); av.A.sit = newSit();
     const sh = blobShadow(1); sh.position.set(s.x, s.wy + .29, s.z - 1.2); myPlot.g.add(sh);
     const tag = tagSprite(u.name + (stars ? ' ' + '★'.repeat(stars) : ''), TIERS[u.t].c, 2.6); tag.position.set(s.wx, s.wy + 3.5, s.wz + (myPlot.rot ? 1 : -1)); S.add(tag);
     let aura = null; if (u.t >= 5) { aura = mesh(new T.RingGeometry(1, 1.45, 32), new T.MeshBasicMaterial({ color: new T.Color(TIERS[u.t].c), transparent: true, opacity: .8, side: T.DoubleSide, depthWrite: false, toneMapped: false }), s.x, s.wy + .3, s.z - 1.2, myPlot.g, { noCast: true }); aura.rotation.x = -Math.PI / 2 }
-    deskVis[i] = { k, av, sh, tag, aura, pop: 0, hold: false, mark: null, mk: 0 };
+    const pt = signTex(u.name.toUpperCase(), '#' + new T.Color(TIERS[u.t].c).multiplyScalar(.72).getHexString(), '#fff', 512, 96, '900 46px Overpass, Arial, sans-serif'), plate = mesh(new T.PlaneGeometry(2.1, .394), new T.MeshStandardMaterial({ map: pt, roughness: .5, transparent: true }), s.x, s.wy + .26 + .66, s.z + .735, myPlot.g, { noCast: true });
+    deskVis[i] = { k, av, sh, tag, aura, plate, pop: 0, hold: false, mark: null, mk: 0 };
   });
   updNewsMarks();
 }
@@ -1385,8 +1515,6 @@ function updNewsMarks() {
     const s = sprite(want > 0 ? TX.up : TX.down, .8, .8, { depthTest: false }); s.renderOrder = 5; s.position.set(deskSlots[i].wx, deskSlots[i].wy + 4.2, deskSlots[i].wz + (myPlot.rot ? 1.2 : -1.2)); S.add(s); v.mark = s;
   });
 }
-function chartIn() { chartG.visible = true; chartTop.visible = true; chartG.scale.y = .01; anim(tt => { chartG.scale.y = Math.max(.01, easeOutBack(Math.min(1, tt / .18))); return tt < .18 }) }
-function chartOut() { anim(tt => { chartG.scale.y = Math.max(.01, 1 - tt / .2); if (tt >= .2) { chartG.visible = false; chartTop.visible = true; return false } }) }
 function holdDesk(k) { for (let i = 0; i < deskVis.length; i++) { const v = deskVis[i]; if (v && v.k === k && v.pop === 0 && !v.hold) { v.hold = true; return i } } return -1 }
 function releaseDesk(i) { const v = i >= 0 && deskVis[i]; if (v) v.hold = false }
 function updSticker() { if (!brief) return; const a = CLV.findIndex(c => c[0] === st.armed); sticker.visible = a >= 0; if (a >= 0) sticker.material.map = TX.clov[a]; const c = a >= 0 ? CLV[a][2] : st.luckyArmed ? '#3FB523' : null; bodyMat.emissive.set(c || '#000'); bodyMat.emissiveIntensity = c ? (a >= 0 ? .45 : .2) : 0 }
@@ -1399,7 +1527,7 @@ function buildTruck() {
   const sh = blobShadow(2.6); sh.scale.set(1, 2, 1); sh.position.y = .03; g.add(sh); S.add(g); return g
 }
 // scaffolding around your building while it grows
-const hugoOutfit = d => [{ shirt: '#7A8794', fit: 'hoodie', hat: 'flatcap', pants: '#3A4A66' }, { shirt: '#3D7BD9', fit: 'suit', tie: '#FFB000', pants: '#2B3446' }, { shirt: '#22283A', fit: 'suit', tie: '#C0262E', hat: 'tophat', pants: '#22283A' }][d];
+const hugoOutfit = d => [{ shirt: '#7A8794', fit: 'hoodie', hat: 'flatcap', pants: '#3A4A66' }, { shirt: '#3D7BD9', fit: 'suit', tie: '#FFB000', pants: '#46536E' }, { shirt: '#22283A', fit: 'suit', tie: '#C0262E', hat: 'tophat', pants: '#363E58' }][d];
 function makeHugo() { const o = Object.assign({ look: 'hamster' }, hugoOutfit(district(st.ipo))); const av = makeAvatar(o); av.g.scale.setScalar(.92); return av }
 function rebuildHugo() { if (!hugoAv) return; const p = hugoAv.g.position.clone(), r = hugoAv.g.rotation.y; S.remove(hugoAv.g); dropAvatar(hugoAv); hugoAv = makeHugo(); hugoAv.g.position.copy(p); hugoAv.g.rotation.y = r; S.add(hugoAv.g); dust(p.x, .3, p.z, 6) }
 function hideInspector() { if (inspectorAv) inspectorAv.g.visible = false; for (let i = INTER.length - 1; i >= 0; i--) if (INTER[i].tax) INTER.splice(i, 1) }
@@ -1419,15 +1547,6 @@ function buildDealTable() {
   vaultG = new T.Group(); vaultG.position.set(0, 1.39, Z); vaultG.visible = false; g.add(vaultG); const steel = mat(0x8C96A3, { metalness: .9, roughness: .3 });
   part(1.2, .95, .9, steel, 0, 0, 0, vaultG, { r: .06 }); vaultDoor = new T.Group(); vaultDoor.position.set(-.36, .47, .46); vaultG.add(vaultDoor);
   const dr = mesh(geoCyl(.36, .36, .08, 28), mat(0xB8C4D2, { metalness: .95, roughness: .2 }), .36, 0, .04, vaultDoor); dr.rotation.x = Math.PI / 2; part(.5, .05, .05, mat(0xFFC928, { metalness: .9, roughness: .25 }), .36, -.025, .1, vaultDoor, { sharp: true }); part(.05, .5, .05, mat(0xFFC928, { metalness: .9, roughness: .25 }), .36, -.25, .1, vaultDoor, { sharp: true });
-  chartG = new T.Group(); chartG.position.set(0, 1.45, Z - .8); chartG.visible = false; g.add(chartG); const fr = mat(0x0479B0, { metalness: .5, roughness: .3 }), fh = CHART_TOP - 1.45;
-  part(.1, fh, .1, fr, -1.7, 0, 0, chartG, { sharp: true }); part(.1, fh, .1, fr, 1.7, 0, 0, chartG, { sharp: true }); part(3.5, .1, .1, fr, 0, 0, 0, chartG, { sharp: true });
-  chartTop = part(3.5, .12, .12, mat(0x22D3FF, { emissive: 0x22D3FF, emissiveIntensity: .8 }), 0, fh - .06, 0, chartG, { sharp: true });
-  mesh(new T.PlaneGeometry(3.4, fh - .1), new T.MeshBasicMaterial({ map: TX.chart, transparent: true, opacity: .85, depthWrite: false }), 0, fh / 2, -.02, chartG, { noCast: true });
-}
-function chartBreak(at, col) {
-  chartTop.visible = false; SFX.crack(); sparks(at, col, 26); const [x, z] = toW(myPlot, 0, TABLE_Z - .8);
-  [-1, 1].forEach(sd => { const pc = new T.Mesh(new T.BoxGeometry(1.6, .12, .12), chartTop.material); pc.position.set(x + sd * .9 * (myPlot.rot ? -1 : 1), CHART_TOP - .06, z); S.add(pc); const v = new T.Vector3(sd * rnd(2, 3.5) * (myPlot.rot ? -1 : 1), rnd(3, 5), rnd(-1, 1)), rz = rnd(4, 9) * sd;
-    anim((tt, dt) => { v.y -= 14 * dt; pc.position.addScaledVector(v, dt); pc.rotation.z += rz * dt; if (pc.position.y < .3 || tt > 2) { S.remove(pc); pc.geometry.dispose(); return false } }) });
 }
 function buildDecor() {
   if (!myPlot) return; if (decorG) myPlot.g.remove(decorG); decorG = new T.Group(); myPlot.g.add(decorG);
@@ -1469,19 +1588,6 @@ function showInspector() {
   INTER.push({ x, z, r: 2.6, label: 'Send the inspector away', act: shooTax, tax: true }); popAt(x, 3.6, z, '#FF4F8B', 'Tax inspector!')
 }
 // subway entrance: green railings, globe lamps, stairs going down
-function buildSubway(g) {
-  const rail = mat(0x1F4D3A, { metalness: .5, roughness: .4 }), step = mat(0x555B66, { roughness: .8 });
-  part(3.4, .2, 2.2, mat(0x3A3F48), 0, 0, 0, g); for (let i = 0; i < 4; i++) part(2.6, .1, .4, step, 0, .2 - i * .001, .6 - i * .45, g, { sharp: true });
-  part(3.4, 1.1, .1, rail, 0, .2, -1.05, g); part(.1, 1.1, 2.2, rail, -1.7, .2, 0, g); part(.1, 1.1, 2.2, rail, 1.7, .2, 0, g);
-  [-1.7, 1.7].forEach(x => { mesh(geoCyl(.06, .06, 2.6, 8), rail, x, 1.3, 1.05, g); const gm = mat(0x7CFF9A, { emissive: 0x3BFF6A, emissiveIntensity: .9 }); mesh(new T.SphereGeometry(.28, 14, 10), gm, x, 2.75, 1.05, g) });
-  const sm = signMat(signTex('SUBWAY', '#0E6B3A', '#fff', 512, 128)); mesh(new T.PlaneGeometry(2.8, .7), sm, 0, 2.3, 1.08, g, { noCast: true }); const bk = mesh(new T.PlaneGeometry(2.8, .7), sm, 0, 2.3, 1.02, g, { noCast: true }); bk.rotation.y = Math.PI; part(2.9, .78, .04, rail, 0, 1.91, 1.05, g, { sharp: true });
-}
-// the ride: a short trip in a subway car, then you come up the stairs at the stop you picked
-function rideSubway(id) {
-  const d = SUBWAY.find(x => x.id === id); if (!d || cine) return; closePanel(); const r = $('#ride'); $('#rideT').textContent = 'Next stop: ' + d.name; r.hidden = false; r.classList.remove('go'); void r.offsetWidth; r.classList.add('go'); SFX.train();
-  app.classList.add('riding'); setTimeout(() => { teleport({ x: d.x + Math.sin(d.face) * 1.6, z: d.z + Math.cos(d.face) * 1.6, face: d.face }, true); if (d.id === 'plaza') st.visited = true }, 1100);
-  setTimeout(() => { r.hidden = true; app.classList.remove('riding') }, 2000);
-}
 /* ---------- streets and city blocks ---------- */
 // south half (z > 0) is mirrored to the north: ring road 24..36, block row 1 38.5..58.5, cross street 61..73,
 // block row 2 75.5..82.5, plot street 85..96, sidewalk 96..98, plots from 98. Promenade x -6..6, side avenues x 66..78.
@@ -1511,12 +1617,25 @@ function buildStreets(B) {
   // sidewalks east and west of the ring road
   slab(B, 44, 66, -36, 36, .2, sw); slab(B, -66, -44, -36, 36, .2, sw);
 }
+const k0 = (a, b) => (a * 3 + b * 2) % 5;
+// box whose window picture repeats by size: one window about 2.8 wide, one floor about 3.5 high
+function tower(B, f, w, h, d, x, y, z, ry) {
+  const [cols, rows] = f.grid, g = new T.BoxGeometry(w, h, d), uv = g.attributes.uv, k = f.glass ? 2.1 : 2.8, U = v => Math.max(1, Math.round(v / k)) / cols, V = Math.max(1, Math.round(h / 3.5)) / rows, sh = ((x * 7 + z * 3) % cols | 0) / cols;
+  for (let i = 0; i < uv.count; i++) { const fc = i >> 2, s = fc < 2 ? U(d) : fc < 4 ? 0 : U(w); uv.setXY(i, uv.getX(i) * s + sh, uv.getY(i) * (fc > 1 && fc < 4 ? 0 : V)) } B.add(g, f[0], x, y + h / 2, z, ry);
+}
+function roofTop(B, x, y, z, w, d, k) {
+  const gy = mat(0x7C8594, { roughness: .8 }), wd = mat(0x9A6644, { roughness: .85 }); B.box(w + .1, .7, .4, mat(0xB9AD9A, { roughness: .8 }), x, y, z - d / 2, { sharp: true }); B.box(w + .1, .7, .4, mat(0xB9AD9A, { roughness: .8 }), x, y, z + d / 2, { sharp: true });
+  if (k % 3 === 0) { const a = x + w * .18, b = z + d * .1; [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([p, q]) => B.box(.18, 2.4, .18, mat(0x3B3F49), a + p * .9, y, b + q * .9, { sharp: true })); B.add(geoCyl(1.35, 1.4, 2.4, 14), wd, a, y + 3.5, b); [2.7, 3.5, 4.3].forEach(h => B.add(geoCyl(1.42, 1.42, .1, 14), mat(0x4A3324), a, y + h, b)); B.add(new T.ConeGeometry(1.6, 1, 14), mat(0x5B4030), a, y + 5.2, b) }
+  if (k % 3 !== 1) { B.box(2.2, 1.3, 1.8, gy, x - w * .24, y, z - d * .18); B.add(geoCyl(.55, .55, .12, 14), mat(0x4B5261), x - w * .24, y + 1.36, z - d * .18) } if (k % 3 === 1) { B.box(3, 2.4, 3, gy, x + w * .1, y, z); B.add(geoCyl(.05, .05, 4.5, 6), mat(0x4B5261), x + w * .1, y + 4.4, z) }
+}
 function block(B, F, x0, x1, z0, z1, hMin, hMax, shops, seed) {
   // a row of buildings with shop fronts facing the street at z0 (or z1 when facing north)
   const w = x1 - x0, n = Math.max(1, Math.round(w / 12)), bw = w / n, d = z1 - z0, front = shops > 0 ? z0 : z1, dir = shops > 0 ? -1 : 1;
   for (let i = 0; i < n; i++) {
     const cx = x0 + bw * (i + .5), h = hMin + ((seed * 7 + i * 13) % (hMax - hMin + 1)), f = F[(seed + i) % F.length];
-    B.add(new T.BoxGeometry(bw - .4, h, d), f[0], cx, .2 + h / 2, (z0 + z1) / 2); B.box(bw, .5, d + .3, mat(0x5E6370), cx, .2 + h, (z0 + z1) / 2, { sharp: true }); collide(cx - bw / 2, cx + bw / 2, z0, z1, 0, h + .7, true);
+    const base = shops ? 5.7 : 0, band = mat([0xD9CBB2, 0xB9A58C, 0xCBD2DA, 0xE3D3B8, 0xA98B74][k0(seed, i)], { roughness: .75 }), zm = (z0 + z1) / 2;
+    tower(B, f, bw - .4, h - base, d, cx, .2 + base, zm); if (base) { B.box(bw - .3, base, d + .06, band, cx, .2, zm, { sharp: true }); B.box(bw, .4, d + .5, mat(0xE9DFCC, { roughness: .7 }), cx, .2 + base, zm, { sharp: true }) }
+    B.box(bw, .45, d + .5, mat(0xD8CCB6, { roughness: .75 }), cx, .2 + h, zm, { sharp: true }); B.box(bw - .5, .3, d - .2, mat(0x6B7280, { roughness: .9 }), cx, .65 + h, zm, { sharp: true }); roofTop(B, cx, .65 + h, zm, bw - .5, d, seed + i * 2); collide(cx - bw / 2, cx + bw / 2, z0, z1, 0, h + .7, true);
     if (shops) { const k = (seed + i) % SHOPS.length, c = SHOPC[k % SHOPC.length]; shopFront(B, k, cx, front, dir, bw, mat(c, { roughness: .7 }));
       const sgn = mesh(new T.PlaneGeometry(Math.min(6, bw - 3), 1.1), signMat(signTex(SHOPS[k], '#0E6B3A', '#fff')), cx, 5.2, front + dir * .08, S, { noCast: true }); if (dir < 0) sgn.rotation.y = Math.PI; LAMPS.push({ x: cx, z: front + dir * 2.5, y: 4, shop: true }) }
   }
@@ -1559,7 +1678,7 @@ function shopFront(B, k, cx, front, dir, bw, col) {
   for (let i = 0; i < n; i++) { const m = i % 2 ? wh : col, x = cx - (bw - 1.6) / 2 + sw * (i + .5), a = new T.BoxGeometry(sw, .09, 1.75); a.rotateX(dir * .36); B.add(a, m, x, 4.28, front + dir * .84); B.add(new T.BoxGeometry(sw, .34, .07), m, x, 3.82, front + dir * 1.66) }
 }
 function buildCity(B) {
-  const F = [facade('c1', '#B98A6E', 4, 6), facade('c2', '#C9B79C', 3, 7), facade('c3', '#8FA2B8', 4, 8), facade('c4', '#A9634B', 4, 5), facade('c5', '#E1D3BC', 5, 6), facade('g1', '#6FB3D6', 6, 12, true)];
+  const F = [facade('c1', '#B8674C', 4, 4), facade('c2', '#E0CBA6', 4, 4), facade('c3', '#8296AE', 4, 4), facade('c4', '#94503E', 4, 4), facade('c5', '#EBDCC2', 4, 4), facade('g1', '#5E93B4', 6, 6, true, 'blue')];
   const shT = shopAtlas(); shopWinMat = new T.MeshStandardMaterial({ map: shT, roughness: .25, emissive: 0xFFE2B0, emissiveMap: shT, emissiveIntensity: 0 });
   [1, -1].forEach((sg, si) => {
     [[8.5, 63.5], [-63.5, -8.5]].forEach(([x0, x1], xi) => {
@@ -1569,14 +1688,14 @@ function buildCity(B) {
     });
   });
   // east of the plaza: Wall Street office towers; west: a small park
-  for (let i = 0; i < 4; i++) { const z = -27 + i * 18, h = 40 + i * 9; B.add(new T.BoxGeometry(17, h, 14), F[5][0], 55, .2 + h / 2, z); collide(46.5, 63.5, z - 7, z + 7, 0, h, true) }
+  for (let i = 0; i < 4; i++) { const z = -27 + i * 18, h = 40 + i * 9; tower(B, F[5], 17, h, 14, 55, .2, z); B.box(17.3, .8, 14.3, mat(0xDCE6EE, { metalness: .4, roughness: .3 }), 55, .2, z, { sharp: true }); [.33, .66, 1].forEach(q => B.box(17.3, .5, 14.3, mat(0xDCE6EE, { metalness: .4, roughness: .3 }), 55, .2 + h * q, z, { sharp: true })); roofTop(B, 55, h + .7, z, 16, 13, i); collide(46.5, 63.5, z - 7, z + 7, 0, h, true) }
   const grass = mat(0x5DBB4A, { roughness: .95 }); slab(B, -63.5, -46.5, -33.5, 33.5, .3, grass); [[-50, -26], [-58, -12], [-50, 2], [-58, 16], [-50, 28], [-55, -2]].forEach(([x, z]) => tree(B, x, z, false));
   { const pond = mesh(new T.CircleGeometry(4.5, 32), new T.MeshStandardMaterial({ color: 0x3A8FCB, roughness: .1, metalness: .2, envMap: envTex }), -55, .32, 8, S, { noCast: true }); pond.rotation.x = -Math.PI / 2 }
   // skyline behind the plots, the far ring, the Wall Street skyscraper
-  for (let i = 0; i < 20; i++) { const x = -95 + i * 10, h = 24 + ((i * 13) % 40); if (x < -88) continue; [-1, 1].forEach(sg => B.add(new T.BoxGeometry(9, h, 9), F[(i + (sg > 0 ? 2 : 0)) % 5][0], x, h / 2, sg * (142 + (i % 3) * 7))) }
-  for (let i = 0; i < 9; i++) { const z = -100 + i * 25, h = 50 + (i * 17) % 50; B.add(new T.BoxGeometry(14, h, 14), F[5][0], 96, h / 2, z) }
+  for (let i = 0; i < 20; i++) { const x = -95 + i * 10, h = 24 + ((i * 13) % 40); if (x < -88) continue; [-1, 1].forEach(sg => tower(B, F[(i + (sg > 0 ? 2 : 0)) % 5], 9, h, 9, x, 0, sg * (142 + (i % 3) * 7))) }
+  for (let i = 0; i < 9; i++) { const z = -100 + i * 25, h = 50 + (i * 17) % 50; tower(B, F[5], 14, h, 14, 96, 0, z) }
   const gold = mat(0xFFC928, { metalness: .9, roughness: .25, emissive: 0x7a5200, emissiveIntensity: .5 });
-  B.add(new T.BoxGeometry(18, 110, 18), F[5][0], 122, 55, 0); B.box(19, 3, 19, gold, 122, 110, 0, { sharp: true }); B.add(new T.ConeGeometry(5, 18, 8), gold, 122, 122, 0);
+  tower(B, F[5], 18, 110, 18, 122, 0, 0); B.box(19, 3, 19, gold, 122, 110, 0, { sharp: true }); B.add(new T.ConeGeometry(5, 18, 8), gold, 122, 122, 0);
   const ws = tagSprite('Wall Street', '#FFB800', 28); ws.material.fog = false; ws.position.set(122, 140, 0); S.add(ws);
   const far = mat(0xA9C1DC, { roughness: .9 }); for (let i = 0; i < 44; i++) { const a = i / 44 * Math.PI * 2, r = 230 + (i % 3) * 25, h = 30 + ((i * 11) % 60); B.add(new T.BoxGeometry(16, h, 16), far, Math.cos(a) * r, h / 2, Math.sin(a) * r) }
   // the river in the west with a made-up steel arch bridge
@@ -1670,14 +1789,14 @@ function updWorkers(dt) {
   if (dist2 > 1600 && !cine) { wkSkip += dt; if (dist2 > 8100 || wkSkip < .1) run = false; else { dt = wkSkip; wkSkip = 0 } } else wkSkip = 0;
   deskVis.forEach((v, i) => {
     if (!v) return; const ds = deskSlots[i], here = ds.fl === curFloor; if (v.hold) v.av.g.scale.setScalar(.01); else if (v.pop < 1) { v.pop = Math.min(1, v.pop + dt * 3); v.av.g.scale.setScalar(Math.max(.01, easeOutBack(v.pop))) }
-    v.av.g.visible = v.sh.visible = here && !v.hold; const d = Math.hypot(P.x - ds.wx, P.z - ds.wz), near2 = here && d < 20;
+    v.av.g.visible = v.sh.visible = v.plate.visible = here && !v.hold; const d = Math.hypot(P.x - ds.wx, P.z - ds.wz), near2 = here && d < 20;
     if (here && run) {
       const av = v.av; av.look = d < 7 && Math.abs(P.y - ds.wy) < 3 ? lookAt(av, P.x, P.y + 2.3, P.z, 7) : null; v.hi = (v.hi || 0) - dt;
       if (d < 4.2 && v.hi <= 0 && av.look && !cine) { v.hi = rnd(25, 60); if (Math.random() < .7) setJob(av, 'wave', 1.7) }
       animAvatar(av, dt, 'sit', 0, 0);
     }
     if (v.aura) { v.aura.visible = here && !v.hold; v.aura.rotation.z += dt * .8; v.aura.material.opacity = .5 + Math.sin(clock * 3 + i) * .25 }
-    v.tag.visible = !v.hold && near2; if (v.mark) { v.mark.visible = !v.hold && near2; v.mark.position.y = ds.wy + 4.1 + Math.sin(clock * 4 + i) * .1 }
+    v.tag.visible = !v.hold && near2 && (d < 7.5 || curFloor > 0); if (v.mark) { v.mark.visible = !v.hold && near2; v.mark.position.y = ds.wy + 4.1 + Math.sin(clock * 4 + i) * .1 }
   });
 }
 // the whole team (or one sector) reacts: cheer, palm (bad news), stretch ...
@@ -1685,14 +1804,14 @@ function teamReact(job, sec, sector) { if (!ok3d) return; deskVis.forEach(v => {
 
 /* ---------- the new worker jumps out of the briefcase, says hello and runs to the desk ---------- */
 const runners = [];
-function jumpOut(r) {
+function jumpOut(r, av0) {
   const i = r.deskI, k = r.best.k, L = (x, z) => toW(myPlot, x, z), face0 = myPlot.rot ? Math.PI : 0;
-  if (!k || !ok3d) { releaseDesk(i); return } if (runners.length >= 4) { releaseDesk(i); return }
+  if (!k || !ok3d || runners.length >= 4) { if (av0) dropAvatar(av0); releaseDesk(i); return }
   const slot = i >= 0 && deskSlots[i] && !deskSlots[i].fl ? deskSlots[i] : null, up = !slot && floorsFor(st.ipo) > 0 && deskKeys().indexOf(k) >= LOBBY_DESKS, u = r.best.u;
   const sx = (slot ? (slot.x < 0 ? -1 : 1) : pick([-1, 1])) * rnd(1.5, 2), lz = TABLE_Z - 2.2, path = [];
   if (slot) { const ax = Math.abs(slot.x) > 5 ? Math.sign(slot.x) * 5 : 0, sd = Math.sign(ax - slot.x) || 1; path.push([ax, lz], [ax, slot.z - 1], [slot.x + sd * 1.25, slot.z - 1]) } else if (up) path.push([6, lz], [8.6, ELEV.z]);
-  const av = workerAvatar(k), [fx, fz] = L(0, TABLE_Z), [tx, tz] = L(sx, lz), sh = blobShadow(.8); av.g.position.set(fx, 1.7, fz); av.g.scale.setScalar(.3); av.g.rotation.y = face0; S.add(av.g); S.add(sh); const job = { av }; runners.push(job);
-  let ph = 0, t = 0, wp = 0, total = 0; const hello = u.t >= 4 ? 1.35 : u.t >= 2 ? .5 : .12, sp = 7.5 + Math.min(4, u.t * .4);
+  const av = av0 || workerAvatar(k), [fx, fz] = L(0, TABLE_Z), [tx, tz] = L(sx, lz), sh = blobShadow(.8); av.g.position.set(fx, 1.7, fz); av.g.scale.setScalar(.3); av.g.rotation.y = face0; S.add(av.g); S.add(sh); const job = { av }; runners.push(job);
+  let ph = 0, t = 0, wp = 0, total = 0; const hello = av0 ? .1 : u.t >= 4 ? 1.35 : u.t >= 2 ? .5 : .12, sp = 7.5 + Math.min(4, u.t * .4);
   const end = () => { S.remove(av.g); S.remove(sh); sh.geometry.dispose(); sh.material.dispose(); dropAvatar(av); const n = runners.indexOf(job); if (n >= 0) runners.splice(n, 1) };
   const seat = () => { const v = i >= 0 && deskVis[i]; if (v && v.hold) { if (v.k === k && ph === 4) { v.pop = 1; v.av.g.scale.setScalar(1); v.av.A.out.set(av.A.out); v.av.A.st = 'idle' } v.hold = false } end() };
   anim((tt, dt) => {
@@ -1747,6 +1866,17 @@ function buildPlayers() {
     const b = { av, sh, p, sg, i, x: p.cx + rnd(-3, 3), z: sg * 95, y: .3, vy: 0, path: [], at: 'home', wait: rnd(0, 4), sp: rnd(8, 10), jt: rnd(2, 6), chat: rnd(4, 18), gr: true }; if (i % 2) { b.at = 'plaza'; const q = pick(WALK_PTS); b.x = q[0]; b.z = q[1] } av.g.position.set(b.x, .3, b.z); PLY.push(b);
   });
 }
+/* crowns for the three richest bosses: gold, silver, bronze */
+const CROWN = []; let myPlace = 0;
+function crownMesh(i) {
+  if (!CROWN[i]) { const l = [new T.CylinderGeometry(.36, .32, .16, 20, 1, false).toNonIndexed()]; for (let k = 0; k < 5; k++) { const a = k / 5 * 6.283, c = new T.ConeGeometry(.12, .3, 8).toNonIndexed(), b = new T.SphereGeometry(.055, 8, 6).toNonIndexed(); c.translate(Math.sin(a) * .27, .2, Math.cos(a) * .27); b.translate(Math.sin(a) * .27, .37, Math.cos(a) * .27); l.push(c, b) } CROWN[i] = [mergeGeometries(l, false), mat([0xFFC928, 0xDCE6F0, 0xD98A4A][i], { metalness: .8, roughness: .25, emissive: [0x6A4400, 0x3A4654, 0x4A2408][i], emissiveIntensity: .5 })] }
+  const m = new T.Mesh(CROWN[i][0], CROWN[i][1]); m.position.y = 4.05; return m;
+}
+function updCrowns() {
+  const top = rankRows('rich').rows.slice(0, 3).map(r => r[0]), put = (av, n) => { if (!av) return; const i = top.indexOf(n); if (av.crownI === i) return; if (av.crown) av.g.remove(av.crown); av.crownI = i; av.crown = i >= 0 ? crownMesh(i) : null; if (av.crown) av.g.add(av.crown) };
+  PLY.forEach(b => put(b.av, b.p.owner)); put(pAv, 'You'); const me = top.indexOf('You') + 1;
+  if (me && (!myPlace || me < myPlace) && st.crown !== me) { toast('You are the number ' + me + ' boss on the server!', 'gold'); SFX.fan(); sparks(new T.Vector3(P.x, P.y + 3.6, P.z), new T.Color(['#FFC928', '#DCE6F0', '#D98A4A'][me - 1]), 40) } myPlace = st.crown = me;
+}
 function nextTrip(b) {
   const s = b.sg, cx = b.p.cx, q = () => rnd(-1.6, 1.6);
   if (b.at === 'home') { b.path = [[cx + q(), s * 95.5], [cx + q(), s * 84.4], [q(), s * 84.4], [q(), s * 60], [q(), s * 38], [q(), s * 25]]; const w = pick(WALK_PTS); b.path.push([w[0] + q(), w[1] + q()]); b.at = 'plaza' }
@@ -1800,12 +1930,12 @@ $('#emb').addEventListener('click', () => { SFX.click(); emoMenu() });
 
 /* ================= PLAYER, INPUT, CAMERA ================= */
 const P = { x: 0, y: .3, z: 0, vx: 0, vz: 0, vy: 0, ground: true, face: 0, coyote: 0, buf: 0, wasAir: false, stepT: 0 };
-let player = null, pAv = null, pTag = null, pShadow = null;
-let yaw = Math.PI, pitch = .3, dist = 9.5, camD = 9.5, shake = 0, lookY = 0;
+let pBag = null, player = null, pAv = null, pTag = null, pShadow = null;
+let yaw = Math.PI, pitch = .38, dist = 10.5, camD = 10.5, camUp = 0, shake = 0, lookY = 0;
 const camPos = new T.Vector3(), keys = {}; let joy = { x: 0, y: 0 }, near = null;
 function buildPlayer() {
-  pAv = makeAvatar({ shirt: '#0EA5E0', pants: '#2F5088', look: 'cap', fit: 'hoodie', hair: 'short', hairc: HAIRC[1], skin: '#E0AC69', capc: 0xFF4F8B, shoes: '#FFFFFF', sole: '#C3CDD8' }); player = pAv.g; S.add(player);
-  const pb = new T.Group(); part(.16, .42, .6, mat(0x7A4A2A, { roughness: .4 }), 0, -.5, 0, pb, { r: .05 }); [-.1, .1].forEach(z => part(.05, .12, .04, mat(0x4A2C18), 0, -.12, z, pb, { r: .01 })); part(.06, .05, .26, mat(0x4A2C18), 0, -.02, 0, pb, { r: .02 }); [-.18, .18].forEach(z => part(.17, .07, .07, mat(0xE8C04A), 0, -.16, z, pb, { r: .01 })); pAv.la.add(pb); pb.position.set(0, -.16, .02);
+  pAv = makeAvatar({ shirt: '#0EA5E0', pants: '#3A62A8', look: 'cap', fit: 'hoodie', hair: 'short', hairc: HAIRC[1], skin: '#E0AC69', capc: 0xFF4F8B, shoes: '#FFFFFF', sole: '#C3CDD8' }); player = pAv.g; S.add(player);
+  const pb = new T.Group(); part(.16, .42, .6, mat(0x7A4A2A, { roughness: .4 }), 0, -.5, 0, pb, { r: .05 }); [-.1, .1].forEach(z => part(.05, .12, .04, mat(0x4A2C18), 0, -.12, z, pb, { r: .01 })); part(.06, .05, .26, mat(0x4A2C18), 0, -.02, 0, pb, { r: .02 }); [-.18, .18].forEach(z => part(.17, .07, .07, mat(0xE8C04A), 0, -.16, z, pb, { r: .01 })); pAv.la.add(pb); pb.position.set(0, -.2, .02); pBag = pb;
   pShadow = blobShadow(.9); S.add(pShadow); updTag();
   const h = st.pos ? { x: st.pos[0], z: st.pos[2], face: 0 } : myHome(); P.x = h.x; P.z = h.z; P.y = st.pos ? st.pos[1] : .3; P.face = h.face; yaw = h.face + Math.PI;
   if (app.clientHeight > app.clientWidth) { dist = camD = 14; pitch = .4 }
@@ -1820,6 +1950,7 @@ function updAura() {
   auraM = new T.Group(); const r = new T.Mesh(new T.RingGeometry(.95, 1.35, 36), m); r.rotation.x = -Math.PI / 2; r.position.y = .06; auraM.add(r);
   const c = new T.Mesh(new T.CylinderGeometry(1.15, 1.15, 3.2, 28, 1, true), m.clone()); c.material.opacity = .12; c.position.y = 1.6; auraM.add(c); player.add(auraM);
 }
+const bagQ = new T.Quaternion(), bagT = new T.Quaternion(), bagY = new T.Vector3(0, 1, 0);
 function jump() { if (!cine) P.buf = .12 }
 function inputVec() {
   if (cine) return [0, 0];
@@ -1827,6 +1958,7 @@ function inputVec() {
   const l = Math.hypot(ix, iy); if (l > 1) { ix /= l; iy /= l } return [ix, iy]
 }
 function movePlayer(dt) {
+  if (cine && cine.hold) return; // a cutscene moves the player itself
   const [ix, iy] = inputVec(); const run = keys.shift ? 1.55 : 1, sp = 9 * run;
   const fx = -Math.sin(yaw), fz = -Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw);
   const tx = (fx * iy + rx * ix) * sp, tz = (fz * iy + rz * ix) * sp, has = Math.hypot(ix, iy) > .05;
@@ -1853,6 +1985,7 @@ function movePlayer(dt) {
   { let tr = P.face - f0; while (tr > Math.PI) tr -= Math.PI * 2; while (tr < -Math.PI) tr += Math.PI * 2; pAv.turn = tr / Math.max(dt, .001) } pAv.look = near && spd < 1 ? lookAt(pAv, near.x, P.y + 1.8, near.z, 6) : null;
   if (pAv.A.act && pAv.A.act.emote && (spd > 1 || !P.ground)) stopAct(pAv);
   animAvatar(pAv, dt, !P.ground ? 'air' : spd > .5 ? 'walk' : 'idle', spd, P.vy);
+  if (pBag) { pBag.parent.getWorldQuaternion(bagQ).invert(); bagT.setFromAxisAngle(bagY, P.face); bagQ.multiply(bagT); pBag.quaternion.slerp(bagQ, 1 - Math.exp(-dt * 16)) } // the briefcase always hangs down
   if (P.ground && spd > 6) { P.stepT -= dt * spd; if (P.stepT < 0) { P.stepT = 5.5; dust(P.x - P.vx * .03, gnd, P.z - P.vz * .03, 1) } }
   near = null; let nd = 1e9; INTER.forEach(it => { if (!it.allFl && curFloor) return; const d = Math.hypot(P.x - it.x, P.z - it.z); if (d < it.r && d < nd) { nd = d; near = it } });
   const pr = $('#prompt'); if (near) { pr.hidden = false; $('#pt').textContent = near.label } else pr.hidden = true;
@@ -1872,9 +2005,10 @@ function updCam(dt) {
   const sy = Math.max(0, P.y - 1); sun.target.position.set(P.x, sy, P.z); sun.position.set(P.x + sunOff.x, sy + sunOff.y, P.z + sunOff.z); fill.target.position.set(P.x, sy, P.z); fill.position.set(P.x - sunOff.x, sy + 30, P.z - sunOff.z);
   if (auraM) { auraM.rotation.y += dt * 1.2; auraM.children[0].material.opacity = .55 + Math.sin(clock * 3) * .2 }
   if (player) player.visible = !!cine || camD > 1.9; // no view from inside the head
-  if (cine) { if (cine.cut) { cam.position.copy(cine.cp); cine.cut = false } else cam.position.addScaledVector(cine.lp.clone().sub(cam.position).normalize(), cine.drift * dt); if (shake > 0) { shake = Math.max(0, shake - dt); cam.position.y += (Math.random() - .5) * shake } cam.lookAt(cine.lp); return }
+  if (cine) { if (cine.hold) return; if (cine.cut) { cam.position.copy(cine.cp); cine.cut = false } else cam.position.addScaledVector(cine.lp.clone().sub(cam.position).normalize(), cine.drift * dt); if (shake > 0) { shake = Math.max(0, shake - dt); cam.position.y += (Math.random() - .5) * shake } cam.lookAt(cine.lp); return }
   const hx = P.x, hy = P.y + 2.4, hz = P.z;
-  const pt = curFloor ? Math.max(pitch, .62) : pitch, cp = Math.cos(pt); let cx, cy, cz;
+  const open = curFloor ? 1 : camFree(yaw, pitch); let up = open < .62 ? Math.min(.6, (.62 - open) * 1.3) : 0; if (up && camFree(yaw, Math.min(1.25, pitch + up)) <= open) up = 0; camUp = lerp(camUp, up, 1 - Math.exp(-dt * 4)); // a wall close behind: look down from higher up instead of into the back of the head
+  const pt = curFloor ? Math.max(pitch, .62) : Math.min(1.25, pitch + camUp), cp = Math.cos(pt); let cx, cy, cz;
   const tmin = camFree(yaw, pt);
   const want = tmin < 1 ? Math.max(.02, tmin - .05) : 1, target = dist * want;
   camD = target < camD ? target : lerp(camD, target, 1 - Math.exp(-dt * 6));
@@ -1934,6 +2068,10 @@ const SFX = {
   ding: () => { tone(1318, .5, 'sine', .1); tone(1046, .7, 'sine', .09, .16) }, bell: () => [523, 1046, 1568, 2093].forEach((f, i) => tone(f, 2.2 - i * .3, 'sine', .13 / (i + 1))),
   clover: j => { j = j || 0; tone(1200 + j * 200, .15, 'sine', .09); tone(1600 + j * 300, .3 + j * .15, 'sine', .09, .12); if (j) tone(2400 + j * 300, .4 + j * .2, 'sine', .06, .26) },
   jump: () => tone(300, .12, 'sine', .05, 0, 620), land: () => tone(140, .08, 'triangle', .06), no: () => tone(180, .15, 'square', .04), news: () => { tone(880, .12, 'triangle', .07); tone(660, .18, 'triangle', .07, .12); tone(990, .25, 'triangle', .07, .26) }, whoosh: () => tone(900, .3, 'sine', .05, 0, 200),
+  step: k => { const f = 330 * Math.pow(2, k / 5); tone(f, .16, 'triangle', .11); tone(f * 2, .1, 'square', .025); noise(.05, 1800, .1) }, rattle: () => { for (let i = 0; i < 5; i++) noise(.04, 900 + i * 120, .16, 'bandpass', i * .07) }, riser: () => { noise(.62, 1400, .12); tone(180, .62, 'sawtooth', .035, 0, 720) },
+  dark: () => { tone(420, .55, 'sawtooth', .07, 0, 32); tone(120, .5, 'sine', .2, 0, 30); noise(.3, 500, .16, 'lowpass') }, heart: i => { tone(62 + i * 5, .2, 'sine', .42, 0, 34); tone(54 + i * 5, .26, 'sine', .34, .15, 30); noise(.09, 260, .2, 'lowpass'); tone(660 + i * 130, .5, 'triangle', .03 + i * .008) },
+  quake: () => { for (let i = 0; i < 9; i++) noise(.12, 240 + i * 40, .16 + i * .02, 'lowpass', i * .085); tone(70, .8, 'sawtooth', .07, 0, 300); tone(240, .8, 'triangle', .05, 0, 1500); noise(.8, 2200, .1) }, boom: () => { tone(110, .9, 'sine', .5, 0, 26); noise(.7, 420, .42, 'lowpass'); noise(.35, 3000, .14, 'highpass') },
+  burst: t => { noise(.45, t >= 5 ? 700 : 1600, .3, 'lowpass'); tone(90, .35, 'sine', .22, 0, 40); [1, 1.25, 1.5, 2].slice(0, t >= 5 ? 4 : t >= 3 ? 3 : 2).forEach((m, i) => tone(523 * m, .5 + t * .06, 'triangle', .08, i * .03)) },
   crack: () => { noise(.25, 2400, .3); tone(220, .2, 'square', .05, 0, 80) }, build: () => { for (let i = 0; i < 8; i++) { noise(.05, 3000, .18, 'bandpass', i * .22); tone(300, .05, 'square', .03, i * .22) } },
   train: () => { noise(1.6, 300, .25, 'lowpass'); for (let i = 0; i < 6; i++) noise(.08, 1200, .12, 'bandpass', .15 + i * .22); tone(660, .5, 'sine', .05, 1.2); tone(550, .6, 'sine', .05, 1.45) },
   loot: r => { const f = [880, 990, 1175, 1400][r]; tone(f, .12, 'triangle', .08); tone(f * 1.25, .2, 'triangle', .08, .1); if (r >= 2) tone(f * 1.5, .35, 'sine', .07, .2); if (r >= 3) [1, 1.25, 1.5, 2].forEach((m, i) => tone(f * m, .3, 'sine', .05, .35 + i * .08)) },
@@ -1970,8 +2108,9 @@ const easeOutBack = x => 1 + 2.7 * Math.pow(x - 1, 3) + 1.7 * Math.pow(x - 1, 2)
 const easeOutBounce = x => { const n = 7.5625, d = 2.75; if (x < 1 / d) return n * x * x; if (x < 2 / d) return n * (x -= 1.5 / d) * x + .75; if (x < 2.5 / d) return n * (x -= 2.25 / d) * x + .9375; return n * (x -= 2.625 / d) * x + .984375 };
 function popAt(x, y, z, col, txt, w) { const s = tagSprite(txt, col, w || 2.2); s.position.set(x, y, z); S.add(s); anim(tt => { s.position.y = y + tt * 1.1; s.material.opacity = Math.max(0, 1 - tt / 1.8); if (tt > 1.8) { S.remove(s); s.material.map.dispose(); s.material.dispose(); return false } }) }
 function dust(x, y, z, n) {
-  for (let i = 0; i < n; i++) { const s = sprite(TX.puff, .6, .6, { opacity: .7 }); const a = Math.random() * 6.28, v = n > 1 ? 2.5 : .6; s.position.set(x, y + .2, z); S.add(s); const vx = Math.cos(a) * v, vz = Math.sin(a) * v;
-    anim((tt, dt) => { s.position.x += vx * dt; s.position.z += vz * dt; s.position.y += dt * .6; const k = .6 + tt * 1.6; s.scale.set(k, k, 1); s.material.opacity = Math.max(0, .7 - tt * 1.2); if (tt > .6) { S.remove(s); s.material.dispose(); return false } }) }
+  const one = n === 1, k = one ? 2 : n;
+  for (let i = 0; i < k; i++) { const s = sprite(TX.puff, .2, .2, { opacity: .5, color: 0xE9DDC8 }), a = Math.random() * 6.28, v = one ? .5 : rnd(1.4, 2.6), big = one ? rnd(.22, .32) : rnd(.4, .65), life = one ? .4 : .55; s.position.set(x + rnd(-.12, .12), y + .1, z + rnd(-.12, .12)); S.add(s); const vx = Math.cos(a) * v, vz = Math.sin(a) * v;
+    anim((tt, dt) => { const q = Math.min(1, tt / life), slow = Math.exp(-tt * 5); s.position.x += vx * dt * slow; s.position.z += vz * dt * slow; s.position.y += dt * .5; const w = big * (.4 + .9 * Math.sqrt(q)); s.scale.set(w, w, 1); s.material.opacity = .5 * (1 - q) * (1 - q); if (q >= 1) { S.remove(s); s.material.dispose(); return false } }) }
 }
 let coinT = 0;
 function coinPop(x, z) { const s = sprite(TX.coin, .55, .55); s.position.set(x, 3.0, z); S.add(s); anim(tt => { s.position.y = 3 + tt * .9; s.material.opacity = Math.max(0, 1 - tt / 1.2); if (tt > 1.2) { S.remove(s); s.material.dispose(); return false } }) }
@@ -2046,52 +2185,17 @@ function hideLoot() { document.querySelectorAll('#fxl .loot, #fxl .fly.item').fo
 const revQ = [];
 function queueReveal(r) { if (busy || cine) { revQ.push(r); if (revQ.length > 6) { let wi = 0; revQ.forEach((x, i) => { if (x.best.u.t < revQ[wi].best.u.t) wi = i }); releaseDesk(revQ.splice(wi, 1)[0].deskI) } return } reveal(r) }
 function nextReveal() { busy = false; if (revQ.length && !cine) reveal(revQ.shift()) }
+// the small version next to the table, for the team's own deals: the case opens and a short chart climbs to the rarity
 function reveal(r) {
-  const { u, m, isNew } = r.best, TT = TIERS[u.t], L = TT.l; SFX.pling(u.t);
-  if (!ok3d) { showCard(u, m, isNew); releaseDesk(r.deskI); return }
-  busy = true; const col = new T.Color(TT.c); if (u.t >= 7) showBan(u);
-  const vault = u.t === 7, box = vault ? vaultG : brief; if (vault) { brief.visible = false; vaultG.visible = true; vaultDoor.rotation.y = 0 }
-  const drop = .32; box.position.y = 3.4; anim(tt => { const p = Math.min(1, tt / drop); box.position.y = 1.39 + (1 - easeOutBounce(p)) * 2; if (p >= 1) { SFX.drop(); return false } });
-  chartIn(); if (r.all.length > 1) miniCases(r.all.filter(e => e !== r.best));
-  const H = TT.h, n = Math.max(4, Math.round(Math.min(H, 10) * 1.6)), pts = [];
-  for (let i = 0; i <= n; i++) { const p = i / n, y = 1.75 + p * H, zz = Math.min(1, (p * H) / 3) * 2.6, x = (i > 0 && i < n) ? (i % 2 ? .32 : -.18) : 0; const [wx, wz] = toW(myPlot, x, TABLE_Z + zz); pts.push(new T.Vector3(wx, y, wz)) }
-  const path = new T.CurvePath(); for (let i = 0; i < n; i++) path.add(new T.LineCurve3(pts[i], pts[i + 1]));
-  const segs = n * 10, rad = 8, geo = new T.TubeGeometry(path, segs, H > 10 ? .24 : .13, rad, false), mt = new T.MeshBasicMaterial({ color: col, transparent: true, toneMapped: false });
-  mt.color.multiplyScalar(L >= 1 ? 1.6 : 1.1);
-  const tube = new T.Mesh(geo, mt); S.add(tube); geo.setDrawRange(0, 0);
-  const head = new T.Mesh(new T.ConeGeometry(H > 10 ? .6 : .32, H > 10 ? 1.4 : .62, 12), mt); S.add(head);
-  const dur = [.3, .7, 1.15, 2.1, 2.4][L], hold = [.4, .8, 1.2, 1.8, 2.2][L], t0 = drop + .14; let fired = false, broke = false; const up = new T.Vector3(0, 1, 0);
-  anim(tt => { if (tt < drop) return; const q = easeOutBack(Math.min(1, (tt - drop) / .2)); if (vault) vaultDoor.rotation.y = -1.9 * q; else lid.rotation.x = -1.9 * q; if (tt - drop < .02) SFX.deal(); return tt < drop + .2 });
-  anim(tt => {
-    if (tt < t0) return; const p = Math.min(1, (tt - t0) / dur), e = 1 - Math.pow(1 - p, 2);
-    geo.setDrawRange(0, Math.floor(e * segs) * rad * 6);
-    const tip = path.getPointAt(Math.max(.001, e)), tan = path.getTangentAt(Math.max(.001, e)); head.position.copy(tip); head.quaternion.setFromUnitVectors(up, tan.normalize());
-    if (!broke && tip.y > CHART_TOP) { broke = true; chartBreak(tip, col) }
-    if (L >= 3) lookY = Math.min(tip.y - P.y - 2.4, u.t === 9 ? 22 : 15) * .45;
-    if (p >= 1 && !fired) {
-      fired = true; showCard(u, m, isNew); burst(tip, L, col); if (L >= 2) { shake = .45; sparks(tip, col, 24) } if (u.t >= 7) SFX.fan(); jumpOut(r); if (r.item) itemGot(r.item, true)
-      if (u.t === 8) divineFx(); if (u.t === 9) cosmicFx(tip); if (u.t === 10) app.classList.add('timestop'); if (u.t === 11) { app.classList.add('glitch'); SFX.glitch(); updStatue() }
-    }
-    if (tt > t0 + dur + hold) {
-      const q = Math.min(1, (tt - t0 - dur - hold) / .35); mt.opacity = 1 - q;
-      if (q >= 1) { S.remove(tube); S.remove(head); geo.dispose(); head.geometry.dispose(); mt.dispose(); lid.rotation.x = 0; lookY = 0; if (vault) { vaultG.visible = false; brief.visible = true } chartOut(); app.classList.remove('timestop', 'glitch'); nextReveal(); return false }
-    }
-  });
-}
-function miniCases(list) {
-  const n = list.length, bm = mat(CASES[caseIdx()].col, { metalness: CASES[caseIdx()].met, roughness: .35 });
-  list.forEach((e, i) => {
-    const g = new T.Group(); g.position.set((i - (n - 1) / 2) * .9, 3, TABLE_Z + 2.2); myPlot.g.add(g);
-    part(.6, .16, .4, bm, 0, 0, 0, g, { r: .04 }); const ld = new T.Group(); ld.position.set(0, .16, -.2); g.add(ld); part(.6, .05, .4, bm, 0, 0, .2, ld, { r: .03 });
-    const TT = TIERS[e.u.t], h = Math.min(TT.h, 3.2) * .8, col = new T.Color(TT.c), mt = new T.MeshBasicMaterial({ color: col.clone().multiplyScalar(1.3), transparent: true, toneMapped: false });
-    const bar = new T.Mesh(new T.CylinderGeometry(.06, .06, 1, 8), mt); bar.scale.y = .001; g.add(bar); const tip = new T.Mesh(new T.ConeGeometry(.14, .3, 10), mt); tip.visible = false; g.add(tip);
-    const dl = .1 + i * .03;
-    anim(tt => {
-      const p = clamp((tt - dl) / .3, 0, 1); g.position.y = .26 + (1 - easeOutBounce(p)) * 2.5; ld.rotation.x = -1.9 * easeOutBack(clamp((tt - dl - .32) / .2, 0, 1));
-      const w = clamp((tt - dl - .45) / .45, 0, 1), e2 = 1 - Math.pow(1 - w, 2); bar.scale.y = Math.max(.001, h * e2); bar.position.y = .2 + h * e2 / 2; tip.visible = w > 0; tip.position.y = .32 + h * e2;
-      if (w >= 1 && !g.userData.b) { g.userData.b = 1; if (e.u.t >= 4) sparks(tip.getWorldPosition(new T.Vector3()), col, 10) }
-      if (tt > dl + 1.7) { const f = clamp((tt - dl - 1.7) / .3, 0, 1); mt.opacity = 1 - f; g.scale.setScalar(Math.max(.01, 1 - f)); if (f >= 1) { myPlot.g.remove(g); bar.geometry.dispose(); tip.geometry.dispose(); mt.dispose(); return false } }
-    });
+  const { u, m, isNew } = r.best, t = u.t, col = new T.Color(TIERS[t].c); if (!ok3d) { showCard(u, m, isNew); releaseDesk(r.deskI); return }
+  busy = true; const vault = t === 7, box = vault ? vaultG : brief; if (vault) { brief.visible = false; vaultG.visible = true; vaultDoor.rotation.y = 0 }
+  const [cx, cz] = toW(myPlot, 0, TABLE_Z - .9), sg = myPlot.rot ? -1 : 1, can = []; let k = 0, fired = false; const t0 = .42, stp = .11, end = t0 + t * stp;
+  anim((tt, dt) => {
+    const p = Math.min(1, tt / .28); box.position.y = 1.39 + (1 - easeOutBounce(p)) * 1.6; const q = clamp((tt - .3) / .2, 0, 1), o = easeOutBack(q); if (tt < end + 1.6) { if (vault) vaultDoor.rotation.y = -1.9 * o * (q > 0 ? 1 : 0); else lid.rotation.x = -1.9 * o * (q > 0 ? 1 : 0) }
+    while (k < t && tt > t0 + k * stp) { const c = new T.Color(k + 1 === 7 ? '#FFD24A' : TIERS[k + 1].c).multiplyScalar(1.2), mt = new T.MeshBasicMaterial({ color: c, transparent: true, toneMapped: false }), g = new T.Group(), b = new T.Mesh(rbox(.34, .6, .24, .04), mt), w = new T.Mesh(new T.BoxGeometry(.05, .95, .05), mt); g.add(b, w); g.position.set(cx + sg * (k - (t - 1) / 2) * .44, 2.1 + k * .3, cz); S.add(g); can.push({ g, mt, t: 0 }); SFX.step(k + 1); k++ }
+    can.forEach(c => { c.t += dt * 7; c.g.scale.setScalar(c.t < 1 ? Math.max(.01, easeOutBack(c.t)) : 1) });
+    if (tt > end + .12 && !fired) { fired = true; showCard(u, m, isNew); SFX.pling(t); const [x, z] = toW(myPlot, 0, TABLE_Z); burst(new T.Vector3(x, 2.1, z), TIERS[t].l, col); if (r.item) itemGot(r.item, true); jumpOut(r); pullAfter(u) }
+    if (tt > end + 1.5) { const f = clamp((tt - end - 1.5) / .3, 0, 1); can.forEach(c => { c.mt.opacity = 1 - f }); lid.rotation.x = -1.9 * (1 - f); if (f >= 1) { can.forEach(c => { S.remove(c.g); c.g.children[1].geometry.dispose(); c.mt.dispose() }); lid.rotation.x = 0; if (vault) { vaultG.visible = false; brief.visible = true } nextReveal(); return false } }
   });
 }
 function divineFx() {
@@ -2148,18 +2252,323 @@ function applySky() {
   const U = skyMat.uniforms; U.top.value.copy(top); U.mid.value.copy(mid); U.bot.value.copy(bot); U.haze.value.copy(haze); U.glow.value = fxMode === 'space' ? 0 : lerp(.12, 1, d);
   U.sunDir.value.copy(sunOff).normalize(); U.sunCol.value.copy(CC('#9FB6FF', low > .5 ? '#FFD9A8' : '#FFF1D6', d));
   S.fog.color.copy(mid.clone().lerp(haze, .35)); S.fog.near = fxMode === 'space' ? 200 : 70;
-  hemi.intensity = lerp(.85, 1.05, d) * (fxMode === 'space' ? .6 : 1); hemi.color.copy(CC('#6C80C0', fxMode === 'gold' ? '#FFE6A0' : '#CFE7FF', d)); hemi.groundColor.copy(CC('#2A2A3A', '#8A7356', d));
-  sun.intensity = lerp(1.15, 3.9 - low * .5, d); sun.color.copy(CC('#9FB6FF', '#FFEBD0', d).lerp(new T.Color('#FFB36B'), low * .35 * d));
+  hemi.intensity = lerp(.95, 1.95, d) * (fxMode === 'space' ? .6 : 1); hemi.color.copy(CC('#6C80C0', fxMode === 'gold' ? '#FFE6A0' : '#CFE7FF', d)); hemi.groundColor.copy(CC('#2A2A3A', '#B9A68C', d));
+  sun.intensity = lerp(1.15, 3.1 - low * .3, d); sun.color.copy(CC('#9FB6FF', '#FFEBD0', d).lerp(new T.Color('#FFB36B'), low * .35 * d));
   fill.intensity = lerp(.25, .45, d);
   if (officeLight) officeLight.intensity = lerp(40, 24, d);
   const nt = 1 - d; if (poolMat) { poolMat.opacity = nt * .5; spillMat.opacity = nt * .45; haloMat.opacity = nt * .75; starMat.opacity = nt; headMat && (headMat.opacity = nt * .4); if (shopWinMat) shopWinMat.emissiveIntensity = nt * 1.1; moon.material.opacity = clamp(nt * 1.4 - .2, 0, 1); moon.position.copy(sunOff).normalize().multiplyScalar(-640); moon.position.y = Math.abs(moon.position.y) + 120 }
   envMats.forEach(m => m.envMapIntensity = lerp(.12, .9, d));
   emis.forEach(m => m.emissiveIntensity = (1 - d) * 1.15); lampMats.forEach(m => m.emissiveIntensity = (1 - d) * 3); neonMats.forEach(m => m.emissiveIntensity = lerp(1.6, .7, d));
   if (bloom) { bloom.strength = lerp(.5, .3, d); bloom.threshold = .92 }
-  if (grade) { const G = grade.uniforms; G.sat.value = lerp(1.05, 1.16, d); G.con.value = lerp(1.1, 1.07, d); G.tint.value.set(lerp(.93, 1.02, d), lerp(.97, 1, d), lerp(1.08, .97, d)); if (fxMode === 'gold') G.tint.value.set(1.08, 1.02, .88) }
+  if (grade) { const G = grade.uniforms; G.sat.value = lerp(1.05, 1.1, d); G.con.value = lerp(1.08, 1.0, d); G.tint.value.set(lerp(.93, 1.01, d), lerp(.97, 1, d), lerp(1.08, .985, d)); if (fxMode === 'gold') G.tint.value.set(1.08, 1.02, .88) }
   R.toneMappingExposure = lerp(1.2, 1.12, d);
 }
 function hugoSays(t) { if (!hugoAv) return; playAct(hugoAv, 'wave'); hugoAv.mood = 'wow'; hugoAv.moodT = 1.5; if (t && st.tut >= TDONE) hugoPop(t, 6) }
+
+/* ================= THE PULL: a new worker on a stage of its own =================
+   1. the briefcase falls in and rattles  2. a stock chart climbs candle by candle, every candle is one rarity higher and recolours the stage
+   3. rare workers show as a dark shape first  4. light, the worker lands, name and income  5. the worker runs to the office.
+   Mythic and rarer: after Legendary the lights go out. In the dark the case beats like a heart and tears open, then silence, then the hit.
+   It is drawn over the world with its own camera, so walls never hide it and it works on every floor. */
+const PU = { on: false, solid: false, ph: '', t: 0, alpha: 0, q: [], last: -99 };
+let RS = null, RC = null, pullPass = null, worldPass = null; const view = { scene: null, cam: null };
+// stage colours per rarity: middle, edge, rays
+const PCOL = [['#2A4A78', '#0A1530', '#6FA8E8'], ['#5F7288', '#141C2B', '#DCE8F5'], ['#1F8A45', '#052015', '#8CFFAA'], ['#1C66D8', '#04123A', '#8CC8FF'], ['#7A2BD8', '#17053C', '#D9A6FF'], ['#E08A00', '#3A1400', '#FFE27A'], ['#E0214F', '#38000F', '#FF9FB6'], ['#3A3F55', '#050609', '#FFD24A'], ['#FFC21A', '#7A3E00', '#FFFFFF'], ['#3A1FC0', '#03020F', '#B7A6FF'], ['#8FA3C0', '#1B2230', '#FFFFFF'], ['#FF2BD6', '#12002B', '#22D3FF']].map(a => a.map(c => new T.Color(c)));
+const PV = { a: new T.Color(), b: new T.Color(), r: new T.Color() };
+class OverPass { constructor() { this.enabled = false; this.needsSwap = false; this.clear = false; this.renderToScreen = false } setSize() { } dispose() { } render(r, wb, rb) { const ac = r.autoClear; r.autoClear = false; r.setRenderTarget(this.renderToScreen ? null : rb); if (this.clear) r.clear(); else r.clearDepth(); r.render(RS, RC); r.autoClear = ac } }
+function drawFrame() {
+  const s = view.scene || S, c = view.cam || cam, a = app.clientWidth / Math.max(1, app.clientHeight); if (c.aspect !== a) { c.aspect = a; c.updateProjectionMatrix() }
+  if (PU.on && RC.aspect !== a) { RC.aspect = a; RC.updateProjectionMatrix() }
+  if (composer) { worldPass.scene = s; worldPass.camera = c; worldPass.enabled = !(PU.on && PU.solid); pullPass.enabled = PU.on; pullPass.clear = PU.solid; composer.render(); return }
+  if (!(PU.on && PU.solid)) R.render(s, c); if (PU.on) { R.autoClear = false; if (PU.solid) R.clear(); else R.clearDepth(); R.render(RS, RC); R.autoClear = true }
+}
+const PB = {}; // parts of the stage
+function buildPull() {
+  RS = new T.Scene(); RC = new T.PerspectiveCamera(34, 1, .1, 200);
+  PB.hemi = new T.HemisphereLight(0xEAF4FF, 0x8A7A90, 1.9); RS.add(PB.hemi); const k = PB.key = new T.DirectionalLight(0xFFF0DC, 2.6); k.position.set(4, 7, 9); RS.add(k); PB.rim = new T.DirectionalLight(0xFFFFFF, 3); PB.rim.position.set(-5, 6, -7); RS.add(PB.rim);
+  PB.bg = new T.ShaderMaterial({
+    uniforms: { a: { value: new T.Color() }, b: { value: new T.Color() }, ray: { value: new T.Color() }, t: { value: 0 }, al: { value: 0 }, rays: { value: 0 }, asp: { value: 1 }, cy: { value: .1 }, fl: { value: 0 }, dk: { value: 0 }, hit: { value: 0 } }, transparent: true, depthWrite: false,
+    vertexShader: 'varying vec2 v;void main(){v=position.xy;gl_Position=vec4(position.xy,.9999,1.);}',
+    fragmentShader: `uniform vec3 a,b,ray;uniform float t,al,rays,asp,cy,fl,dk,hit;varying vec2 v;
+void main(){vec2 p=v-vec2(0.,cy);p.x*=asp;float r=length(p),an=atan(p.y,p.x);
+float s=smoothstep(-.1,.1,sin(an*10.+t*.4)),s2=smoothstep(.1,.5,sin(an*6.-t*.27+1.3));
+vec3 c=mix(a,b,smoothstep(0.,1.45,r));c+=ray*(s*.16+s2*.1)*rays*(1.-smoothstep(.25,1.7,r));c+=ray*exp(-r*r*5.)*.35*rays;
+vec2 g=abs(fract(vec2(p.x*2.6+t*.12,p.y*2.6))-.5);c+=ray*smoothstep(.478,.5,max(g.x,g.y))*.05*(1.-rays*.7);
+c*=1.-dk;c+=ray*(exp(-r*r*5.)*.55+exp(-r*r*40.)*.5)*hit*dk;c=mix(c,ray*1.6+.4,fl);gl_FragColor=vec4(c,max(al,fl*al));
+#include <tonemapping_fragment>
+#include <colorspace_fragment>
+}` });
+  const q = new T.Mesh(new T.PlaneGeometry(2, 2), PB.bg); q.frustumCulled = false; q.renderOrder = -10; RS.add(q);
+  // round stage with a glowing rim
+  const dark = mat(0x1B2740, { roughness: .35, metalness: .35 }), dk2 = mat(0x26365A, { roughness: .4, metalness: .35 }); PB.rm = new T.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
+  const st1 = mesh(geoCyl(2.5, 2.62, .3, 48), dk2, 0, -.15, 0, RS, { noCast: true }), st2 = mesh(geoCyl(3.5, 3.7, .34, 48), dark, 0, -.47, 0, RS, { noCast: true }); PB.stage = [st1, st2];
+  [[2.52, -.03], [3.54, -.33]].forEach(([r, y]) => { const t = new T.Mesh(new T.TorusGeometry(r, .045, 6, 64), PB.rm); t.rotation.x = Math.PI / 2; t.position.y = y; RS.add(t); PB.stage.push(t) });
+  PB.shade = blobShadow(1.1); PB.shade.position.y = .02; RS.add(PB.shade);
+  // expanding ring and light cone
+  PB.ring = new T.Mesh(new T.RingGeometry(.82, 1, 48), new T.MeshBasicMaterial({ transparent: true, depthWrite: false, toneMapped: false, blending: T.AdditiveBlending, side: T.DoubleSide })); PB.ring.rotation.x = -Math.PI / 2; PB.ring.position.y = .06; RS.add(PB.ring);
+  const sp = TX.spill.clone(); sp.wrapS = sp.wrapT = T.ClampToEdgeWrapping; sp.needsUpdate = true;
+  PB.cone = new T.Mesh(new T.CylinderGeometry(1.9, .75, 5, 28, 1, true), new T.MeshBasicMaterial({ map: sp, transparent: true, depthWrite: false, toneMapped: false, blending: T.AdditiveBlending, side: T.DoubleSide })); PB.cone.position.set(0, 2.9, 0); PB.cone.scale.y = 1; RS.add(PB.cone);
+  PB.halo = sprite(TX.glow, 7, 7, { blending: T.AdditiveBlending, toneMapped: false }); PB.halo.position.set(0, 1.7, -1.6); RS.add(PB.halo);
+  // confetti and coins, one draw call each
+  const im = (g, m, n) => { const x = new T.InstancedMesh(g, m, n); x.frustumCulled = false; x.instanceMatrix.setUsage(T.DynamicDrawUsage); x.visible = false; RS.add(x); x.P = Array.from({ length: n }, () => ({ p: new T.Vector3(), v: new T.Vector3(), r: new T.Euler(), w: new T.Vector3(), s: 1 })); for (let i = 0; i < n; i++) x.setColorAt(i, new T.Color('#fff')); return x };
+  PB.conf = im(new T.PlaneGeometry(.17, .11), new T.MeshBasicMaterial({ side: T.DoubleSide, toneMapped: false }), 110); PB.coin = im(geoCyl(.16, .16, .05, 14), mat(0xFFC928, { metalness: .9, roughness: .25 }), 26);
+  PB.stars = new T.Points(new T.BufferGeometry().setAttribute('position', new T.BufferAttribute(new Float32Array(Array.from({ length: 900 }, (_, i) => i % 3 === 2 ? rnd(-30, -12) : rnd(-26, 26))), 3)), new T.PointsMaterial({ color: 0xffffff, size: .13, toneMapped: false })); PB.stars.visible = false; RS.add(PB.stars);
+  PB.moon = new T.Mesh(new T.SphereGeometry(5, 28, 18), new T.MeshBasicMaterial({ map: TX.moon })); PB.moon.visible = false; RS.add(PB.moon);
+  PB.beams = new T.Group(); for (let i = 0; i < 7; i++) { const b = new T.Mesh(new T.CylinderGeometry(.25, .9, 16, 12, 1, true), new T.MeshBasicMaterial({ color: 0xFFE9A0, transparent: true, opacity: .2, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false, side: T.DoubleSide })); b.position.set((i - 3) * 1.9, 6, -4 - (i % 2)); b.rotation.z = (i - 3) * -.12; PB.beams.add(b) } PB.beams.visible = false; RS.add(PB.beams);
+  PB.sil = new T.MeshBasicMaterial({ color: 0x060914 });
+  // blades of light that break out of the case in the dark: bright at the case, black at the far end
+  const sg = new T.BufferGeometry(); sg.setAttribute('position', new T.BufferAttribute(new Float32Array([-.03, 0, 0, .03, 0, 0, .3, 11, 0, -.03, 0, 0, .3, 11, 0, -.3, 11, 0]), 3)); sg.setAttribute('color', new T.BufferAttribute(new Float32Array([1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0]), 3));
+  PB.sm = new T.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, toneMapped: false, blending: T.AdditiveBlending, side: T.DoubleSide }); PB.shards = new T.Group(); PB.shards.position.set(0, .6, -.95); for (let i = 0; i < 16; i++) { const m = new T.Mesh(sg, PB.sm); m.rotation.z = i * 2.399 + rnd(-.2, .2); m.userData.w = rnd(.6, 1.5); PB.shards.add(m) } PB.shards.visible = false; RS.add(PB.shards); PB.shards.children.forEach(m => { m.renderOrder = 4 }); PB.ring.renderOrder = PB.halo.renderOrder = 4;
+  // the darkness itself: a black sheet over stage, case and chart. Light (blades, ring, glow, the slit of the case) is drawn after it
+  PB.veil = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({ uniforms: { o: { value: 0 } }, transparent: true, depthTest: false, depthWrite: false, vertexShader: 'void main(){gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: 'uniform float o;void main(){gl_FragColor=vec4(0.,0.,0.,o);}' })); PB.veil.frustumCulled = false; PB.veil.renderOrder = 3; PB.veil.visible = false; RS.add(PB.veil);
+  buildCase();
+}
+// the briefcase, seen from close up: it changes with your IPO level
+function buildCase() {
+  const ci = caseIdx(); if (PB.case && PB.caseI === ci) return; if (PB.case) RS.remove(PB.case); PB.caseI = ci; const C = CASES[ci], g = new T.Group(), m = mat(C.col, { metalness: C.met * .8, roughness: C.met ? .3 : .5 }), ed = mat([0x5A3218, 0x8F9AA8, 0xB07A00, 0x4FC3E8, 0xFFC928][ci], { metalness: ci ? .8 : .1, roughness: .35 }), gold = mat(0xFFC928, { metalness: .9, roughness: .25 });
+  const half = (p, up) => { part(2.5, .46, 1.7, m, 0, 0, 0, p, { r: .12 }); [-1, 1].forEach(k => { part(.16, .5, 1.74, ed, k * 1.02, -.02, 0, p, { r: .05 }); [-1, 1].forEach(q => part(.34, .3, .34, gold, k * 1.13, up ? .2 : -.02, q * .73, p, { r: .08 })) }) };
+  const base = new T.Group(); g.add(base); half(base); PB.lid = new T.Group(); PB.lid.position.set(0, .46, -.85); g.add(PB.lid); const top = new T.Group(); top.position.z = .85; PB.lid.add(top); half(top, true);
+  [-.62, .62].forEach(x => { part(.3, .26, .1, gold, x, .3, .87, g, { r: .03 }) }); part(.9, .1, .1, ed, 0, .3, 1.1, g, { r: .04 }); [-.42, .42].forEach(x => part(.1, .1, .28, ed, x, .3, .98, g, { r: .03 }));
+  // money inside and the glow that leaks out
+  for (let i = 0; i < 6; i++) part(.62, .12, .5, mat(i % 2 ? 0x6FCB5A : 0x5AB548, { roughness: .8 }), -.72 + (i % 3) * .72, .42, i < 3 ? -.35 : .3, g, { r: .02 });
+  PB.leak = new T.Mesh(new T.BoxGeometry(2.36, .1, 1.62), new T.MeshBasicMaterial({ color: 0xffffff, toneMapped: false, transparent: true })); PB.leak.renderOrder = 4; PB.leak.position.y = .5; g.add(PB.leak); PB.case = g; g.visible = false; RS.add(g);
+  if (!PB.safe) { const v = new T.Group(), sm = mat(0x8C96A3, { metalness: .85, roughness: .32 }), sd = mat(0x5E6875, { metalness: .8, roughness: .4 }); part(2.3, 2, 1.7, sm, 0, 0, 0, v, { r: .12 }); [-1, 1].forEach(x => [.05, 1.75].forEach(y => part(.3, .2, .3, sd, x, y, .75, v, { r: .06 }))); PB.door = new T.Group(); PB.door.position.set(-.85, 1, .86); v.add(PB.door); part(1.7, 1.6, .16, sd, .85, -.8, 0, PB.door, { r: .08 }); const w = mesh(geoCyl(.44, .44, .12, 28), gold, .85, 0, .14, PB.door); w.rotation.x = Math.PI / 2; PB.wheel = new T.Group(); PB.wheel.position.set(.85, 0, .24); PB.door.add(PB.wheel); [0, 1.05, 2.1].forEach(a => { const b = part(1.05, .09, .09, gold, 0, -.045, 0, PB.wheel, { r: .03 }); b.rotation.z = a }); const hole = new T.Mesh(new T.PlaneGeometry(1.5, 1.4), PB.leak.material); hole.position.set(0, 1, .857); hole.renderOrder = 4; v.add(hole); PB.safe = v; v.visible = false; RS.add(v) }
+}
+const candleGeo = () => PB.cg || (PB.cg = [rbox(.62, 1, .4, .07), new T.BoxGeometry(.08, 1, .08)]);
+function pullCandle(i, c) { // one candle of the chart, grows from its bottom
+  const g = new T.Group(), m = new T.MeshBasicMaterial({ color: new T.Color(c).multiplyScalar(1.15), toneMapped: false, transparent: true }), [bg, wg] = candleGeo(), h = 1 + (i % 2) * .28, b = new T.Mesh(bg, m), w = new T.Mesh(wg, m); b.scale.y = h; b.position.y = h / 2; w.scale.y = h + .8; w.position.y = h / 2 + .08; g.add(b, w); g.position.set(i * .86, i * .46, 0); g.scale.y = .001; PB.chart.add(g); PU.can.push({ g, m, t: 0 })
+}
+const pullWord = (txt, c, fin) => { const w = $('#pword'); w.textContent = txt; w.style.color = c; w.classList.remove('pop', 'fin'); void w.offsetWidth; w.classList.add(fin ? 'fin' : 'pop') };
+const PWC = ['#fff', '#D7E0EA', '#5BE37A', '#6CB8FF', '#C58BFF', '#FFC933', '#FF6B8E', '#FFD24A', '#FFE680', '#A694FF', '#E6EEF8', '#FF6BE6'];
+// is the pull shown on the stage, or only next to the table?
+function pullWanted(r, manual) {
+  if (!ok3d || st.set.skip) return false; if (manual) return !cur; const u = r.best.u;
+  return !cur && !cine && !PU.on && st.tut >= TDONE && !les && u.t >= Math.max(4, st.set.anim) && (r.best.isNew || u.t >= 8 || clock - PU.last > 30)
+}
+function pullStart(r) {
+  if (!RS) buildPull(); buildCase(); const { u, isNew } = r.best, t = u.t; if (!PB.chart) { PB.chart = new T.Group(); RS.add(PB.chart) }
+  const lv = t >= 5 || (t === 4 && isNew) ? 2 : t === 4 || (isNew && t === 3) ? 1 : 0, sp = lv === 2 ? 1 : clamp(1.5 / Math.max(.5, coolNow()), 1, 1.8);
+  Object.assign(PU, { on: true, solid: false, ph: 'drop', t: 0, tt: 0, r, u, T: t, lv, sp, k: 0, st: 0, can: [], col: 0, mix: 0, kick: 0, jolt: 0, fl: 0, rays: .25, open: 0, ringT: 9, last: clock, others: [], cd: lv === 2 ? 11.5 : 10.6, cy: 1.05, hx: 0, frz: 0, done: false, vault: false, dk: 0, hit: 0, bn: 0, ris: 0 });
+  PV.a.copy(PCOL[0][0]); PV.b.copy(PCOL[0][1]); PV.r.copy(PCOL[0][2]);
+  const av = PU.av = workerAvatar(r.best.k); av.g.visible = false; av.g.position.set(0, .5, 0); av.g.rotation.y = 0; av.g.scale.setScalar(.4); RS.add(av.g); PU.mats = null;
+  PU.box = PB.case; PB.shards.visible = false; PB.case.visible = PB.safe.visible = false; PU.box.visible = true; PU.box.position.set(0, 7, 0); PU.box.rotation.set(0, -.35, 0); PU.box.scale.setScalar(1); PB.lid.rotation.x = 0; PB.door.rotation.y = 0; PB.wheel.rotation.z = 0; PB.leak.material.color.set('#FFF6D8');
+  PB.chart.visible = true; PB.chart.position.set(0, .3, -2.6); PB.chart.scale.setScalar(1); PB.cone.material.opacity = 0; PB.halo.material.opacity = 0; PB.ring.visible = false; PB.conf.visible = PB.coin.visible = PB.stars.visible = PB.moon.visible = PB.beams.visible = false;
+  app.classList.add('pulling'); app.classList.toggle('pullbig', lv === 2); const el = $('#pull'); el.hidden = false; el.classList.remove('lit'); el.classList.toggle('big', lv === 2); $('#pword').textContent = ''; $('#pinfo').innerHTML = ''; SFX.whoosh();
+}
+const PSTEP = k => { const { lv, T: t } = PU; if (lv === 0) return .1; if (t >= 6 && k === 5) return .5; if (lv === 1) return k >= t ? .26 : .13; return k >= t ? .62 : k === t - 1 && t >= 6 ? .42 : .15 + k * .025 }; // the last step makes you wait
+function pullStepUp() {
+  const k = ++PU.k, c = PWC[k]; pullCandle(k - 1, TIERS[k].c === '#2B2F3A' ? '#FFD24A' : TIERS[k].c); PU.col = k; PU.mix = 0; PU.jolt = 1; PU.kick = PU.lv === 2 ? .12 + k * .03 : .06; SFX.step(k); PB.leak.material.color.set(c).multiplyScalar(1.5);
+  if (k < PU.T || PU.lv < 2) { if (k < PU.T) pullWord(TIERS[k].n, c) } else pullWord('?', c);
+}
+/* ---- lights out (Mythic and rarer) ---- */
+const DCOL = ['#FF1F45', '#FFB800', '#FFE9A8', '#6A3DFF', '#CFE4FF', '#FF2BD6'].map(c => new T.Color(c)); // Mythic to ???
+const buzz = n => { try { if (!RM && navigator.vibrate) navigator.vibrate(n) } catch (e) { } };
+function pullDark() {
+  Object.assign(PU, { ph: 'dark', t: 0, bn: 0, nb: .62, hit: 0, ris: 0, cut: false, bc: [3, 4, 4, 5, 5, 6][PU.T - 6] - (PU.r.best.isNew || PU.T > 7 ? 0 : 1) }); $('#pword').textContent = ''; PU.kick = .3; PU.fl = 0; SFX.dark(); buzz(60);
+}
+function darkBeat() { // every beat is brighter and harder, and its colour climbs to the real rarity
+  const i = PU.bn++, c = Math.min(PU.T, 6 + i); PU.col = c; PU.hit = .75 + i * .1; PU.jolt = 1; PU.kick = .22 + i * .1; PU.sq = .5; PU.ringT = .1; PB.shards.visible = true; PB.shards.children.forEach((m, j) => { m.visible = j < (i + 1) * 3 }); SFX.heart(i); buzz(35 + i * 15);
+  if (i === 0 && PU.T === 7) { PB.case.visible = false; PU.vault = true; PU.box = PB.safe; PU.box.visible = true; PU.box.position.set(0, 0, 0); PU.box.rotation.set(0, 0, 0) } // for a Secret a vault stands there when the light comes back
+}
+function pullDarkEnd() { while (PU.k < PU.T) { const k = ++PU.k; pullCandle(k - 1, TIERS[k].c === '#2B2F3A' ? '#FFD24A' : TIERS[k].c) } PU.can.forEach(c => { c.t = 9 }); if (PU.T === 7 && !PU.vault) { PB.case.visible = false; PU.vault = true; PU.box = PB.safe; PU.box.position.set(0, 0, 0); PU.box.rotation.set(0, 0, 0) } PU.box.visible = true; PU.box.rotation.z = 0; PU.box.position.y = 0; PU.col = PU.T; PB.leak.material.color.set(PWC[PU.T]).multiplyScalar(1.5); PU.dk = 0; PU.hit = 0; PB.shards.visible = false; pullWord('?', PWC[PU.T]) }
+function pullConfetti(L) {
+  const cols = [PWC[PU.T], '#FFFFFF', '#FFD24A', PWC[PU.T], '#7EE33E'], c = new T.Color(); [[PB.conf, [24, 60, 110][L], 1], [PB.coin, [6, 14, 26][L], 0]].forEach(([im, n, cf]) => { im.visible = !RM; im.count = n; im.P.forEach((q, i) => { if (i >= n) return; const a = Math.random() * 6.28, s = rnd(1.5, 5); q.p.set(0, 1.1, 0); q.v.set(Math.cos(a) * s, rnd(4, 9.5), Math.sin(a) * s * .6 + .8); q.r.set(rnd(0, 6), rnd(0, 6), 0); q.w.set(rnd(-9, 9), rnd(-9, 9), rnd(-4, 4)); q.s = rnd(.8, 1.4); if (cf) im.setColorAt(i, c.set(cols[i % 5])) }); if (im.instanceColor) im.instanceColor.needsUpdate = true })
+}
+const pM = new T.Matrix4(), pQ = new T.Quaternion(), pS = new T.Vector3();
+function pullParts(im, dt, cf) { if (!im.visible) return; for (let i = 0; i < im.count; i++) { const q = im.P[i]; q.v.y -= (cf ? 7 : 16) * dt; if (cf) { q.v.x *= 1 - dt * 1.3; q.v.z *= 1 - dt * 1.3; if (q.v.y < -1.7) q.v.y = -1.7 } q.p.addScaledVector(q.v, dt); if (!cf && q.p.y < .06 && Math.hypot(q.p.x, q.p.z) < 2.5 && q.v.y < 0) { q.v.y *= -.45; q.p.y = .06; q.v.x *= .6; q.v.z *= .6 } q.r.x += q.w.x * dt; q.r.y += q.w.y * dt; pM.compose(q.p, pQ.setFromEuler(q.r), pS.setScalar(q.s)); im.setMatrixAt(i, pM) } im.instanceMatrix.needsUpdate = true }
+function silhouette(av, on) { if (av.face) av.face.visible = !on; if (on) { PU.mats = []; av.g.traverse(o => { if (o.isMesh) { PU.mats.push([o, o.material]); o.material = PB.sil } }) } else if (PU.mats) { PU.mats.forEach(([o, m]) => { o.material = m }); PU.mats = null } }
+function pullOpen() { // the case bursts open
+  const { T: t, lv, av } = PU; PU.t = 0; PU.fl = RM ? .15 : [.25, .4, .6][lv]; PU.ringT = 0; PB.ring.visible = true; PU.kick = lv === 2 ? .5 : .15; av.g.visible = true; SFX.burst(t);
+  if (lv === 2) { PU.ph = 'sil'; silhouette(av, true); if (t === 8) PB.beams.visible = true; if (t === 9) { PB.stars.visible = PB.moon.visible = true; PB.moon.position.set(9, -7, -16) } if (t === 11) { app.classList.add('glitch'); SFX.glitch() } } else pullLit();
+}
+function pullLit() { // light on: here is your new worker
+  const { T: t, lv, av, r, u } = PU, m = r.best.m, TT = TIERS[t]; silhouette(av, false); PU.ph = 'hero'; PU.t = 0; PU.land = false; PU.y0 = av.g.position.y; if (lv === 2) { PU.fl = RM ? .15 : .5; PU.kick = .45; PU.ringT = 0; SFX.fan() } SFX.pling(t); pullConfetti(lv);
+  pullWord(TT.n, PWC[t], true); const odds = t >= 3 ? '1 in ' + fmt(DEN[t]) : '';
+  $('#pinfo').innerHTML = `<strong>${esc(u.name)}</strong><span class="ln"><b>+$${fmt(u.inc * MUT[m].m)}/s</b>${m ? `<i class="mu m${m}">${MUT[m].n} ×${MUT[m].m}</i>` : ''}${r.best.isNew ? '<i class="nw">NEW</i>' : ''}${odds ? `<em>${odds}</em>` : ''}</span>`; $('#pull').classList.add('lit');
+  if (t === 10) { app.classList.add('timestop'); PU.frz = .9 }
+  // more workers from the same deal line up on both sides
+  r.all.filter(e => e !== r.best).slice(0, 9).forEach((e, i) => { const a = workerAvatar(e.k), row = i < 4 ? 0 : 1, j = row ? i - 4 : i, sd = j % 2 ? 1 : -1, n = j >> 1, wide = RC.aspect > 1.1; a.g.position.set(sd * (wide ? 2.5 + n * 1.75 + row * .8 : 1.25 + n * 1.1), row ? .7 : -.28, row ? -2.6 : -1.1); a.g.rotation.y = -sd * .22; a.g.scale.setScalar(.001); RS.add(a.g); const c = new T.Color(TIERS[e.u.t].c), d = new T.Mesh(geoCyl(.62, .66, .1, 24), new T.MeshBasicMaterial({ color: c.multiplyScalar(1.1), toneMapped: false })); d.position.copy(a.g.position); d.position.y -= .06; RS.add(d); const tg = tagSprite(e.u.name + (e.m ? ' · ' + MUT[e.m].n : ''), TIERS[e.u.t].c, 2.1); tg.position.set(a.g.position.x, a.g.position.y + (wide ? 2.35 : 2.1), a.g.position.z); tg.visible = false; RS.add(tg); PU.others.push({ a, d, tg, t: -.1 - i * .07 }) });
+}
+function pullEnd(quick) {
+  const { r, u, av, T: t } = PU; if (!PU.on) return; PU.dk = PU.hit = 0; PB.hemi.intensity = 1.9; PB.key.intensity = 2.6; PB.rim.intensity = 3; PB.shards.visible = PB.veil.visible = false; PB.chart.visible = true; silhouette(av, false); PU.on = false; PU.ph = ''; app.classList.remove('pullbig', 'timestop', 'glitch'); $('#pull').classList.remove('lit'); $('#pull').hidden = true; clearTimeout(PU.hud); PU.hud = setTimeout(() => { if (!PU.on) app.classList.remove('pulling') }, quick ? 450 : 60);
+  RS.remove(av.g); PU.can.forEach(c => { PB.chart.remove(c.g); c.m.dispose() }); PU.can = []; PU.others.forEach(o => { RS.remove(o.a.g); RS.remove(o.d); RS.remove(o.tg); o.d.material.dispose(); o.tg.material.map.dispose(); o.tg.material.dispose(); dropAvatar(o.a) }); PU.others = []; stopAct(av); av.g.scale.setScalar(1); av.g.rotation.set(0, 0, 0);
+  if (curFloor || cine) { dropAvatar(av); releaseDesk(r.deskI) } else jumpOut(r, av);
+  if (r.item) itemGot(r.item, true); pullAfter(u); if (PU.q.length && !cine && !cur) pullStart(PU.q.shift()); else { PU.q.forEach(x => releaseDesk(x.deskI)); PU.q.length = 0 }
+}
+// what the city sees after a very rare worker
+function pullAfter(u) {
+  if (u.t < 7) return; showBan(u); if (u.t === 8) divineFx(); if (u.t === 9) cosmicFx(new T.Vector3(P.x, 6, P.z)); if (u.t === 11) updStatue(); teamReact('cheer', 2.4); playersReact(); if (!cine && pAv && P.ground && Math.hypot(P.vx, P.vz) < 1) { playAct(pAv, 'cheer', { full: true }); pAv.A.act.emote = true }
+}
+// a tap: first shows the worker at once, then closes. true = the stage is free again
+function pullTap() {
+  if (!PU.on) return true; if (PU.ph === 'hero') { if (PU.t > (PU.lv === 2 ? .5 : .1)) { pullEnd(true); return !PU.on } return false } if (PU.ph === 'out') { pullEnd(true); return !PU.on }
+  if (PU.ph === 'sil') { if (PU.t > .15) pullLit(); return false } if (PU.ph === 'dark') { if (PU.t < .7) return false; pullDarkEnd(); pullOpen(); SFX.boom(); if (PU.ph === 'sil') pullLit(); return false }
+  if (PU.T >= 6) { while (PU.k < 5) pullStepUp(); PU.can.forEach(c => { c.t = 9 }); PU.box.position.y = 0; PU.box.rotation.z = 0; pullDark(); return false } while (PU.k < PU.T) pullStepUp(); PU.can.forEach(c => { c.t = 9 }); PU.box.position.y = 0; pullOpen(); if (PU.ph === 'sil') pullLit(); return false
+}
+function updPull(dt0) {
+  if (!PU.on) return; let dt = dt0; if (PU.frz > 0 && PU.ph === 'hero' && PU.t > .35) { PU.frz -= dt0; dt = 0 } dt *= PU.ph === 'hero' || PU.ph === 'sil' ? 1 : PU.sp; PU.t += dt; PU.tt += dt; const { av, T: t, lv, box } = PU, big = lv === 2;
+  if (PU.ph === 'drop') { // falls in, squashes, rattles
+    const d = .3, p = Math.min(1, PU.t / d); box.position.y = 6.5 * (1 - p * p); if (p >= 1 && !PU.done) { PU.done = true; SFX.drop(); PU.kick = .16; PU.sq = 1; PU.ringT = .35 } const w = big ? .55 : .1; if (p >= 1) { const q = PU.t - d; box.rotation.z = Math.sin(q * 55) * .05 * (big ? 1 : .5); if (big && PU.t - dt < d + .15 && PU.t >= d + .15) SFX.rattle() } if (PU.t > d + w) { PU.ph = 'climb'; PU.t = 0; PU.st = 0; box.rotation.z = 0; pullStepUp() }
+  } else if (PU.ph === 'climb') { const need = PSTEP(PU.k); PU.st += dt; const wait = PU.k >= t; if (wait && big) { box.rotation.z = Math.sin(PU.tt * 60) * .035 * (PU.st / need); box.position.y = Math.abs(Math.sin(PU.tt * 26)) * .05; if (PU.st < .02 + dt) SFX.riser() } if (PU.st > need) { PU.st = 0; box.rotation.z = 0; if (t >= 6 && PU.k === 5) pullDark(); else if (PU.k < t) pullStepUp(); else pullOpen() }
+  } else if (PU.ph === 'dark') {
+    if (PU.bn < PU.bc) { if (PU.t >= PU.nb) { darkBeat(); PU.nb += Math.max(.38, .6 - .05 * PU.bn) } }
+    else { const q = (PU.t - PU.nb) / (RM ? .35 : .8); if (q < 0) { } else if (q < 1) { if (!PU.ris) { PU.ris = 1; SFX.quake(); buzz([40, 30, 60, 20, 90, 20, 200]) } PU.kick = .3 + q * .75; PU.hit = .55 + q * .7; PU.jolt = Math.max(PU.jolt, q * .8); PB.shards.children.forEach((m, j) => { m.visible = j < 6 + q * 12 }); box.rotation.z = Math.sin(PU.tt * 70) * .06 * (.4 + q); box.position.y = Math.abs(Math.sin(PU.tt * 31)) * .16 * q; box.position.x = Math.sin(PU.tt * 53) * .06 * q }
+      else if (!PU.cut) { PU.cut = true; PU.hit = 0; PU.kick = 0; PU.jolt = 0; PB.shards.visible = false; box.visible = false; box.position.x = 0 } // one breath of nothing
+      else if (PU.t - PU.nb > (RM ? .35 : .8) + .3) { pullDarkEnd(); pullOpen(); PU.fl = RM ? .15 : .95; PU.kick = 1.1; SFX.boom(); buzz(260) } }
+  } else if (PU.ph === 'sil') { const p = Math.min(1, PU.t / 1.15), e = 1 - Math.pow(1 - p, 3); av.g.position.set(0, .25 + e * .75, .1); av.g.scale.setScalar(.35 + .65 * Math.min(1, e * 1.3)); av.g.rotation.y = (1 - e) * -7.2; animAvatar(av, dt, 'air', 0, 2); if (p >= 1) pullLit() }
+  else if (PU.ph === 'hero') {
+    const d = big ? .3 : .42, p = Math.min(1, PU.t / d), y0 = big ? PU.y0 : .45; av.g.position.set(0, lerp(y0, 0, p * p) + Math.sin(p * Math.PI) * (big ? .2 : .75), lerp(.1, .55, p)); av.g.scale.setScalar(big ? 1 : lerp(.4, 1, easeOutBack(Math.min(1, p * 1.2)))); if (!big) av.g.rotation.y = (1 - p) * -6.28; else av.g.rotation.y = 0;
+    if (p >= 1 && !PU.land) { PU.land = true; PU.kick = big ? .3 : .08; av.squash = .24; PU.ringT = big ? 0 : .3; av.mood = 'happy'; av.moodT = 9; SFX.land(); playAct(av, t >= 6 ? 'raise' : t >= 3 ? 'cheer' : 'wave', { full: t >= 3, sp: 1.15, from: t >= 3 ? 0 : .25, loop: big ? 9 : 0 }) }
+    animAvatar(av, Math.max(dt, .0001), PU.land ? 'idle' : 'air', 0, p < .5 ? 5 : -8);
+    const hold = (big ? (t >= 7 ? 4.2 : 3.2) : lv === 1 ? 1.35 : PU.r.best.isNew ? 1.25 : .8) + PU.others.length * .1; if (PU.t > hold / (big ? 1 : PU.sp)) { PU.ph = 'out'; PU.t = 0; stopAct(av); SFX.jump() }
+  } else if (PU.ph === 'out') { const p = Math.min(1, PU.t / .3); av.g.position.y = p * p * 7; av.g.scale.set(1 - p * .15, 1 + p * .3, 1 - p * .15); animAvatar(av, dt, 'air', 0, 6); if (p >= 1) { pullEnd(false); return } }
+  // the stage itself
+  const lit = PU.ph === 'hero' || PU.ph === 'out', sil = PU.ph === 'sil', C = PCOL[PU.col], f = 1 - Math.exp(-dt0 * 9); if (t === 11 && (lit || sil)) { PV.a.setHSL((clock * .5) % 1, .9, .2); PV.r.setHSL((clock * .5 + .4) % 1, 1, .48) } else { PV.a.lerp(C[0], f); PV.r.lerp(C[2], f) } PV.b.lerp(C[1], f); if (PU.ph === 'dark') PV.r.copy(DCOL[Math.max(0, PU.col - 6)]);
+  const al = PU.ph === 'out' ? 1 - PU.t / .3 : Math.min(1, PU.tt / .18); PU.alpha = al * (big ? 1 : .86); PU.solid = big && al >= 1; PU.fl = Math.max(0, PU.fl - dt0 * 3.2); PU.rays = lerp(PU.rays, lit ? 1 : sil ? 1.5 : .15 + (PU.k / 11) * .7, f); PU.jolt = Math.max(0, PU.jolt - dt0 * 5); PU.sq = Math.max(0, (PU.sq || 0) - dt0 * 5);
+  const U = PB.bg.uniforms; U.a.value.copy(PV.a); U.b.value.copy(PV.b); U.ray.value.copy(PV.r); U.t.value += dt * (sil ? 3 : 1); U.al.value = PU.alpha; U.rays.value = PU.rays; U.asp.value = RC.aspect; U.fl.value = PU.fl; const dark = PU.ph === 'dark'; PU.dk = dark ? Math.min(1, PU.dk + dt0 * 14) : Math.max(0, PU.dk - dt0 * 9); const lx = 1 - PU.dk * .985; if (dark && !PU.ris) PU.hit = Math.max(.1 * Math.min(1, PU.bn), PU.hit - dt0 * 1.9); U.dk.value = PU.dk; U.hit.value = PU.hit; PB.hemi.intensity = 1.9 * lx; PB.key.intensity = 2.6 * lx; PB.rim.intensity = 3 * lx + (dark ? PU.hit * 5 : 0); PB.rim.color.copy(PV.r); PB.rm.color.copy(PV.r).multiplyScalar((.9 + PU.jolt * .9) * lx + (dark ? PU.hit * .3 : 0)); if (dark) { PB.leak.material.color.copy(PV.r).multiplyScalar(PU.bn ? .1 + PU.hit * 1.7 : 0); PB.sm.color.copy(PV.r).multiplyScalar(Math.min(1.3, PU.hit * 1.1)); PB.shards.children.forEach((m, i) => { m.scale.set(m.userData.w * (.5 + PU.hit), .55 + PU.hit * .5, 1); m.rotation.z += dt0 * (i % 2 ? .12 : -.12) * (PU.ris ? 3 : 1) }) }
+  // case: opens a little more with every candle, then bursts
+  const op = lit || sil ? 1 : (PU.k / 11) * .16 + PU.jolt * (dark ? .16 : .09); PU.open = lit || sil ? lerp(PU.open, 1, 1 - Math.exp(-dt0 * 16)) : op; PB.lid.rotation.x = -PU.open * 2.1; if (PU.vault) { PB.wheel.rotation.z += dt * (sil || lit ? 0 : 2 + PU.k); PB.door.rotation.y = lit || sil ? -PU.open * 2 : -PU.jolt * .06 }
+  const bs = 1 + PU.jolt * .07 - PU.sq * .0; box.scale.set(bs + PU.sq * .14, bs - PU.sq * .24, bs + PU.sq * .14); if (lit) { box.position.z = lerp(box.position.z, -1.5, f); box.position.y = lerp(box.position.y, 0, f) }
+  PB.leak.scale.y = 1 + PU.jolt * 2; PB.cone.material.color.copy(PV.r); PB.cone.material.opacity = (lit ? .25 : sil ? .55 : .1 + PU.k * .035) * (PU.ph === 'drop' ? 0 : 1) * al * (1 - PU.dk); PB.cone.position.z = box.position.z; PB.halo.material.color.copy(PV.r); PB.halo.material.opacity = (lit ? .5 : sil ? .85 : .12) * al * (1 - PU.dk) + (dark ? Math.min(.95, PU.hit * .8) : 0); PB.shade.material.opacity = av.g.visible ? clamp(1 - av.g.position.y / 3, .15, .9) : PU.ph === 'drop' ? PU.t : .9;
+  if (PU.ringT < 1) { PU.ringT += dt0 * 1.9; const q = Math.min(1, PU.ringT), e = 1 - Math.pow(1 - q, 2); PB.ring.visible = true; PB.ring.scale.setScalar(.6 + e * 4.2); PB.ring.material.color.copy(PV.r); PB.ring.material.opacity = 1 - q } else PB.ring.visible = false;
+  // chart: stays centred while it grows; behind the worker it becomes the backdrop
+  const n = Math.max(1, PU.k), fit = Math.min(1, 7 / (n * .86 + 1), 2.9 / (n * .46 + 1.5)), cs = lerp(PB.chart.scale.x, fit * (RC.aspect < 1 ? .62 : 1), f); PB.chart.scale.setScalar(cs); PB.chart.position.x = lerp(PB.chart.position.x, -(n - 1) * .43 * cs, f); PB.chart.position.y = lerp(PB.chart.position.y, lit || sil ? .1 : 1.35, f); PB.chart.position.z = lerp(PB.chart.position.z, lit || sil ? -4.6 : -1.9, f);
+  PU.can.forEach(c => { c.t += dt * 6; c.g.scale.y = Math.max(.001, c.t < 1 ? easeOutBack(c.t) : 1); c.m.opacity = (lit ? (PU.others.length ? .18 : .5) : sil ? .3 : 1) * al * (1 - PU.dk) }); PB.stage.forEach(o => { o.visible = al > .5 }); PU.box.visible = al > .5 && !(dark && PU.cut); PB.chart.visible = !dark; PB.veil.visible = PU.dk > .01; PB.veil.material.uniforms.o.value = PU.dk * (dark ? 1 - Math.min(.62, PU.hit * .55) : 1); if (PU.ph === 'out' && al < .6) PB.conf.visible = PB.coin.visible = false; if (PU.ph === 'out') $('#pbox').style.opacity = al; else if (PU.t < .1) $('#pbox').style.opacity = 1;
+  PU.others.forEach(o => { o.t += dt; if (o.t > 0) { const p = Math.min(1, o.t / .3); o.a.g.scale.setScalar(Math.max(.001, easeOutBack(p) * .62) * (PU.ph === 'out' ? al : 1)); o.tg.visible = p >= 1 && PU.ph !== 'out'; if (!o.w) { o.w = 1; SFX.click(); o.a.mood = 'happy'; o.a.moodT = 4; playAct(o.a, 'wave', { from: .25 }) } } o.d.visible = o.t > 0 && al > .5; animAvatar(o.a, Math.max(dt, .0001), 'idle', 0, 0) });
+  pullParts(PB.conf, dt, true); pullParts(PB.coin, dt, false); if (PB.moon.visible) { PB.moon.position.y = lerp(PB.moon.position.y, 5.5, dt * 1.4); PB.moon.rotation.y += dt * .2; PB.stars.rotation.z += dt * .02 } if (PB.beams.visible) PB.beams.children.forEach((b, i) => { b.material.opacity = (lit ? .5 : 1) * (.13 + Math.sin(clock * 2 + i) * .07) * al });
+  // camera: creeps in while the chart climbs, jumps back at the reveal, then drifts around the worker
+  const port = RC.aspect < 1 ? 1 + (1 - RC.aspect) * .75 : 1, wantD = (PU.ph === 'dark' ? 9.4 - Math.min(1.8, PU.bn * .42) - PU.ris * .5 : sil ? 10 : lit ? (PU.others.length ? 11.6 : 9.5) : 10.6 - PU.k * .1) * port, wantY = lit ? 1.3 : sil ? 1.75 : 1.3 + PU.k * .04; PU.cd = lerp(PU.cd, wantD, 1 - Math.exp(-dt0 * (sil ? 3 : 7))); PU.cy = lerp(PU.cy, wantY, 1 - Math.exp(-dt0 * 5)); PU.kick = Math.max(0, PU.kick - dt0 * 1.3); const k = RM ? 0 : PU.kick * .32, a = (lit ? Math.sin(PU.t * .55) * .16 : big ? -.22 + PU.tt * .05 : -.12); RC.position.set(Math.sin(a) * PU.cd + rnd(-k, k), PU.cy + (lit ? .7 : 1.5) + rnd(-k, k), Math.cos(a) * PU.cd); RC.lookAt(0, PU.cy, 0); if (k > .03) RC.rotateZ(rnd(-k, k) * .16);
+}
+
+/* ================= SUBWAY: real stairs into the ground, a station, a train and a short film for every ride ================= */
+const WELL = { w: 2.7, z0: -.2, z1: -4.9, d: 3.7 }; // stairwell in entrance coordinates (front at z 0, stairs go down to -z)
+function buildSubway(g) {
+  const iron = mat(0x1F5D43, { metalness: .4, roughness: .45 }), gold = mat(0xFFC928, { metalness: .8, roughness: .3 }), stone = mat(0xD8D2C6, { roughness: .8 }), W = WELL, hw = W.w / 2, L = W.z0 - W.z1, n = 10;
+  // the hole is drawn before the ground: first the inside, then an invisible lid that only fills the depth buffer, so the ground skips it
+  const B = new Batch(), tile = mat(0xEAF2F0, { roughness: .35 }), tread = mat(0x8A919C, { roughness: .8 }), glow = mat(0xFFF0C8, { emissive: 0xFFE2A0, emissiveIntensity: 1.5 }), band = mat(0x1E8A5A, { roughness: .4 });
+  for (let i = 0; i < n; i++) { const z = W.z0 - (i + .5) * L / n, y = -(i + 1) * W.d / n; B.box(W.w, .12, L / n + .02, tread, 0, y, z, { sharp: true }); B.box(W.w, .06, .07, gold, 0, y + .1, z + L / n / 2 - .04, { sharp: true }); B.box(W.w, W.d / n + .04, .04, mat(0x5E6570), 0, y - W.d / n, z - L / n / 2, { sharp: true }) }
+  [-1, 1].forEach(k => { B.box(.1, W.d + 1.5, L + .1, tile, k * (hw + .05), -W.d - 1.5, (W.z0 + W.z1) / 2, { sharp: true }); B.box(.06, .3, L, band, k * hw, -.75, (W.z0 + W.z1) / 2, { sharp: true }); B.box(.07, .1, L - .6, glow, k * (hw - .02), -1.05, (W.z0 + W.z1) / 2, { sharp: true }) });
+  B.box(W.w, W.d + 1.5, .1, tile, 0, -W.d - 1.5, W.z1 - .05, { sharp: true }); B.box(W.w, .1, .8, glow, 0, -W.d + 2.1, W.z1 + .1, { sharp: true }); B.box(W.w + .2, .1, L, tread, 0, -W.d - 1.5, (W.z0 + W.z1) / 2, { sharp: true });
+  const inn = new T.Group(); B.done(inn, false); inn.children.forEach(m => { m.renderOrder = -4; m.receiveShadow = false }); g.add(inn);
+  const lid2 = new T.Mesh(new T.PlaneGeometry(W.w, L), new T.MeshBasicMaterial({ colorWrite: false })); lid2.rotation.x = -Math.PI / 2; lid2.position.set(0, .035, (W.z0 + W.z1) / 2); lid2.renderOrder = -2; g.add(lid2);
+  // stone kerb, railing, two lamp posts and the sign over the stairs
+  const K = new Batch(); [-1, 1].forEach(k => { K.box(.3, .34, L + .5, stone, k * (hw + .16), 0, (W.z0 + W.z1) / 2 - .1, { sharp: true }); K.box(.12, .1, L + .3, iron, k * (hw + .16), 1.22, (W.z0 + W.z1) / 2 - .1); K.box(.1, .06, L + .2, iron, k * (hw + .16), .62, (W.z0 + W.z1) / 2 - .1, { sharp: true }); for (let i = 0; i <= 9; i++) K.box(.06, .95, .06, iron, k * (hw + .16), .32, W.z0 - i * L / 9, { sharp: true }) });
+  K.box(W.w + .6, .34, .3, stone, 0, 0, W.z1 - .2, { sharp: true }); K.box(W.w + .5, .1, .12, iron, 0, 1.22, W.z1 - .2); K.box(W.w + .4, .06, .1, iron, 0, .62, W.z1 - .2, { sharp: true }); for (let i = 0; i <= 6; i++) K.box(.06, .95, .06, iron, -hw + i * W.w / 6, .32, W.z1 - .2, { sharp: true });
+  [-1, 1].forEach(k => { K.add(geoCyl(.1, .13, 4.3, 12), iron, k * (hw + .2), 2.15, W.z0 + .15); K.add(geoCyl(.24, .28, .3, 12), iron, k * (hw + .2), .15, W.z0 + .15); K.add(geoCyl(.2, .1, .16, 12), iron, k * (hw + .2), 4.32, W.z0 + .15) }); K.box(W.w + .5, .1, .12, iron, 0, 4.02, W.z0 + .15); K.done(g);
+  const gm = mat(0x9BFFB4, { emissive: 0x3BFF6A, emissiveIntensity: .9 }); [-1, 1].forEach(k => mesh(new T.SphereGeometry(.32, 16, 12), gm, k * (hw + .2), 4.68, W.z0 + .15, g));
+  const sm = signMat(signTex('SUBWAY', '#0E6B3A', '#fff', 512, 128)); [[.24, 0], [.06, Math.PI]].forEach(([z, r]) => { const s = mesh(new T.PlaneGeometry(2.7, .68), sm, 0, 3.66, W.z0 + z, g, { noCast: true }); s.rotation.y = r }); part(2.74, .72, .14, iron, 0, 3.3, W.z0 + .15, g, { sharp: true }); [-1, 1].forEach(k => { const s = mesh(new T.PlaneGeometry(2.4, .6), sm, k * (hw + .25), .82, (W.z0 + W.z1) / 2, g, { noCast: true }); s.rotation.y = k * Math.PI / 2 });
+}
+/* ---------- the station: its own scene ---------- */
+let MS = null, MC2 = null; const MT = {};
+const CAR = { L: 17, w: 4.6, h: 4.5, door: 2.5, dx: [-4.4, 4.4], z: -4.9 }; // one car; its doors are at x -4.4 and 4.4, the floor is level with the platform
+function stationTex(name, sub) { return ctex(1024, 160, g => { g.fillStyle = '#12161F'; g.fillRect(0, 0, 1024, 160); g.fillStyle = '#fff'; g.fillRect(0, 14, 1024, 5); g.fillStyle = '#FFC21A'; g.beginPath(); g.arc(92, 88, 50, 0, 7); g.fill(); g.fillStyle = '#12161F'; g.font = '900 58px Overpass, Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('IR', 92, 92); g.textAlign = 'left'; g.fillStyle = '#fff'; g.font = '900 70px Overpass, Arial'; g.fillText(name, 172, 92, 820) }) }
+function buildMetro() {
+  MS = new T.Scene(); MS.background = new T.Color(0x0B0F18); MS.fog = new T.Fog(0x0B0F18, 34, 90); MC2 = new T.PerspectiveCamera(46, 1, .1, 200);
+  MT.hemi = new T.HemisphereLight(0xFFF6E4, 0x6E7A8C, 2.1); MS.add(MT.hemi); const k = new T.DirectionalLight(0xFFE9C4, 1.7); k.position.set(4, 9, 8); MS.add(k); MT.pass = new T.DirectionalLight(0xFFD9A0, 0); MT.pass.position.set(0, 3, -8); MS.add(MT.pass);
+  const tileT = ctex(256, 256, g => { g.fillStyle = '#C9D3D0'; g.fillRect(0, 0, 256, 256); for (let r = 0; r < 8; r++) for (let c = -1; c < 4; c++) { g.fillStyle = shade('#F4F7F3', (Math.random() - .6) * .06); g.fillRect(c * 64 + (r % 2 ? 32 : 0) + 1.5, r * 32 + 1.5, 61, 29) } }), floorT = ctex(256, 256, g => { for (let r = 0; r < 2; r++) for (let c = 0; c < 2; c++) { g.fillStyle = (r + c) % 2 ? '#B9BEC6' : '#A7ADB8'; g.fillRect(c * 128, r * 128, 128, 128); g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(c * 128, r * 128, 128, 3) } });
+  const tl = (w, h) => { const t = tileT.clone(); t.needsUpdate = true; t.repeat.set(w / 3, h / 2.4); return new T.MeshStandardMaterial({ map: t, roughness: .3 }) }, ft = floorT.clone(); ft.needsUpdate = true; ft.repeat.set(26, 4); const fm = new T.MeshStandardMaterial({ map: ft, roughness: .45 });
+  const pg = MT.pg = new T.Group(); MS.add(pg); const B = new Batch(), green = mat(0x1E7A54, { roughness: .4, metalness: .3 }), dark = mat(0x2A313D, { roughness: .9 }), yel = mat(0xFFC21A, { roughness: .6 }), band = mat(0x1E8A5A, { roughness: .35 }), conc = mat(0x6B7482, { roughness: .9 }), rail = mat(0xAEB8C4, { metalness: .9, roughness: .3 }), wood = mat(0x9A6A44, { roughness: .6 }), lampM = mat(0xFFFFFF, { emissive: 0xFFF1D0, emissiveIntensity: 1.7 });
+  B.box(104, 1.6, 10, fm, 0, -1.6, 2.5, { sharp: true }); B.box(104, .03, .75, yel, 0, 0, -2, { sharp: true }); for (let x = -51; x < 52; x += .5) B.add(geoCyl(.07, .09, .05, 6), mat(0xE0A300), x, .04, -2.1); B.box(104, .2, 6, dark, 0, -1.8, -5.2, { sharp: true });
+  [-6.2, -3.7].forEach(z => B.box(104, .18, .16, rail, 0, -1.45, z, { sharp: true })); for (let x = -50; x < 51; x += 1.6) B.box(.5, .14, 4.2, mat(0x4A3B30, { roughness: .95 }), x, -1.6, -4.95, { sharp: true });
+  const wm = tl(104, 8.4); B.box(104, 8.4, .4, wm, 0, -1.6, -7.9, { sharp: true }); B.box(104, .5, .1, band, 0, 4.6, -7.68, { sharp: true }); B.box(104, .3, .1, band, 0, .6, -7.68, { sharp: true }); const w2 = tl(104, 6.8); B.box(104, 6.8, .4, w2, 0, 0, 7.7, { sharp: true }); B.box(104, .5, .1, band, 0, 4.6, 7.46, { sharp: true });
+  B.box(104, .4, 16, mat(0x3B4452, { roughness: .9 }), 0, 6.8, 0, { sharp: true }); for (let x = -50; x <= 50; x += 5) { B.box(.35, .5, 15.4, mat(0x2F3744), x, 6.35, 0, { sharp: true }) } [-.4, 4.6].forEach(z => { for (let x = -47.5; x < 50; x += 5) B.box(3.2, .12, .4, lampM, x, 6.5, z, { sharp: true }) });
+  for (let x = -47.5; x < 50; x += 10) { if (Math.abs(x + 7.5) < 1) continue; B.box(.62, 6.8, .14, green, x, 0, -.9, { sharp: true }); [-.24, .24].forEach(d => B.box(.14, 6.8, .56, green, x + d, 0, -.9, { sharp: true })); B.box(.9, .35, .8, green, x, 0, -.9, { sharp: true }) }
+  [[-19, 0], [9, 1], [22, 0]].forEach(([x]) => { B.box(3.6, .14, .95, wood, x, .85, 6.6); B.box(3.6, .7, .14, wood, x, 1.15, 7.05); [-1.5, 1.5].forEach(q => B.box(.14, .85, .8, dark, x + q, 0, 6.6, { sharp: true })) }); [[3, 0], [15, 1], [28, 0]].forEach(([x, i]) => { B.box(3.7, 2.7, .12, green, x, 1.7, 7.45, { sharp: true }) }); B.add(geoCyl(.42, .36, 1.1, 14), green, 5.6, .55, 6.7); B.box(1.5, 3.5, 1.1, mat(0xE8432F, { roughness: .4 }), 18.4, 0, 6.8, { r: .1 }); B.box(1.1, 1.7, .1, mat(0x9BE7FF, { emissive: 0x7FD4F5, emissiveIntensity: .8 }), 18.4, 1.5, 6.22, { sharp: true });
+  // stairs on the left: from the street down to the platform
+  for (let i = 0; i < 14; i++) { B.box(.62, .5, 3.4, conc, -13.2 - i * .62, i * .5, 4.4, { sharp: true }); B.box(.08, .07, 3.4, yel, -12.9 - i * .62, i * .5 + .45, 4.4, { sharp: true }) } B.box(.2, 6.8, 3.6, w2, -22.4, 0, 4.4, { sharp: true });
+  [2.55, 6.25].forEach(z => { for (let i = 0; i < 8; i++) B.box(.08, 1, .08, green, -12.9 - i * 1.2, i * .97 + .3, z, { sharp: true }) }); B.done(pg);
+  [2.55, 6.25].forEach(z => { const r = part(11.6, .1, .12, green, -17.3, 4.75, z, pg, { sharp: true }); r.rotation.z = -.68; r.position.y = 4.95 });
+  const ps = new T.MeshStandardMaterial({ map: TX.poster, roughness: .5 }); [3, 15, 28].forEach(x => { const p = mesh(new T.PlaneGeometry(3.4, 2.4), ps, x, 3.05, 7.38, pg, { noCast: true }); p.rotation.y = Math.PI });
+  MT.sign = new T.MeshStandardMaterial({ map: stationTex('Wall Street Plaza'), roughness: .5, emissive: 0xffffff, emissiveMap: null, emissiveIntensity: 0 }); [-14, 0, 14].forEach(x => { const s = mesh(new T.PlaneGeometry(6.6, 1.03), MT.sign, x + 3, 3.5, -7.66, pg, { noCast: true }) }); [-8.2, 10].forEach(x => { part(5.6, .96, .16, mat(0x12161F), x, 5, 1.2, pg, { sharp: true }); const s = mesh(new T.PlaneGeometry(5.5, .86), MT.sign, x, 5.48, 1.29, pg, { noCast: true }); [-2, 2].forEach(d => part(.06, .9, .06, dark, x + d, 5.9, 1.2, pg, { sharp: true })) });
+  buildTrain(); MT.folk = []; MT.pblob = blobShadow(.9); MS.add(MT.pblob);
+  // people waiting on the platform and passengers in the car
+  [[-1, .1, 3.3, 'idle'], [7.4, .2, -2.9, 'idle'], [9.4, 6.4, Math.PI, 'sit'], [13, 1.2, -2.8, 'idle'], [-10.4, -.1, 2.9, 'idle']].forEach(([x, z, r, md], i) => { const a = makeAvatar(Object.assign(townie(i + 2), { lo: 0 })); a.g.position.set(x, md === 'sit' ? .42 : 0, z); a.g.rotation.y = r; MS.add(a.g); MT.folk.push({ a, md, plat: true }) });
+  [[-6.9, -6.35, 0], [-1.6, -6.35, 0], [.6, -6.35, 0], [6.9, -6.35, 0]].forEach(([x, z, r], i) => { const a = makeAvatar(Object.assign(townie(i + 11), { lo: 0 })); a.g.position.set(x, .3, z - CAR.z); a.g.rotation.y = r; MT.train.add(a.g); MT.folk.push({ a, md: 'sit' }) });
+  // tunnel for the ride: wall lamps rush past the windows
+  const tg = MT.tun = new T.Group(); MS.add(tg); const TB = new Batch(); TB.box(120, 9, .3, mat(0x252C39, { roughness: 1 }), 0, -2, -9.6, { sharp: true }); for (let x = -60; x < 60; x += 6) { TB.box(.7, 9, .4, mat(0x333C4C, { roughness: 1 }), x, -2, -9.4, { sharp: true }); TB.box(1.1, .34, .2, mat(0xFFFFFF, { emissive: 0xFFC46B, emissiveIntensity: 3 }), x + 3, 3.1, -9.3, { sharp: true }) } [1.2, 1.7, 4.2].forEach(y => TB.box(120, .1, .12, mat(0x11161F), 0, y, -9.38, { sharp: true })); TB.done(tg, false); tg.visible = false;
+}
+function buildTrain() {
+  const C = CAR, steel = mat(0xC9D2DC, { metalness: .55, roughness: .32 }), st2 = mat(0x9AA6B4, { metalness: .6, roughness: .35 }), stripe = mat(0x0E8F5A, { roughness: .35 }), inner = mat(0xEEF2F5, { roughness: .5 }), fl = mat(0x4A5262, { roughness: .8 }), seat = mat(0xFF9A3C, { roughness: .5 }), seat2 = mat(0xFFC21A, { roughness: .5 }), pole = mat(0xF2F5F8, { metalness: .8, roughness: .2 }), glass = mat(0x9FD4EE, { transparent: true, opacity: .28, roughness: .08 }), lamp = mat(0xFFFFFF, { emissive: 0xFFF6E0, emissiveIntensity: 1.5 }), black = mat(0x161B26, { roughness: .4 });
+  const tr = MT.train = new T.Group(); MS.add(tr); const hw = C.w / 2, hl = C.L / 2, dd = C.door / 2, segs = [[-hl, C.dx[0] - dd], [C.dx[0] + dd, C.dx[1] - dd], [C.dx[1] + dd, hl]];
+  const S0 = new Batch(), Fr = new Batch(), G0 = new Batch(); // body, platform side (hidden while filming inside), glass
+  S0.box(C.L, .3, C.w, fl, 0, -.3, 0, { sharp: true }); S0.box(C.L, .8, C.w - .5, black, 0, -1.1, 0, { sharp: true }); S0.box(C.L, .22, C.w, st2, 0, C.h, 0, { r: .1 }); S0.box(C.L, .5, C.w - 1.2, steel, 0, C.h + .16, 0, { r: .2 }); S0.box(C.L, .1, C.w - .2, inner, 0, C.h - .1, 0, { sharp: true }); [-1, 1].forEach(k => S0.box(C.L - 1, .08, .34, lamp, 0, C.h - .16, k * 1.05, { sharp: true }));
+  const wall = (B, z, k) => { segs.forEach(([a, b]) => { const w = b - a, x = (a + b) / 2, nw = Math.max(1, Math.round(w / 2.2)); B.box(w, 1.35, .16, steel, x, 0, z, { sharp: true }); B.box(w, .8, .16, steel, x, C.h - .8, z, { sharp: true }); B.box(w, .2, .2, stripe, x, 1.1, z, { sharp: true }); for (let i = 0; i <= nw; i++) B.box(.24, 2.4, .16, steel, clamp(a + i * w / nw, a + .12, b - .12), 1.3, z, { sharp: true }) }); C.dx.forEach(x => B.box(C.door, .55, .16, steel, x, C.h - .55, z, { sharp: true })) };
+  wall(S0, -hw + .08); C.dx.forEach(x => S0.box(C.door, C.h, .14, st2, x, 0, -hw + .08, { sharp: true })); wall(Fr, hw - .08); G0.box(C.L, 2.3, .04, glass, 0, 1.35, -hw + .08, { sharp: true }); segs.forEach(([a, b]) => G0.box(b - a, 2.3, .04, glass, (a + b) / 2, 1.35, hw - .08, { sharp: true }));
+  [-1, 1].forEach(k => S0.box(.14, C.h, C.w, steel, k * (hl - .07), 0, 0, { sharp: true })); segs.forEach(([a, b], i) => { S0.box(b - a - .5, .2, .95, i % 2 ? seat : seat2, (a + b) / 2, .82, -hw + .72); S0.box(b - a - .5, .85, .16, i % 2 ? seat : seat2, (a + b) / 2, 1, -hw + .26); S0.box(b - a - .8, .8, .7, st2, (a + b) / 2, 0, -hw + .6, { sharp: true }) });
+  [-2.2, 2.2, -6.8, 6.8].forEach(x => { S0.add(geoCyl(.045, .045, C.h, 8), pole, x, C.h / 2, .15) }); S0.box(C.L - 1.4, .06, .06, pole, 0, 4.12, -.7, { sharp: true });
+  for (let i = -3; i <= 3; i++) if (Math.abs(i) > 1) S0.box(1.5, .5, .04, mat([0x2E8BFF, 0xFF4F8B, 0xFFC21A, 0x45C25B, 0xA24CFF, 0xE8432F, 0x22D3FF][i + 3], { roughness: .5 }), i * 2.3, C.h - .72, -hw + .2, { sharp: true });
+  const a = new T.Group(), f = new T.Group(), gl = new T.Group(); S0.done(a, false); Fr.done(f, false); G0.done(gl, false); MT.front = []; MT.doors = [];
+  [-1, 0, 1].forEach(i => { const c = new T.Group(); c.position.x = i * (C.L + .5); tr.add(c); (i ? [a.clone(), f.clone(), gl.clone()] : [a, f, gl]).forEach((o, n) => { c.add(o); if (!i && n) MT.front.push(o) }); C.dx.forEach(x => [-1, 1].forEach(k => { const d = new T.Group(); part(C.door / 2, 1.4, .1, st2, 0, 0, 0, d, { sharp: true }); part(C.door / 2, .5, .1, st2, 0, C.h - 1.05, 0, d, { sharp: true }); [-1, 1].forEach(q => part(.16, 2.2, .1, st2, q * (C.door / 4 - .08), 1.35, 0, d, { sharp: true })); part(C.door / 2, 2.1, .03, glass, 0, 1.38, 0, d, { sharp: true }); part(.05, C.h - .55, .13, black, -k * (C.door / 4 - .02), 0, 0, d, { sharp: true }); d.position.set(x + k * C.door / 4, 0, hw - .2); d.userData = { x: d.position.x, k }; c.add(d); MT.doors.push(d); if (!i) MT.front.push(d) })) });
+  // both ends: a cab face with lights and the line badge
+  const face = k => { const g = new T.Group(); part(.5, C.h + .2, C.w - .1, steel, 0, -.1, 0, g, { r: .2 }); part(.1, 1.5, C.w - 1, black, k * .24, 2.2, 0, g, { r: .04 }); part(.12, .35, C.w - .4, stripe, k * .24, 1.2, 0, g, { sharp: true }); [-1.6, 1.6].forEach(z => { const l = mesh(geoCyl(.24, .24, .12, 16), mat(0xFFFFFF, { emissive: 0xFFF1C8, emissiveIntensity: 3 }), k * .28, .65, z, g); l.rotation.z = Math.PI / 2; const s = sprite(TX.glow, 2.6, 2.6, { color: 0xFFE9B0, blending: T.AdditiveBlending, opacity: .8 }); s.position.set(k * .5, .65, z); g.add(s) }); const b = mesh(geoCyl(.36, .36, .08, 22), mat(0xFFC21A, { emissive: 0xFFC21A, emissiveIntensity: .7 }), k * .3, 4, 0, g); b.rotation.z = Math.PI / 2; g.position.x = k * (1.5 * C.L + .75); tr.add(g) }; face(1); face(-1);
+  MT.led = mesh(new T.PlaneGeometry(5.6, .58), new T.MeshBasicMaterial({ toneMapped: false }), 0, C.h - .56, -hw + .28, tr, { noCast: true }); tr.position.set(60, 0, C.z);
+}
+function metroDoors(q) { MT.doors.forEach(d => { d.position.x = d.userData.x + d.userData.k * q * (CAR.door / 2 - .06) }) }
+function ledTex(t) { return ctex(1024, 106, g => { g.fillStyle = '#0A0D12'; g.fillRect(0, 0, 1024, 106); g.fillStyle = '#FFB53A'; g.font = '700 62px Overpass, Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, 512, 58, 980) }) }
+/* ---------- the ride ---------- */
+// one hand on the pole while the car shakes
+const hpQ = new T.Quaternion(), hpE = new T.Euler();
+function holdPole(av, t) { const s = Math.sin(t * 7) * .05; av.bones[RUA].quaternion.setFromEuler(hpE.set(-2.25 + s, 0, -.32)); av.bones[RLA].quaternion.setFromEuler(hpE.set(-.55 - s, 0, 0)) }
+const ease01 = p => p * p * (3 - 2 * p);
+function entrance(d) { return { x: d.x + Math.sin(d.face) * -1.6, z: d.z + Math.cos(d.face) * -1.6, f: d.face } } // where the stairs start, and which way is out
+function rideSubway(id) {
+  const to = SUBWAY.find(x => x.id === id); if (!to || cine || PU.on) return; closePanel(); const land = { x: to.x + Math.sin(to.face) * 1.4, z: to.z + Math.cos(to.face) * 1.4, face: to.face };
+  if (!ok3d || st.set.skip) { teleport(land); if (to.id === 'plaza') st.visited = true; return }
+  if (!MS) buildMetro(); let from = null, bd = 1e9; SUBWAY.forEach(s => { const q = Math.hypot(s.x - P.x, s.z - P.z); if (q < bd) { bd = q; from = s } }); const near0 = bd < 9, A = entrance(from), Z = entrance(to), long = !st.rides || !ridden.has(id); st.rides = (st.rides || 0) + 1; ridden.add(id);
+  const W = (e, lx, y, lz) => new T.Vector3(e.x + Math.cos(e.f) * lx + Math.sin(e.f) * lz, y, e.z - Math.sin(e.f) * lx + Math.cos(e.f) * lz), g = player, hw = CAR.w / 2;
+  cine = { cp: new T.Vector3(), lp: new T.Vector3(), cut: true, drift: 0, hold: true, ride: true }; app.classList.add('cine', 'riding'); const el = $('#ride'); el.hidden = false; el.classList.remove('dark'); $('#rideT').textContent = 'Next stop: ' + to.name; if (pTag) pTag.visible = false; if (auraM) auraM.visible = false; pShadow.visible = false; stopAct(pAv); P.vx = P.vz = 0;
+  const old = MT.led.material.map; MT.led.material.map = ledTex('Next stop: ' + to.name); MT.led.material.needsUpdate = true; if (old) old.dispose(); const sign = d => { const o = MT.sign.map; MT.sign.map = stationTex(d.name); if (o) o.dispose() }; sign(from);
+  // shots: [name, seconds]; the first ride to a stop shows everything, later ones are shorter
+  const list = long ? [['down', 1.75], ['wait', 2.5], ['board', 1.75], ['trip', 2.5], ['arrive', 2.9], ['up', 1.75]] : [['down', 1.5], ['trip', 1.7], ['up', 1.6]];
+  // the ride ends with a view past the sign, towards the office or the plaza
+  const [gx, gz] = to.id === 'plaza' ? [0, 0] : [to.x + Math.sin(to.face) * 6, to.z + (to.z > 0 ? 14 : -14)], sideOf = d => Math.sin(to.face + d) * (gx - to.x) + Math.cos(to.face + d) * (gz - to.z), dy = sideOf(.78) > sideOf(-.78) ? .78 : -.78, yawE = Z.f + Math.PI + dy, sd = -Math.sign(dy);
+  const st0 = { i: -1, t: 0, dark: false }, fadeT = .2; let over = false; const order = v => g.traverse(o => { if (o.isMesh && !o.material.transparent) o.renderOrder = v });
+  const pose = (x, y, z, r, mode, sp, dt) => { g.position.set(x, y, z); g.rotation.y = r; animAvatar(pAv, dt, mode, sp || 0, 0) }, bag = dt => { if (pBag) { pBag.parent.getWorldQuaternion(bagQ).invert(); bagT.setFromAxisAngle(bagY, g.rotation.y); bagQ.multiply(bagT); pBag.quaternion.slerp(bagQ, 1 - Math.exp(-dt * 16)) } };
+  const inMetro = on => { if (on) { MS.add(g); view.scene = MS; view.cam = MC2 } else { S.add(g); view.scene = view.cam = null } };
+  const enter = n => {
+    order(0); MT.front.forEach(o => { o.visible = n !== 'trip' }); MT.tun.visible = n === 'trip'; MT.pg.visible = n !== 'trip'; MT.folk.forEach(f => { if (f.plat) f.a.g.visible = n !== 'trip' }); MT.train.children.forEach(c => { if (c.isGroup && Math.abs(c.position.x) > 5) c.visible = n !== 'trip' });
+    if (n === 'down') { inMetro(false); order(-3) } if (n === 'up') { inMetro(false); order(-3); SFX.whoosh(); teleport({ x: Z.x, z: Z.z, face: Z.f }, true); if (to.id === 'plaza') st.visited = true } if (n === 'wait') { inMetro(true); SFX.train() } if (n === 'board') SFX.ding(); if (n === 'trip') { inMetro(true); SFX.train() } if (n === 'arrive' || n === 'up') $('#rideT').textContent = to.name; if (n === 'arrive') { inMetro(true); sign(to); SFX.train() }
+  };
+  const L = (a, b, p) => lerp(a, b, p), cam2 = (px, py, pz, lx, ly, lz, fov) => { if (RC2.f !== fov) { RC2.f = fov; MC2.fov = fov; MC2.updateProjectionMatrix() } MC2.position.set(px, py, pz); MC2.lookAt(lx, ly, lz) }, port = () => app.clientWidth < app.clientHeight ? 1.45 : 1;
+  const play = (n, t, D, dt) => { // draws one shot at time t of D
+    const p = clamp(t / D, 0, 1), e = ease01(p), k = port();
+    if (n === 'down') { const z = L(near0 ? 1.5 : .8, WELL.z1 + .3, p), y = z < WELL.z0 ? .26 + (z - WELL.z0) / (WELL.z1 - WELL.z0) * -WELL.d : .26, v = W(A, 0, y, z); pose(v.x, y, v.z, A.f + Math.PI, 'walk', 3.6, dt); cam.position.copy(W(A, 3.9 * k - e * .7, 3.7 - e * .5, 4.9 * k - e * 1.1)); cine.lp.copy(W(A, 0, 1.75 - e * 1.1, -1.2 - e)); cam.lookAt(cine.lp) }
+    if (n === 'up') { const q = clamp(t / (D - .35), 0, 1), z = L(WELL.z1 + .6, 3, q), y = z < WELL.z0 ? .26 + (z - WELL.z0) / (WELL.z1 - WELL.z0) * -WELL.d : .26, v = W(Z, 0, y, z); pose(v.x, y, v.z, Z.f, q < 1 ? 'walk' : 'idle', q < 1 ? 4.4 : 0, dt); P.x = v.x; P.z = v.z; P.y = Math.max(.3, y); P.face = Z.f; const a = W(Z, sd * 3.8 * k, 2.6, 6.2 * k), cp = Math.cos(pitch) * dist, b = new T.Vector3(v.x + Math.sin(yawE) * cp, P.y + 2.4 + Math.sin(pitch) * dist, v.z + Math.cos(yawE) * cp), m = ease01(clamp((t - D * .5) / (D * .5), 0, 1)), sw = new T.Vector3().lerpVectors(a, b, m); sw.add(W(Z, sd * 3.2 * Math.sin(m * Math.PI), Math.sin(m * Math.PI) * .8, 0).sub(W(Z, 0, 0, 0))); cam.position.copy(sw); cine.lp.set(v.x, Math.max(y, .1) + L(1.5, 2.4, m), v.z); cam.lookAt(cine.lp) }
+    if (n === 'wait') { const s = Math.min(1, t / 1.95), x = L(-20.4, CAR.dx[0], s), sy = Math.max(0, (-12.9 - x) / .62 * .5), z = L(4.4, .4, ease01(clamp((x + 12) / 7, 0, 1))); pose(x, sy, z, s < 1 ? L(Math.PI / 2, Math.PI * .78, clamp((x + 12) / 6, 0, 1)) : L(Math.PI * .78, Math.PI, clamp((t - 1.95) / .25, 0, 1)), s < 1 ? 'walk' : 'idle', s < 1 ? 7.6 : 0, dt); MT.train.position.x = 62 * Math.pow(1 - clamp(t / 2.35, 0, 1), 2.2); metroDoors(0); cam2(L(3.2, 1.2, e) * k, L(2.5, 2.2, e), 6.6, L(-9, -3.4, e), L(2.1, 1.75, e), L(1.5, -1.5, e), 50 + (k - 1) * 40) }
+    if (n === 'board') { const o = ease01(clamp(t / .4, 0, 1)) * (1 - ease01(clamp((t - 1.3) / .4, 0, 1))), s = clamp((t - .35) / .85, 0, 1), z = L(.4, CAR.z + .3, s); MT.train.position.x = 0; metroDoors(o); pose(CAR.dx[0], 0, z, Math.PI, s > 0 && s < 1 ? 'walk' : 'idle', s > 0 && s < 1 ? 4.6 : 0, dt); cam2(CAR.dx[0] + L(2.6, 1.5, e), L(2.5, 2.2, e), L(5.6, 4.1, e), CAR.dx[0], 1.75, -3, 46 + (k - 1) * 30) }
+    if (n === 'trip') { const sw = Math.sin(t * 7) * .02, x = 2.88; MT.train.position.set(Math.sin(t * 9) * .02, Math.abs(Math.sin(t * 13)) * .025, CAR.z); metroDoors(0); MT.tun.position.x = -((t * 46) % 6); const fl = Math.max(0, Math.sin(t * 46 / 6 * Math.PI * 2)); MT.pass.intensity = fl * 1.6; MT.hemi.intensity = 1.75 + fl * .35; pose(x, .02, CAR.z - .3, .1, 'idle', 0, dt); pAv.body.rotation.z = sw * 2.2; holdPole(pAv, t); cam2(L(-2.4, -.6, e), L(2.5, 2.3, e) + sw, CAR.z + 5.4, L(k > 1 ? 1.4 : .9, 1.6, e), 1.95 + sw, CAR.z - .6, 52 + (k - 1) * 40) }
+    if (n === 'arrive') { MT.pass.intensity = 0; MT.hemi.intensity = 2.1; const a = clamp(t / 1.15, 0, 1), o = ease01(clamp((t - 1.15) / .35, 0, 1)), s = clamp((t - 1.45) / 1.3, 0, 1); MT.train.position.x = -46 * Math.pow(1 - a, 2.2); metroDoors(o); pose(CAR.dx[1] + MT.train.position.x, 0, L(CAR.z + .4, 3.4, s), 0, s > 0 ? 'walk' : 'idle', s > 0 ? 6 : 0, dt); cam2(CAR.dx[1] + L(-6.5, -1.6, e), L(1.5, 2.1, e), L(5.6, 7, e), CAR.dx[1] + L(-2, 0, e), 1.8, -2, 48 + (k - 1) * 34) }
+    if (n !== 'down' && n !== 'up') { MT.pblob.position.set(g.position.x, g.position.y + .03, g.position.z); MT.folk.forEach(f => { if (!f.a.g.visible || (n === 'trip') === !!f.plat) return; if (f.plat && Math.hypot(f.a.g.position.x - g.position.x, f.a.g.position.z - g.position.z) < 9) f.a.look = lookAt(f.a, MT.train.position.x * .4, 2, -4, 40); animAvatar(f.a, dt, f.md, 0, 0) }) } bag(dt);
+  };
+  const finish = () => { if (over) return; over = true; order(0); inMetro(false); MT.pass.intensity = 0; pAv.body.rotation.z = 0; if (pTag) pTag.visible = true; if (auraM) auraM.visible = true; pShadow.visible = true; cine = null; app.classList.remove('cine', 'riding'); el.hidden = true; el.classList.remove('dark'); const at = W(Z, 0, 0, 3); P.x = at.x; P.z = at.z; P.y = .4; P.vy = 0; P.face = Z.f; yaw = yawE; camD = dist; if (to.id === 'plaza') st.visited = true; if (rideSkip === skip) rideSkip = null };
+  const skip = () => { if (st0.i < list.length - 1) { el.classList.add('dark'); st0.i = list.length - 2; st0.t = list[st0.i][1]; st0.jump = .12 } else finish() }; rideSkip = skip; let shown = '';
+  anim((tt, dt) => {
+    if (over) return false; if (st0.jump > 0) { st0.jump -= dt; if (st0.jump > 0) return } if (st0.i < 0) { st0.i = 0; st0.t = 0 } let [n, D] = list[st0.i]; if (st0.t >= D) { if (++st0.i >= list.length) { finish(); return false } st0.t = 0; [n, D] = list[st0.i] }
+    if (shown !== st0.i) { shown = st0.i; enter(n); el.classList.toggle('sg', n === 'trip') } st0.t += dt; play(n, Math.min(st0.t, D), D, dt); const cut = n === 'wait' || n === 'board' && 0, dk = D - st0.t < fadeT && !(n === 'wait') && n !== 'up'; if (dk !== st0.dark) { st0.dark = dk; el.classList.toggle('dark', dk) }
+  });
+}
+const ridden = new Set(), RC2 = { f: 0 }; let rideSkip = null;
+
+/* ================= PORTRAITS: a small picture of every worker for the windows =================
+   One picture per frame is drawn into a corner of the game canvas, copied, and painted over by the next game frame. */
+const FACE = new Map(), FACEQ = [], FPX = 264; let FS3 = null, FCAM = null;
+function faceHTML(id, m, off) { return `<canvas class="pf" width="132" height="132" data-p="${id}|${m || 0}${off ? '|x' : ''}" aria-hidden="true"></canvas>` }
+function fillFaces(root) {
+  FACEQ.length = 0; if (!ok3d) return;
+  root.querySelectorAll('canvas.pf').forEach(c => { const f = FACE.get(c.dataset.p); if (f) c.getContext('2d').drawImage(f, 0, 0); else FACEQ.push(c) });
+}
+function faceShot(key) {
+  const [id, m, off] = key.split('|'), u = UNITS.find(q => String(q.id) === id); if (!u) return null;
+  if (!FS3) { buildPull(); FS3 = new T.Scene(); RS.children.filter(o => o.isLight).forEach(l => { const q = l.clone(); FS3.add(q); if (q.target) FS3.add(q.target) }); FS3.environment = RS.environment; FS3.fog = RS.fog; FCAM = new T.PerspectiveCamera(30, 1, .1, 30); FCAM.position.set(-1, 2.8, 4.1); FCAM.lookAt(0, 2.36, 0); FS3.background = new T.Color() }
+  const av = workerAvatar(keyOf(u.id, +m, 0)); av.g.position.set(0, 0, 0); av.g.scale.setScalar(1); av.mood = 'happy'; av.moodT = 2; animAvatar(av, .016, 'idle', 0, 0); FS3.add(av.g);
+  FS3.background.set(off ? '#A9BDD0' : TIERS[u.t].c); if (!off) FS3.background.lerp(new T.Color('#ffffff'), .28); if (off) silhouette(av, true);
+  const pr = R.getPixelRatio(), s = FPX / pr, c = document.createElement('canvas'), cw = R.domElement.width, ch = R.domElement.height, tm = R.toneMappingExposure; c.width = c.height = 132;
+  R.setRenderTarget(null); R.setViewport(0, 0, s, s); R.setScissor(0, 0, s, s); R.setScissorTest(true); R.render(FS3, FCAM); c.getContext('2d').drawImage(R.domElement, 0, ch - FPX, FPX, FPX, 0, 0, 132, 132); R.toneMappingExposure = tm;
+  R.setScissorTest(false); R.setViewport(0, 0, cw / pr, ch / pr); FS3.remove(av.g); if (off) silhouette(av, false); dropAvatar(av); return c;
+}
+function facesTick() {
+  while (FACEQ.length) { const c = FACEQ.shift(); if (!c.isConnected) continue; const k = c.dataset.p; let f = FACE.get(k), made = false; if (!f) { f = faceShot(k); made = true; if (!f) continue; FACE.set(k, f) } c.getContext('2d').drawImage(f, 0, 0); if (made) return }
+}
 
 /* ================= HUD ================= */
 function toast(msg, cls) { const d = document.createElement('div'); d.className = 'toast ' + (cls || 'g'); d.textContent = msg; const t = $('#toasts'); t.appendChild(d); while (t.children.length > 2) t.firstChild.remove(); setTimeout(() => d.remove(), 2800) }
@@ -2168,21 +2577,21 @@ function showCard(u, m, isNew) { const TT = TIERS[u.t]; $('#card').style.setProp
 function showBan(u) { const b = $('#ban'); b.textContent = u.t === 11 ? 'FIRST EVER: ' + u.name + '!' : TIERS[u.t].n.toUpperCase() + '! ' + u.name; b.classList.add('on'); banT = 2.4 + TIERS[u.t].l * .6 }
 function showBanText(t) { const b = $('#ban'); b.textContent = t; b.classList.add('on'); banT = 3.5 }
 function drawClovers() {
-  $('#clovers').innerHTML = CLV.map(([id, lab, col, , mm]) => { const n = st.cl[id], on = st.armed === id; return `<button class="cl g" data-cl="${id}" style="--cc:${col}" aria-pressed="${on}" ${n ? '' : 'disabled'} aria-label="${lab}, ${n} left${on ? ', on the briefcase lock for the next deal' : ''}"><svg viewBox="0 0 18 20" width="20" height="22" aria-hidden="true"><g fill="${col}"><circle cx="5.5" cy="5.5" r="4"/><circle cx="12.5" cy="5.5" r="4"/><circle cx="5.5" cy="12.5" r="4"/><circle cx="12.5" cy="12.5" r="4"/></g><path d="M9 9l5 10" stroke="${col}" stroke-width="2" stroke-linecap="round"/></svg>${n}</button>` }).join(''); drawGo(); if (ok3d) updSticker()
+  $('#clovers').innerHTML = CLV.filter(c => c[0] === 'g' || st.cl[c[0]] > 0 || st.armed === c[0]).map(([id, lab, col, , mm]) => { const n = st.cl[id], on = st.armed === id; return `<button class="cl gl" data-cl="${id}" style="--cc:${col}" aria-pressed="${on}" ${n ? '' : 'disabled'} aria-label="${lab}, ${n} left${on ? ', on the briefcase lock for the next deal' : ''}"><svg viewBox="0 0 18 20" width="20" height="22" aria-hidden="true"><g fill="${col}"><circle cx="5.5" cy="5.5" r="4"/><circle cx="12.5" cy="5.5" r="4"/><circle cx="5.5" cy="12.5" r="4"/><circle cx="12.5" cy="12.5" r="4"/></g><path d="M9 9l5 10" stroke="${col}" stroke-width="2" stroke-linecap="round"/></svg>${n}</button>` }).join(''); drawGo(); if (ok3d) updSticker()
 }
 function drawGo() {
   const a = CLV.find(c => c[0] === st.armed), pr = $('#pr'), full = 364, pmax = 50 - 3 * st.up.pity;
   pr.setAttribute('stroke', a ? a[2] : '#A24CFF'); pr.setAttribute('stroke-dasharray', a ? full + ' ' + full : Math.round(full * clamp(1 - st.pity / pmax, 0, 1)) + ' ' + full);
   const tn = !st.tutEpic && st.deals < 15 ? 15 - st.deals : 0;
   $('#gs').textContent = a ? a[4] + ' luck' : st.luckyArmed ? '×10 luck' : tn ? 'Epic in ' + tn : st.pity > 0 ? 'Epic in ' + Math.max(0, st.pity) : 'Epic now!';
-  $('#mx').textContent = '×' + (st.gp.mega ? 10 : 1 + st.up.multi); const au = $('#auto'); au.setAttribute('aria-pressed', !!(st.up.auto && st.autoOn)); au.disabled = !st.up.auto; au.title = st.up.auto ? '' : 'Unlock in Upgrades'
+  $('#mx').textContent = '×' + (st.gp.mega ? 10 : 1 + st.up.multi); const au = $('#auto'); au.setAttribute('aria-pressed', !!(st.up.auto && st.autoOn)); au.hidden = au.disabled = !st.up.auto; au.title = st.up.auto ? '' : 'Unlock in Upgrades'
 }
-function drawFeed() { $('#feed').innerHTML = st.feed.slice(0, 3).reverse().map(([t, n]) => { const c = typeof t === 'number' ? TIERS[t].c : t, hi = typeof t !== 'number' || t >= 3; return `<div class="fd g"${hi ? ` style="box-shadow:0 0 0 1.5px ${c},0 3px 0 rgba(5,48,86,.2)"` : ''}><i style="background:${c}"></i><span>${esc(n)}</span></div>` }).join('') }
-function drawNews() { if (ok3d) updNewsMarks(); const nw = $('#news'); nw.classList.toggle('up', !!(news && news.m > 1)); nw.classList.toggle('down', !!(news && news.m < 1)); $('#nw').textContent = news ? news.t : nextNews ? 'Insider: ' + nextNews[0] : 'Market calm' }
+function drawFeed() { $('#feed').innerHTML = st.feed.slice(0, 3).reverse().map(([t, n]) => { const c = typeof t === 'number' ? TIERS[t].c : t, hi = typeof t !== 'number' || t >= 3; return `<div class="fd gl"${hi ? ` style="--fc:${c}"` : ''}><i style="background:${c}"></i><span>${esc(n)}</span></div>` }).join('') }
+function drawNews() { if (ok3d) updNewsMarks(); const nw = $('#news'); $('#top').classList.toggle('act', !!(news || nextNews) || $('#sign').textContent.length > 22); nw.classList.toggle('up', !!(news && news.m > 1)); nw.classList.toggle('down', !!(news && news.m < 1)); $('#nw').textContent = news ? news.t : nextNews ? 'Insider: ' + nextNews[0] : 'Market calm' }
 function drawBoosts() {
   const b = st.boost, L = []; if (b.coffee > 0) L.push(['Coffee ×2', b.coffee, '#8A5A2B']); if (b.energy > 0) L.push(['Speed ×2', b.energy, '#0EA5E0']); if (b.potion > 0) L.push(['Luck ×2', b.potion, '#A24CFF']); if (b.star > 0) L.push(['Server luck ×2', b.star, '#FFB000']); if (b.sl2 > 0) L.push(['Server luck ×2', b.sl2, '#FFB000']); if (b.sl5 > 0) L.push(['Server luck ×5', b.sl5, '#FFB000']); if (b.ny > 0) L.push(['New Year ×5 luck', b.ny, '#22D3FF']); if (b.umbrella > 0) L.push(['Umbrella', b.umbrella, '#FF4F8B']); if (b.crash > 0) L.push(['Crash ×0.75', b.crash, '#C21E5C']); if (rushOn()) L.push(['Rush ×10 luck', b.rush || 0, '#FFB000']); if (st.luckyArmed) L.push(['Lucky Deal', 0, '#3FB523']);
-  const mx = app.classList.contains('slim') ? 1 : 2; if (L.length > mx) { L.sort((a, c) => (a[1] || 1e9) - (c[1] || 1e9)); const r = L.splice(mx).length; L.push(['+' + r, 0, '#7CC3E8']) } // one row: the ones that end first
-  const h = L.map(([n, t, c]) => `<div class="chip g" style="box-shadow:0 0 0 1.5px ${c},0 3px 0 rgba(5,48,86,.2)">${n}${t ? ' ' + fmtT(t) : ''}</div>`).join(''); const el = $('#boosts'); if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h }
+  const mx = app.classList.contains('slim') || app.clientHeight > app.clientWidth ? 1 : 2; if (L.length > mx) { L.sort((a, c) => (a[1] || 1e9) - (c[1] || 1e9)); const r = L.splice(mx).length; L.push(['+' + r, 0, '#7CC3E8']) } // one row: the ones that end first
+  const h = L.map(([n, t, c]) => `<div class="chip gl" style="border-color:${c}">${n}${t ? ' ' + fmtT(t) : ''}</div>`).join(''); const el = $('#boosts'); if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h }
 }
 function drawEvent() {
   const e = $('#ev'); let h = '';
@@ -2200,7 +2609,6 @@ function tickHud() {
   const nu = nextUp(); $('#g1b').style.width = (nu ? Math.min(100, st.cash / nu.c * 100) : 100) + '%';
   const rq = ipoReq(), ready = st.cash >= rq; $('#g2').textContent = ready ? 'IPO READY!' : 'IPO ' + (st.ipo + 1); $('#g2b').style.width = Math.min(100, st.cash / rq * 100) + '%'; $('#g2v').textContent = ready ? 'TAP' : fmt(st.cash) + ' / ' + fmt(rq); $('#ipog').classList.toggle('ready', ready);
   if (ready && !ipoTold && st.tut >= TDONE) { ipoTold = true; hugoPop('$' + fmt(rq) + ' reached! Tap IPO: bigger office, you keep your team.', 7); SFX.fan() } if (!ready) ipoTold = false;
-  $('#ixn').textContent = idxFound() + '/' + CORE.length;
   if (st.tut === 2 && st.cash >= 100) tutGo(3);
   let aff = 0; UPG.forEach(u => { if (st.up[u.id] < u.max && st.cash >= cost(u)) aff++ }); SUPG.forEach(u => { if (st.sup[u.id] < u.max && st.shares >= scost(u)) aff++ }); const bu = $('#bdu'); bu.hidden = !aff; bu.textContent = aff;
   let it = 0; Object.values(st.items).forEach(v => it += v); const bi = $('#bdi'); bi.hidden = !it; bi.textContent = it;
@@ -2247,7 +2655,7 @@ const LES = {
   lock: { t: 'LOCK keeps a worker safe: nobody can sell or merge them by accident.', at: () => '#wb [data-act=lock]', next: 'Got it', show: true } };
 function lesGo(n) { les = n; if (!n) SP.on = false; drawTut() }
 function lesTick() {
-  if (!les) { if (st.tut < TDONE || st.taught.merge || cur || cine || busy || st.gp.amerge || app.classList.contains('riding') || !$('#hugo').hidden) return; const k = canMerge(); if (!k) return; lesK = k; st.taught.merge = true; if (hugoAv) playAct(hugoAv, 'wave'); lesGo('merge'); return }
+  if (!les) { if (st.tut < TDONE || st.taught.merge || cur || cine || busy || PU.on || st.gp.amerge || app.classList.contains('riding') || !$('#hugo').hidden) return; const k = canMerge(); if (!k) return; lesK = k; st.taught.merge = true; if (hugoAv) playAct(hugoAv, 'wave'); lesGo('merge'); return }
   if (les === 'merge' && cur === 'workers') lesGo('merge2'); if (les === 'merge2' && cur !== 'workers') lesGo(''); if (les === 'lock' && cur !== 'workers') lesGo(''); if ((les === 'merge' || les === 'merge2') && !((st.inv[lesK] || 0) >= 3)) { lesK = canMerge() || ''; if (!lesK) lesGo('') }
 }
 function tutStep() { const s = les ? LES[les] : TUT[st.tut]; if (!s) return null; if (s.seq) { const q = s.seq[tsub]; return { t: q[0], at: q[1], next: tsub < 3 ? 'Next' : "Let's go!", show: true } } return { t: typeof s.t === 'function' ? s.t() : s.t, at: s.at ? s.at() : null, next: s.next, show: s.show } }
@@ -2258,7 +2666,7 @@ const SP = { v: {}, on: false, x: 0, y: 0, w: 0, h: 0, c: 0 };
 const spSet = (k, v, f) => { if (SP.v[k] !== v) { SP.v[k] = v; f(v) } };
 const spBox = (id, x, y, w, h) => { w = Math.max(0, w); h = Math.max(0, h); spSet(id, x + ',' + y + ',' + w + ',' + h, () => Object.assign($(id).style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' })) };
 function spotTick() {
-  const sp = $('#spot'), off = (st.tut >= TDONE && !les) || cine || cur === 'move' || app.classList.contains('riding'), s = off ? null : tutStep();
+  const sp = $('#spot'), off = (st.tut >= TDONE && !les) || cine || PU.on || cur === 'move' || app.classList.contains('riding'), s = off ? null : tutStep();
   if (!s) { spSet('hid', true, v => { sp.hidden = v }); SP.on = false; return } let sel = s.at, txt = s.t;
   if (sel && cur && !sel.startsWith('#wb')) { sel = '#wx'; txt = 'Close this window first.' }
   spSet('hid', false, v => { sp.hidden = v }); spSet('txt', txt, v => { $('#tipT').textContent = v }); spSet('nx', s.next || '', v => { $('#tipN').hidden = !v; $('#tipN').textContent = v }); spSet('skt', les ? 'Skip' : 'Skip tutorial', v => { $('#tipS').textContent = v }); spSet('sk', st.tut < 3 || !!s.next && !!les, v => { $('#tipS').hidden = v }); spSet('bt', !s.next && st.tut < 3, v => { $('#tipB').hidden = v });
@@ -2287,7 +2695,7 @@ let cur = null, tab = { ranks: 'deals', up: 'cash', idx: 'all', it: 'items' }, r
 const IPHONE = /iPhone|iPod/.test(navigator.userAgent), FRAMED = window.top !== window.self, STANDALONE = navigator.standalone === true || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
 const SHARE = '<svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px"><path d="M12 15V3M8 6.5L12 3l4 3.5M7 10H5v11h14V10h-2"/></svg>';
 const TITLES = { ipodone: 'IPO complete', subway: 'Subway', elevator: 'Elevator', workers: 'Your team', upgrades: 'Upgrades', items: 'Items and charms', index: 'Index', ranks: 'Leaderboards', shop: 'Shop', daily: 'Daily reward', quests: 'Daily quests', settings: 'Settings', odds: 'Luck and odds', market: "Hugo's Hot Dogs & Deals", ipo: 'IPO bell', away: 'Welcome back', fs: 'Full screen', move: 'Your progress' };
-function openPanel(id) { if (cine) return; hideLoot(); cur = id; app.classList.add('panel'); $('#layer').hidden = false; $('#wt').textContent = TITLES[id]; render(id); tickHud(); SFX.click(); if (!TOUCH) setTimeout(() => $('#wx').focus(), 0) }
+function openPanel(id) { if (cine || PU.on) return; hideLoot(); cur = id; app.classList.add('panel'); $('#layer').hidden = false; $('#wt').textContent = TITLES[id]; $('.win').dataset.w = id; const ic = document.querySelector(`#hud [data-open=${id}] svg.i`); $('#wi').innerHTML = ic ? ic.outerHTML : ''; render(id); tickHud(); SFX.click(); if (!TOUCH) setTimeout(() => $('#wx').focus(), 0) }
 function closePanel() { cur = null; app.classList.remove('panel'); $('#layer').hidden = true; resetArm = false; cv.focus() }
 $('#wx').addEventListener('click', closePanel); $('#scrim').addEventListener('click', closePanel);
 function refreshCosts() { document.querySelectorAll('#wb [data-cost]').forEach(b => { b.disabled = (b.dataset.cur === 'sh' ? st.shares : st.cash) < +b.dataset.cost }) }
@@ -2300,9 +2708,9 @@ function render(id) {
     const muts = [['paint', 1, 'Gold'], ['dust', 2, 'Diamond'], ['rainbow', 3, 'Rainbow']].filter(x => st.items[x[0]]);
     const sb = setBonus(), SB = Object.keys(sb).map(k => k + ' +20%'); if (bullBear()) SB.push('Bull & Bear +50%');
     h = `<div class="bar2"><div class="stat"><small>Income</small><b>$${fmt(income())}/s</b></div><div class="stat"><small>Desks · room ${deskCap()}</small><b>${Math.min(st.desks.length, deskN())}/${deskN()}</b></div>${floorsFor(st.ipo) ? `<div class="stat"><small>Floors</small><b>${floorsFor(st.ipo) + 1}</b></div>` : ''}<div class="stat"><small>Team</small><b>${totalUnits()}/500</b></div><button class="btn lime" data-act="best">Place best</button></div>
-  <p class="note">${SB.length ? 'Set bonus: ' + SB.join(' · ') : 'Tip: 5 workers of one sector at desks = +20% for that sector.'}${muts.length ? ' · Tap Gold, Diamond or Rainbow on a worker to use your items.' : ''}</p><div class="how"><span><b>Merge</b> 3 the same → 1 with a ★, earns ×${STAR}</span><span><b>Lock</b> safe from selling and merging</span><span><b>Sell</b> 1 minute of their income</span></div><div class="cards">` +
+  <p class="note">${SB.length ? 'Set bonus: ' + SB.join(' · ') : '5 workers of one sector at desks give +20% for that sector.'}${muts.length ? ' Tap Gold, Diamond or Rainbow on a worker to use your items.' : ''}<br><b>Merge</b> turns 3 the same into one ★ that earns ×${STAR}. <b>Lock</b> keeps a worker safe from selling and merging. <b>Sell</b> pays 1 minute of income.</p><div class="cards">` +
       (keysAll.map(k => { const { u, m, s } = parseK(k); const od = onDesk(k), n = st.inv[k], lk = !!st.locks[k], c = TIERS[u.t].c;
-        return `<div class="card wk${od ? ' on' : ''}" style="--rc:${c}"><div class="wh"><b>IR:${u.tk}</b><span>${TIERS[u.t].n}</span></div><h3>${esc(u.name)}${s ? ' <span class="st">' + '★'.repeat(s) + '</span>' : ''}</h3><small>${m ? '<b class="mu m' + m + '">' + MUT[m].n + '</b> · ' : ''}$${fmt(eff(k))}/s · ×${n}${od ? ' · ' + od + ' at desk' + (od > 1 ? 's' : '') : ''}${ABIL[u.id] ? '<br>★ ' + ABIL[u.id][0] : ''}</small>
+        return `<div class="card wk${od ? ' on' : ''}" style="--rc:${c}"><div class="pw">${faceHTML(u.id, m)}<b>×${n}</b></div><div class="wi"><h3>${esc(u.name)}${s ? ' <span class="st">' + '★'.repeat(s) + '</span>' : ''}</h3><span class="in">$${fmt(eff(k))}/s</span><small><span class="ti">${TIERS[u.t].n}</span>${m ? ' <b class="mu m' + m + '">' + MUT[m].n + '</b>' : ''}${od ? ', ' + od + ' at desk' + (od > 1 ? 's' : '') : ''}<br>${ABIL[u.id] ? '★ ' + ABIL[u.id][0] : 'IR:' + u.tk + ', ' + u.sec}</small></div>
         <div class="cb">${n >= 3 && s < 3 && !lk ? `<button class="btn gold sm" data-act="merge" data-k="${k}">Merge 3 → ★ ×${STAR}</button>` : ''}${muts.filter(x => x[1] > m).map(x => `<button class="btn aqua sm" data-act="mut" data-k="${k}" data-i="${x[0]}" data-to="${x[1]}">${x[2]}</button>`).join('')}<button class="btn g sm" data-act="lock" data-k="${k}" aria-pressed="${lk}" >${lk ? 'Locked' : 'Lock'}</button>${!lk ? `<button class="btn g sm" data-act="sell" data-k="${k}">Sell $${fmt(eff(k) * 60 * mult())}</button>` : ''}</div></div>` }).join('') || '<p>No workers yet. Press INVEST!</p>') + '</div>'
   }
   if (id === 'upgrades') {
@@ -2320,8 +2728,8 @@ function render(id) {
   }
   if (id === 'index') {
     const done = idxTiers(); h = tabsH('idx', [['all', 'Workers'], ['season', 'Seasonal'], ['ach', 'Achievements']]);
-    if (tab.idx === 'all') h += `<div class="row"><div class="grow"><small>Found</small><div class="big">${idxFound()} / ${CORE.length}</div></div><div class="grow"><small>Full rarities</small><div class="big">${done} (luck +${done * 5}%)</div></div></div><div class="grid">` + CORE.map(u => st.idx[u.id] ? `<div class="ix" style="--rc:${TIERS[u.t].c}"><b>${esc(u.name)}</b><small>IR:${u.tk} · ${TIERS[u.t].n}<br>$${fmt(u.inc)} / s · ${u.sec}${ABIL[u.id] ? '<br>' + ABIL[u.id][0] : ''}</small></div>` : `<div class="ix no" style="--rc:${TIERS[u.t].c}"><b>????</b><small>${TIERS[u.t].n}</small></div>`).join('') + '</div>';
-    if (tab.idx === 'season') h += `<p class="note">Seasonal workers are only in briefcases during their month and come back every year. They give no luck bonus, so missing one costs you nothing.</p><div class="grid">` + UNITS.filter(u => u.season).map(u => `<div class="ix${st.idx[u.id] ? '' : ' no'}" style="--rc:${TIERS[u.t].c}"><b>${st.idx[u.id] ? esc(u.name) : '????'}</b><small>${TIERS[u.t].n} · ${['', 'January', 'February', 'March', 'April', 'May', 'June', 'July and August', 'August', 'September', 'October', 'November', 'December'][u.season]}${inSeason(u) ? ' · in briefcases now' : ''}</small></div>`).join('') + '</div>';
+    if (tab.idx === 'all') h += `<div class="row"><div class="grow"><small>Found</small><div class="big">${idxFound()} / ${CORE.length}</div></div><div class="grow"><small>Full rarities</small><div class="big">${done} (luck +${done * 5}%)</div></div></div><div class="grid">` + CORE.map(u => st.idx[u.id] ? `<div class="ix" style="--rc:${TIERS[u.t].c}"><div class="pw">${faceHTML(u.id)}</div><b>${esc(u.name)}</b><small><span class="ti">${TIERS[u.t].n}</span><br>IR:${u.tk}, $${fmt(u.inc)}/s<br>${ABIL[u.id] ? '★ ' + ABIL[u.id][0] : u.sec}</small></div>` : `<div class="ix no" style="--rc:${TIERS[u.t].c}"><div class="pw">${faceHTML(u.id, 0, true)}</div><b>????</b><small><span class="ti">${TIERS[u.t].n}</span></small></div>`).join('') + '</div>';
+    if (tab.idx === 'season') h += `<p class="note">Seasonal workers are only in briefcases during their month and come back every year. They give no luck bonus, so missing one costs you nothing.</p><div class="grid">` + UNITS.filter(u => u.season).map(u => `<div class="ix${st.idx[u.id] ? '' : ' no'}" style="--rc:${TIERS[u.t].c}"><div class="pw">${faceHTML(u.id, 0, !st.idx[u.id])}</div><b>${st.idx[u.id] ? esc(u.name) : '????'}</b><small>${TIERS[u.t].n} · ${['', 'January', 'February', 'March', 'April', 'May', 'June', 'July and August', 'August', 'September', 'October', 'November', 'December'][u.season]}${inSeason(u) ? ' · in briefcases now' : ''}</small></div>`).join('') + '</div>';
     if (tab.idx === 'ach') h += `<p class="note">Pick a title to show above your head. Auras from Immortal, Megacorp Boss and Complete glow around you.</p>` + st.xtitles.map(t => `<div class="row"><div class="grow"><h3>${esc(t)}</h3><small>Shop title</small></div><button class="btn ${st.title === t ? 'lime' : 'g'}" data-act="title" data-t="${esc(t)}">${st.title === t ? 'Shown' : 'Show title'}</button></div>`).join('') + ACH.map(a => { const got = st.ach[a[0]], au = AURAS[a[0]]; return `<div class="row"${got ? '' : ' style="opacity:.6"'}><div class="grow"><h3>${a[1]}</h3><small>${a[2]} · Reward: ${a[5]}</small></div>${got ? `<div class="acts">${au ? `<button class="btn ${st.aura === a[0] ? 'lime' : 'g'}" data-act="aura" data-t="${a[0]}">${st.aura === a[0] ? 'Aura on' : 'Show aura'}</button>` : ''}<button class="btn ${st.title === a[1] ? 'lime' : 'g'}" data-act="title" data-t="${esc(a[1])}">${st.title === a[1] ? 'Shown' : 'Show title'}</button></div>` : '<span class="note">Locked</span>'}</div>` }).join('')
   }
   if (id === 'ranks') {
@@ -2333,7 +2741,7 @@ function render(id) {
     h = `<p class="note">Prototype: every purchase can be tested for free.</p>` + H3('Gamepasses') + '<div class="cards">' + SHOPP.filter(p => p[4] === 'pass').map(cardS).join('') + '</div>' + H3('Boosts and packs') + '<div class="cards">' + SHOPP.filter(p => p[4] !== 'pass').map(cardS).join('') + '</div>' }
   if (id === 'daily') { const can = st.daily.last !== today(); h = `<div class="days">${DAILY.map((d, i) => `<div class="${i === st.daily.day ? 'now' : i < st.daily.day ? 'done' : ''}"><b>Day ${i + 1}</b>${d[0]}</div>`).join('')}</div><p class="note">Missing a day only pauses your streak.</p><button class="btn lime" data-act="daily" ${can ? '' : 'disabled'}>${can ? 'Claim day ' + (st.daily.day + 1) : 'Come back tomorrow'}</button>` }
   if (id === 'quests') h = st.q.list.map((qi, j) => { const q = QPOOL[qi], v = qVal(qi), done = v >= q[2]; return `<div class="row"><div class="grow"><h3>${q[1]}</h3><small>${q[0] === 'earn' ? (done ? 'Done' : '$' + fmt(st.q.prog.earnAmt || 0) + ' / $' + fmt(st.q.earn0)) : v + ' / ' + q[2]} · Reward: ${q[4]}</small><span class="bar gn" style="display:block;margin-top:6px"><b style="width:${q[0] === 'earn' ? Math.min(100, (st.q.prog.earnAmt || 0) / st.q.earn0 * 100) : v / q[2] * 100}%"></b></span></div><button class="btn lime" data-act="quest" data-i="${j}" ${done && !st.q.got[j] ? '' : 'disabled'}>${st.q.got[j] ? 'Claimed' : 'Claim'}</button></div>` }).join('') + `<div class="row"><div class="grow"><h3>All three done</h3><small>Bonus: 1 Green clover</small></div><button class="btn lime" data-act="qbonus" ${st.q.got.every(Boolean) && st.q.got.length === 3 && !st.q.bonus ? '' : 'disabled'}>${st.q.bonus ? 'Claimed' : 'Claim'}</button></div><p class="note">New quests every day.</p>`;
-  if (id === 'odds') { const L = luckNow() * evMult(), o = odds(L); h = `<div class="row"><div class="grow"><small>Your luck</small><div class="big">×${L < 100 ? L.toFixed(2) : fmt(L)}</div><small>${CASES[caseIdx()].n} briefcase, cap ×${luckCap()}. Clovers, server luck and events go above the cap.</small></div></div>` + [...Array(11)].map((_, i) => 11 - i).map(t => `<div class="row" style="padding:8px 12px"><span class="sw3" style="background:${TIERS[t].c}"></span><div class="grow"><h3 style="font-size:16px">${TIERS[t].n}</h3></div><b>${(o[t] * 100) < .0001 ? (o[t] * 100).toExponential(1) : (o[t] * 100).toFixed(o[t] < .01 ? 5 : 2)}%</b></div>`).join('') + `<p class="note">Odds add up to 100% and update live with boosts.</p>` }
+  if (id === 'odds') { const L = luckNow() * evMult(), o = odds(L); h = `<div class="row"><div class="grow"><small>Your luck</small><div class="big">×${L < 100 ? L.toFixed(2) : fmt(L)}</div><small>${CASES[caseIdx()].n} briefcase, cap ×${luckCap()}. Clovers, server luck and events go above the cap.</small></div></div>` + [...Array(11)].map((_, i) => 11 - i).map(t => `<div class="row" style="padding:8px 12px"><span class="sw3" style="background:${TIERS[t].c}"></span><div class="grow"><h3 style="font-size:16px">${TIERS[t].n}</h3></div><b>${o[t] >= .0005 ? (o[t] * 100).toFixed(2) + '%' : ''}${o[t] < .01 ? (o[t] >= .0005 ? ', ' : '') + '1 in ' + fmt(1 / o[t]) : ''}</b></div>`).join('') + `<p class="note">Odds add up to 100% and update live with boosts.</p>` }
   if (id === 'settings') {
     const sel = (sid, opts, v) => `<select id="${sid}">${opts.map(([a, b]) => `<option value="${a}" ${String(v) === String(a) ? 'selected' : ''}>${b}</option>`).join('')}</select>`;
     const rng = (sid, v) => `<input type="range" id="${sid}" min="0" max="100" value="${Math.round(v * 100)}" aria-label="${sid === 'smus' ? 'Music volume' : 'Effects volume'}">`, tg = (k, on) => `<button class="btn aqua" data-act="set" data-k="${k}">${on ? 'On' : 'Off'}</button>`;
@@ -2378,7 +2786,7 @@ function render(id) {
       : `<p>This browser blocks full screen here.</p>${row(1, 'Open the game in its own tab', 'Chrome, Edge, Firefox or Safari on a computer, Android or iPad.')}${row(2, 'Press the full screen button again', 'Many in-app browsers block it.')}`;
     h += '<button class="btn lime" data-act="close">Back to the game</button>';
   }
-  wb.innerHTML = h; wb.scrollTop = sc;
+  wb.innerHTML = h; fillFaces(wb); wb.scrollTop = sc;
   if (id === 'move' || id === 'fs') makeCode();
   const on = (sid, f) => { const el = $('#' + sid); if (el) el.onchange = e => f(e.target.value) };
   on('sa', v => st.set.anim = +v); on('stime', v => { st.set.time = v; applySky() }); on('spv', v => st.set.preview = +v); on('sgfx', v => { st.set.gfx = v; st.set.gfxUser = true; setupPost(); applySky() });
@@ -2407,7 +2815,7 @@ $('#wb').addEventListener('click', e => {
   if (a === 'craft') craft(+b.dataset.i); if (a === 'charm') equipCharm(b.dataset.id);
   if (a === 'tab') { tab[b.dataset.g] = b.dataset.t; render(cur) }
   if (a === 'title') { st.title = b.dataset.t; updTag(); render('index') }
-  if (a === 'daily') { grant(DAILY[st.daily.day][1]); toast('Claimed: ' + DAILY[st.daily.day][0], 'lime'); st.daily.day = (st.daily.day + 1) % 7; st.daily.last = today(); SFX.coin(); drawAll(); render('daily') }
+  if (a === 'daily') { grant(DAILY[st.daily.day][1]); toast('Claimed: ' + DAILY[st.daily.day][0], 'lime'); toast('Tomorrow: ' + DAILY[(st.daily.day + 1) % 7][0], 'g'); st.daily.day = (st.daily.day + 1) % 7; st.daily.last = today(); SFX.coin(); drawAll(); render('daily') }
   if (a === 'quest') { const j = +b.dataset.i; st.q.got[j] = true; grant(QPOOL[st.q.list[j]][3]); SFX.coin(); drawAll(); render('quests') }
   if (a === 'qbonus') { st.q.bonus = true; st.cl.g++; SFX.clover(); drawAll(); render('quests') }
   if (a === 'set') { st.set[b.dataset.k] = !st.set[b.dataset.k]; drawStatic(); render('settings') }
@@ -2430,7 +2838,9 @@ function testBuy(id) {
 }
 document.querySelectorAll('[data-open]').forEach(b => b.addEventListener('click', () => openPanel(b.dataset.open)));
 $('#hud').addEventListener('click', e => { const c = e.target.closest('.cl'); if (!c) return; const id = c.dataset.cl; if (st.cl[id] > 0) { st.armed = st.armed === id ? null : id; SFX.click(); drawClovers() } });
-$('#go').addEventListener('click', () => { if (cool > 0 || busy) return; doDeal(true) });
+$('#go').addEventListener('click', () => { if (PU.on && !(cool <= 0 && PU.lv < 2 ? (pullEnd(true), !PU.on) : pullTap())) return; if (cool > 0 || cine) return; doDeal(true) });
+$('#ride').addEventListener('pointerdown', e => { e.preventDefault(); if (rideSkip) rideSkip() });
+$('#pull').addEventListener('pointerdown', e => { e.preventDefault(); pullTap() });
 $('#auto').addEventListener('click', () => { if (!st.up.auto) return; st.autoOn = !st.autoOn; SFX.click(); drawGo() });
 $('#prompt').addEventListener('click', () => { if (near) near.act() });
 if (STANDALONE) $('#fsb').hidden = true; // started from the icon: already full screen
@@ -2447,12 +2857,12 @@ function updWorld(dt) {
   });
   steams.forEach(s => { s.t -= dt; if (s.t < 0) { s.t = .35; const p = sprite(TX.puff, 1, 1, { opacity: .5 }); p.position.set(s.x + rnd(-.3, .3), .2, s.z + rnd(-.3, .3)); S.add(p); anim((tt, d2) => { p.position.y += d2 * 1.6; const k = 1 + tt * 1.6; p.scale.set(k, k, 1); p.material.opacity = Math.max(0, .5 - tt * .25); if (tt > 2) { S.remove(p); p.material.dispose(); return false } }) } });
   if (!RM) { clouds.forEach(c => { const a = Math.atan2(c.position.z, c.position.x) + dt * .004; const r = Math.hypot(c.position.x, c.position.z); c.position.x = Math.cos(a) * r; c.position.z = Math.sin(a) * r }); bubbles.forEach(b => { b.position.y += b.userData.v * dt; b.position.x += Math.sin(clock + b.userData.v * 9) * dt * .3; if (b.position.y > 14) { b.position.y = .5; b.position.x = rnd(-28, 28); b.position.z = rnd(-20, 20) } }) }
-  RAINBOW.forEach(m => { m.color.setHSL((clock * .25) % 1, .9, .55); m.emissive.setHSL((clock * .25) % 1, .9, .3) });
+  RAINBOW.forEach(m => { m.color.setHSL((clock * .25) % 1, .9, .55); if (m.emissive) m.emissive.setHSL((clock * .25) % 1, .9, .3) });
   updHugo(dt); if (inspectorAv && inspectorAv.g.visible) { inspectorAv.look = lookAt(inspectorAv, P.x, P.y + 2.3, P.z, 14); animAvatar(inspectorAv, dt, 'idle', 0, 0) }
   if (bellRing && bellRing.visible) { bellRing.rotation.z += dt; bellRing.material.opacity = .5 + Math.sin(clock * 4) * .3 }
   coinT += dt; if (coinT > 1.6) { coinT = 0; const vis = []; deskVis.forEach((v, i) => { if (v && !v.hold && deskSlots[i].fl === curFloor) vis.push(i) }); if (vis.length) { incI++; const i = vis[incI % vis.length], s = deskSlots[i]; if (Math.hypot(P.x - s.wx, P.z - s.wz) < 22) { const k = st.desks[i], e = eff(k, true) * mult() * 2.2; popAt(s.wx, s.wy + 3.1, s.wz + (myPlot.rot ? 1.2 : -1.2), '#3FB523', '+$' + fmt(e), 1.9); if (!cine && !cur && incI % 3 === 0) { const [sx, sy] = toScreen(new T.Vector3(s.wx, s.wy + 3.4, s.wz)); if (sx > 0 && sy > 0 && sx < app.clientWidth && sy < app.clientHeight) hudFly('coinf', '$', sx, sy, $('#cash .coin'), 0, .6) } } } }
   if (curFloor && P.y < floorY(curFloor - 1) - 2) setFloor(0); // fell out somehow: back to the lobby
-  updNight(dt); if (subBeacon) { subBeacon.visible = st.tut >= TDONE && !st.visited; subBeacon.material.opacity = .25 + Math.sin(clock * 3) * .1 }
+  updNight(dt); if (subBeacon) { subBeacon.visible = !cine && st.tut >= TDONE && !st.visited; subBeacon.material.opacity = .25 + Math.sin(clock * 3) * .1 }
   if (!st.visited && Math.abs(P.x) < 32 && Math.abs(P.z) < 24) st.visited = true;
   if (stageBall) { stageBall.visible = nyLeft !== null || st.boost.ny > 0; if (nyLeft !== null) stageBall.position.y = 1.6 + 6.6 * clamp(nyLeft / 60, 0, 1); stageBall.rotation.y += dt }
   if (riverMat) riverMat.color.setHSL(.57, .58, .42 + Math.sin(clock * .7) * .02);
@@ -2462,7 +2872,7 @@ function updWorld(dt) {
 /* ================= LOOP ================= */
 let incI = 0;
 // places on the plaza where people like to stand (free of the stage, the lounge, the rink and the Exchange)
-const WALK_PTS = [[-6, -8], [2, -10], [8, -6], [6, 6], [-4, 9], [3, 12], [10, 12], [-2, 18], [-24, 18], [24, 16], [-26, -10], [24, -12], [0, 4], [-8, 14], [12, -14]];
+const WALK_PTS = [[-6, -8], [2, -10], [8, -6], [6, 6], [-4, 9], [3, 12], [10, 12], [-2, 18], [-24, 12], [24, 16], [-26, -10], [24, -12], [0, 4], [-8, 14], [12, -14]];
 let last = performance.now(), clock = 0, acc = 0, clT = 0, saveT = 0, todT = 0, boardT = 0, fpsT = 0, fpsN = 0, slow = 0, stageT = 0, rushT = 0;
 const DEBUG = location.search.includes('debug');
 // Hugo announces the Wall Street Rush from Friday on
@@ -2477,7 +2887,7 @@ function fit() {
     const L = s => $(s).getBoundingClientRect(), mid = w / 2, room = (a, b, max, min) => Math.floor(clamp((Math.min(mid - a, b - mid) - 7) * 2 / k, min, max));
     cw = room(L('#cash').right, L('#luck').left, 400, 230); bw = room(TOUCH ? L('#joy').right : 0, L('#multi').left, 340, 230) }
   app.style.setProperty('--cw', cw + 'px'); app.style.setProperty('--bw', bw + 'px'); app.classList.toggle('slim', cw < 360); app.classList.toggle('slimb', bw < 330);
-  if (R) { R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); if (composer) { composer.setSize(w, h); if (bloom) bloom.resolution.set(w / 2, h / 2) } }
+  if (R) { R.setSize(w, h, false); if (composer) { composer.setSize(w, h); if (bloom) bloom.resolution.set(w / 2, h / 2) } }
 }
 // everything that happens in the game during dt seconds (no drawing)
 function step(dt) {
@@ -2498,7 +2908,7 @@ function step(dt) {
   questsToday();
   if (ok3d) {
     movePlayer(dt); updWorld(dt); for (let i = anims.length - 1; i >= 0; i--) { const a = anims[i]; a.t += dt; if (a.f(a.t, dt) === false) anims.splice(i, 1) } updCam(dt);
-    boardT += dt; if (boardT > 6) { boardT = 0; drawBoards() }
+    updPull(dt); boardT += dt; if (boardT > 6) { boardT = 0; drawBoards(); updCrowns() }
   }
   acc += dt; if (acc > .12) { acc = 0; tickHud() }
   saveT += dt; if (saveT > 3) { saveT = 0; checkAch(); save() }
@@ -2511,17 +2921,19 @@ function warmUp() {
   const geo = new T.PlaneGeometry(.001, .001), mats = []; const add = o => { const m = new T.Mesh(geo, new T.MeshBasicMaterial(o)); m.frustumCulled = false; mats.push(m.material); g.add(m) }; const hid = []; S.traverse(o => { if (o.frustumCulled && (o.isMesh || o.isSprite)) { o.frustumCulled = false; hid.push(o) } }); // the first frame draws the whole city, so nothing has to be prepared later
   [null, TX.moon || TX.puff].forEach(map => [true, false].forEach(tm => [T.FrontSide, T.DoubleSide].forEach(side => [true, false].forEach(fog => [true, false].forEach(transparent => add(Object.assign({ toneMapped: tm, side, fog, transparent }, map ? { map } : {}))))))); 
   [{}, { toneMapped: false }, { fog: false }, { toneMapped: false, fog: false }].forEach(o => { const s = sprite(TX.puff, .001, .001, o); s.frustumCulled = false; mats.push(s.material); g.add(s) });
-  const draw = n => { const t = performance.now(); for (let i = 0; i < n; i++) if (composer) composer.render(); else R.render(S, cam); R.setRenderTarget(null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); return (performance.now() - t) / n }; // readPixels waits for the GPU
+  const draw = n => { const t = performance.now(); for (let i = 0; i < n; i++) drawFrame(); R.setRenderTarget(null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); return (performance.now() - t) / n }; // readPixels waits for the GPU
   const auto = TOUCH && !st.set.gfxUser && !DEBUG; if (auto && st.set.gfx !== 'high') { st.set.gfx = 'high'; setupPost(); applySky() }
   const speed = () => { draw(1); let b = draw(1); if (b < 60) for (let i = 0; i < 4; i++) b = Math.min(b, draw(3)); return b }; draw(1); hid.forEach(o => { o.frustumCulled = true }); keepShaders();
   if (auto) { if (speed() > 19) { st.set.gfx = 'mid'; setupPost(); applySky(); if (speed() > 24) { st.set.gfx = 'low'; setupPost(); applySky(); draw(1) } } } keepShaders();
+  try { if (!MS) buildMetro(); view.scene = MS; view.cam = MC2; MC2.position.set(3, 2.4, 6.4); MC2.lookAt(-4, 1.8, -2); MT.train.position.x = 0; MT.tun.visible = true; draw(1); MT.tun.visible = false; MT.train.position.x = 60 } finally { view.scene = view.cam = null }
+  pullStart({ best: { u: UNITS[0], m: 0, k: keyOf(UNITS[0].id, 0, 0), isNew: false }, all: [], item: null, deskI: -1 }); PU.lv = 2; PB.veil.visible = PB.shards.visible = PB.beams.visible = PB.stars.visible = PB.moon.visible = PB.ring.visible = true; PU.av.g.visible = true; pullConfetti(2); pullParts(PB.conf, .01, true); pullParts(PB.coin, .01, false); PB.safe.visible = true; pullCandle(0, '#fff'); PU.alpha = 1; RC.position.set(0, 2, 11); RC.lookAt(0, 1.3, 0); draw(1); silhouette(PU.av, true); PU.solid = true; draw(1); silhouette(PU.av, false); RS.remove(PU.av.g); dropAvatar(PU.av); PU.can.forEach(c => PB.chart.remove(c.g)); PU.can = []; PU.on = false; $('#pull').hidden = true; app.classList.remove('pulling', 'pullbig'); keepShaders();
   S.remove(g); geo.dispose(); mats.forEach(m => m.dispose());
 }
 let frozen = false; // tests stop the clock and call step() themselves
 function loop(now) {
   const dt = Math.min(.1, (now - last) / 1000); last = now; if (!frozen) step(dt);
   if (ok3d) {
-    if (composer) composer.render(); else R.render(S, cam); keepShaders();
+    facesTick(); drawFrame(); keepShaders();
     fpsT += dt; fpsN++; if (fpsT > 3) { const fps = fpsN / fpsT; fpsT = 0; fpsN = 0; if (!DEBUG && !lowGfx && fps < (gfxLevel === 'high' ? 40 : 26)) { slow++; if (slow >= 2) { slow = 0; st.set.gfx = gfxLevel === 'high' ? 'mid' : 'low'; setupPost(); applySky(); toast('Graphics set to ' + (st.set.gfx === 'mid' ? 'Medium' : 'Low') + ' for a smoother game (Settings)') } } else slow = 0 }
   }
   requestAnimationFrame(loop)
@@ -2544,7 +2956,7 @@ function start(data) {
   restock(); syncDesks(); drawAll(); fit(); updAura();
   if (ok3d) { try { warmUp() } catch (err) { console.error(err) } $('#load').hidden = true; if (!hadSave && STANDALONE && IPHONE) setTimeout(() => openPanel('move'), 700); requestAnimationFrame(t => { last = t; loop(t) }) }
 }
-if (DEBUG) window.__ir = { T, get S() { return S }, makeAvatar, workerAvatar, townie, animAvatar, playAct, setJob, step, doDeal, openPanel, closePanel, keys, freeze: v => { frozen = v }, get anims() { return anims.length }, get cur() { return cur }, get news() { return news }, startNews, teamReact, doEmote, say, get PLY() { return PLY }, jump: () => { P.buf = .12 }, get runners() { return runners }, get COL() { return COL }, groundAt, applyPose, sampleClip, CLIP, get pAv() { return pAv }, get deskVis() { return deskVis }, teleport, P, applySky, doIPO, get cine() { return cine }, get fx() { return fxMode }, lootFx, dropPackage, rideSubway, rideElevator, get floor() { return curFloor }, rebuild: () => { buildPlayerBuilding(); buildDesks(); buildDecor() }, camAt: (a, b2) => { cine = a ? { cp: new T.Vector3(...a), lp: new T.Vector3(...b2), cut: true, drift: 0 } : null }, get busy() { return busy }, get dbg() { return { lamps: LAMPS.length, pool: poolMat && poolMat.opacity, halo: haloMat && haloMat.opacity, dayF, dyn: dynL.map(l => +l.intensity.toFixed(1)), ol: officeLight && officeLight.intensity, calls: R.info.render.calls } }, get st() { return st }, setYaw: v => yaw = v, setPitch: v => pitch = v, setDist: v => { dist = camD = v }, info: () => ({ calls: R.info.render.calls, tris: R.info.render.triangles, geos: R.info.memory.geometries, tex: R.info.memory.textures }) };
+if (DEBUG) window.__ir = { T, get S() { return S }, makeAvatar, workerAvatar, townie, animAvatar, playAct, setJob, step, doDeal, openPanel, closePanel, keys, freeze: v => { frozen = v }, get anims() { return anims.length }, get cur() { return cur }, get news() { return news }, startNews, teamReact, doEmote, say, get PLY() { return PLY }, jump: () => { P.buf = .12 }, get runners() { return runners }, get COL() { return COL }, groundAt, applyPose, sampleClip, CLIP, get pAv() { return pAv }, get deskVis() { return deskVis }, teleport, P, applySky, doIPO, get cine() { return cine }, get fx() { return fxMode }, lootFx, dropPackage, rideSubway, rideElevator, get floor() { return curFloor }, rebuild: () => { buildPlayerBuilding(); buildDesks(); buildDecor() }, camAt: (a, b2) => { cine = a ? { cp: new T.Vector3(...a), lp: new T.Vector3(...b2), cut: true, drift: 0 } : null }, get busy() { return busy || PU.on }, PU, get dbg() { return { lamps: LAMPS.length, pool: poolMat && poolMat.opacity, halo: haloMat && haloMat.opacity, dayF, dyn: dynL.map(l => +l.intensity.toFixed(1)), ol: officeLight && officeLight.intensity, calls: R.info.render.calls } }, get st() { return st }, setYaw: v => yaw = v, setPitch: v => pitch = v, setDist: v => { dist = camD = v }, info: () => ({ calls: R.info.render.calls, tris: R.info.render.triangles, geos: R.info.memory.geometries, tex: R.info.memory.textures }) };
 window.claude?.hot?.snapshot?.(() => { save(); return JSON.parse(JSON.stringify(st)) });
 document.addEventListener('visibilitychange', () => { if (document.hidden) save(); else saveCheck() }); addEventListener('pagehide', save); document.addEventListener('freeze', save);
 try { navigator.storage?.persist?.() } catch (e) { } // ask the browser not to clear the save

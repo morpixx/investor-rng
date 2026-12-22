@@ -21,6 +21,10 @@ const SFX = {
   ding: () => { tone(1318, .5, 'sine', .1); tone(1046, .7, 'sine', .09, .16) }, bell: () => [523, 1046, 1568, 2093].forEach((f, i) => tone(f, 2.2 - i * .3, 'sine', .13 / (i + 1))),
   clover: j => { j = j || 0; tone(1200 + j * 200, .15, 'sine', .09); tone(1600 + j * 300, .3 + j * .15, 'sine', .09, .12); if (j) tone(2400 + j * 300, .4 + j * .2, 'sine', .06, .26) },
   jump: () => tone(300, .12, 'sine', .05, 0, 620), land: () => tone(140, .08, 'triangle', .06), no: () => tone(180, .15, 'square', .04), news: () => { tone(880, .12, 'triangle', .07); tone(660, .18, 'triangle', .07, .12); tone(990, .25, 'triangle', .07, .26) }, whoosh: () => tone(900, .3, 'sine', .05, 0, 200),
+  step: k => { const f = 330 * Math.pow(2, k / 5); tone(f, .16, 'triangle', .11); tone(f * 2, .1, 'square', .025); noise(.05, 1800, .1) }, rattle: () => { for (let i = 0; i < 5; i++) noise(.04, 900 + i * 120, .16, 'bandpass', i * .07) }, riser: () => { noise(.62, 1400, .12); tone(180, .62, 'sawtooth', .035, 0, 720) },
+  dark: () => { tone(420, .55, 'sawtooth', .07, 0, 32); tone(120, .5, 'sine', .2, 0, 30); noise(.3, 500, .16, 'lowpass') }, heart: i => { tone(62 + i * 5, .2, 'sine', .42, 0, 34); tone(54 + i * 5, .26, 'sine', .34, .15, 30); noise(.09, 260, .2, 'lowpass'); tone(660 + i * 130, .5, 'triangle', .03 + i * .008) },
+  quake: () => { for (let i = 0; i < 9; i++) noise(.12, 240 + i * 40, .16 + i * .02, 'lowpass', i * .085); tone(70, .8, 'sawtooth', .07, 0, 300); tone(240, .8, 'triangle', .05, 0, 1500); noise(.8, 2200, .1) }, boom: () => { tone(110, .9, 'sine', .5, 0, 26); noise(.7, 420, .42, 'lowpass'); noise(.35, 3000, .14, 'highpass') },
+  burst: t => { noise(.45, t >= 5 ? 700 : 1600, .3, 'lowpass'); tone(90, .35, 'sine', .22, 0, 40); [1, 1.25, 1.5, 2].slice(0, t >= 5 ? 4 : t >= 3 ? 3 : 2).forEach((m, i) => tone(523 * m, .5 + t * .06, 'triangle', .08, i * .03)) },
   crack: () => { noise(.25, 2400, .3); tone(220, .2, 'square', .05, 0, 80) }, build: () => { for (let i = 0; i < 8; i++) { noise(.05, 3000, .18, 'bandpass', i * .22); tone(300, .05, 'square', .03, i * .22) } },
   train: () => { noise(1.6, 300, .25, 'lowpass'); for (let i = 0; i < 6; i++) noise(.08, 1200, .12, 'bandpass', .15 + i * .22); tone(660, .5, 'sine', .05, 1.2); tone(550, .6, 'sine', .05, 1.45) },
   loot: r => { const f = [880, 990, 1175, 1400][r]; tone(f, .12, 'triangle', .08); tone(f * 1.25, .2, 'triangle', .08, .1); if (r >= 2) tone(f * 1.5, .35, 'sine', .07, .2); if (r >= 3) [1, 1.25, 1.5, 2].forEach((m, i) => tone(f * m, .3, 'sine', .05, .35 + i * .08)) },
@@ -57,8 +61,9 @@ const easeOutBack = x => 1 + 2.7 * Math.pow(x - 1, 3) + 1.7 * Math.pow(x - 1, 2)
 const easeOutBounce = x => { const n = 7.5625, d = 2.75; if (x < 1 / d) return n * x * x; if (x < 2 / d) return n * (x -= 1.5 / d) * x + .75; if (x < 2.5 / d) return n * (x -= 2.25 / d) * x + .9375; return n * (x -= 2.625 / d) * x + .984375 };
 function popAt(x, y, z, col, txt, w) { const s = tagSprite(txt, col, w || 2.2); s.position.set(x, y, z); S.add(s); anim(tt => { s.position.y = y + tt * 1.1; s.material.opacity = Math.max(0, 1 - tt / 1.8); if (tt > 1.8) { S.remove(s); s.material.map.dispose(); s.material.dispose(); return false } }) }
 function dust(x, y, z, n) {
-  for (let i = 0; i < n; i++) { const s = sprite(TX.puff, .6, .6, { opacity: .7 }); const a = Math.random() * 6.28, v = n > 1 ? 2.5 : .6; s.position.set(x, y + .2, z); S.add(s); const vx = Math.cos(a) * v, vz = Math.sin(a) * v;
-    anim((tt, dt) => { s.position.x += vx * dt; s.position.z += vz * dt; s.position.y += dt * .6; const k = .6 + tt * 1.6; s.scale.set(k, k, 1); s.material.opacity = Math.max(0, .7 - tt * 1.2); if (tt > .6) { S.remove(s); s.material.dispose(); return false } }) }
+  const one = n === 1, k = one ? 2 : n;
+  for (let i = 0; i < k; i++) { const s = sprite(TX.puff, .2, .2, { opacity: .5, color: 0xE9DDC8 }), a = Math.random() * 6.28, v = one ? .5 : rnd(1.4, 2.6), big = one ? rnd(.22, .32) : rnd(.4, .65), life = one ? .4 : .55; s.position.set(x + rnd(-.12, .12), y + .1, z + rnd(-.12, .12)); S.add(s); const vx = Math.cos(a) * v, vz = Math.sin(a) * v;
+    anim((tt, dt) => { const q = Math.min(1, tt / life), slow = Math.exp(-tt * 5); s.position.x += vx * dt * slow; s.position.z += vz * dt * slow; s.position.y += dt * .5; const w = big * (.4 + .9 * Math.sqrt(q)); s.scale.set(w, w, 1); s.material.opacity = .5 * (1 - q) * (1 - q); if (q >= 1) { S.remove(s); s.material.dispose(); return false } }) }
 }
 let coinT = 0;
 function coinPop(x, z) { const s = sprite(TX.coin, .55, .55); s.position.set(x, 3.0, z); S.add(s); anim(tt => { s.position.y = 3 + tt * .9; s.material.opacity = Math.max(0, 1 - tt / 1.2); if (tt > 1.2) { S.remove(s); s.material.dispose(); return false } }) }
@@ -133,52 +138,17 @@ function hideLoot() { document.querySelectorAll('#fxl .loot, #fxl .fly.item').fo
 const revQ = [];
 function queueReveal(r) { if (busy || cine) { revQ.push(r); if (revQ.length > 6) { let wi = 0; revQ.forEach((x, i) => { if (x.best.u.t < revQ[wi].best.u.t) wi = i }); releaseDesk(revQ.splice(wi, 1)[0].deskI) } return } reveal(r) }
 function nextReveal() { busy = false; if (revQ.length && !cine) reveal(revQ.shift()) }
+// the small version next to the table, for the team's own deals: the case opens and a short chart climbs to the rarity
 function reveal(r) {
-  const { u, m, isNew } = r.best, TT = TIERS[u.t], L = TT.l; SFX.pling(u.t);
-  if (!ok3d) { showCard(u, m, isNew); releaseDesk(r.deskI); return }
-  busy = true; const col = new T.Color(TT.c); if (u.t >= 7) showBan(u);
-  const vault = u.t === 7, box = vault ? vaultG : brief; if (vault) { brief.visible = false; vaultG.visible = true; vaultDoor.rotation.y = 0 }
-  const drop = .32; box.position.y = 3.4; anim(tt => { const p = Math.min(1, tt / drop); box.position.y = 1.39 + (1 - easeOutBounce(p)) * 2; if (p >= 1) { SFX.drop(); return false } });
-  chartIn(); if (r.all.length > 1) miniCases(r.all.filter(e => e !== r.best));
-  const H = TT.h, n = Math.max(4, Math.round(Math.min(H, 10) * 1.6)), pts = [];
-  for (let i = 0; i <= n; i++) { const p = i / n, y = 1.75 + p * H, zz = Math.min(1, (p * H) / 3) * 2.6, x = (i > 0 && i < n) ? (i % 2 ? .32 : -.18) : 0; const [wx, wz] = toW(myPlot, x, TABLE_Z + zz); pts.push(new T.Vector3(wx, y, wz)) }
-  const path = new T.CurvePath(); for (let i = 0; i < n; i++) path.add(new T.LineCurve3(pts[i], pts[i + 1]));
-  const segs = n * 10, rad = 8, geo = new T.TubeGeometry(path, segs, H > 10 ? .24 : .13, rad, false), mt = new T.MeshBasicMaterial({ color: col, transparent: true, toneMapped: false });
-  mt.color.multiplyScalar(L >= 1 ? 1.6 : 1.1);
-  const tube = new T.Mesh(geo, mt); S.add(tube); geo.setDrawRange(0, 0);
-  const head = new T.Mesh(new T.ConeGeometry(H > 10 ? .6 : .32, H > 10 ? 1.4 : .62, 12), mt); S.add(head);
-  const dur = [.3, .7, 1.15, 2.1, 2.4][L], hold = [.4, .8, 1.2, 1.8, 2.2][L], t0 = drop + .14; let fired = false, broke = false; const up = new T.Vector3(0, 1, 0);
-  anim(tt => { if (tt < drop) return; const q = easeOutBack(Math.min(1, (tt - drop) / .2)); if (vault) vaultDoor.rotation.y = -1.9 * q; else lid.rotation.x = -1.9 * q; if (tt - drop < .02) SFX.deal(); return tt < drop + .2 });
-  anim(tt => {
-    if (tt < t0) return; const p = Math.min(1, (tt - t0) / dur), e = 1 - Math.pow(1 - p, 2);
-    geo.setDrawRange(0, Math.floor(e * segs) * rad * 6);
-    const tip = path.getPointAt(Math.max(.001, e)), tan = path.getTangentAt(Math.max(.001, e)); head.position.copy(tip); head.quaternion.setFromUnitVectors(up, tan.normalize());
-    if (!broke && tip.y > CHART_TOP) { broke = true; chartBreak(tip, col) }
-    if (L >= 3) lookY = Math.min(tip.y - P.y - 2.4, u.t === 9 ? 22 : 15) * .45;
-    if (p >= 1 && !fired) {
-      fired = true; showCard(u, m, isNew); burst(tip, L, col); if (L >= 2) { shake = .45; sparks(tip, col, 24) } if (u.t >= 7) SFX.fan(); jumpOut(r); if (r.item) itemGot(r.item, true)
-      if (u.t === 8) divineFx(); if (u.t === 9) cosmicFx(tip); if (u.t === 10) app.classList.add('timestop'); if (u.t === 11) { app.classList.add('glitch'); SFX.glitch(); updStatue() }
-    }
-    if (tt > t0 + dur + hold) {
-      const q = Math.min(1, (tt - t0 - dur - hold) / .35); mt.opacity = 1 - q;
-      if (q >= 1) { S.remove(tube); S.remove(head); geo.dispose(); head.geometry.dispose(); mt.dispose(); lid.rotation.x = 0; lookY = 0; if (vault) { vaultG.visible = false; brief.visible = true } chartOut(); app.classList.remove('timestop', 'glitch'); nextReveal(); return false }
-    }
-  });
-}
-function miniCases(list) {
-  const n = list.length, bm = mat(CASES[caseIdx()].col, { metalness: CASES[caseIdx()].met, roughness: .35 });
-  list.forEach((e, i) => {
-    const g = new T.Group(); g.position.set((i - (n - 1) / 2) * .9, 3, TABLE_Z + 2.2); myPlot.g.add(g);
-    part(.6, .16, .4, bm, 0, 0, 0, g, { r: .04 }); const ld = new T.Group(); ld.position.set(0, .16, -.2); g.add(ld); part(.6, .05, .4, bm, 0, 0, .2, ld, { r: .03 });
-    const TT = TIERS[e.u.t], h = Math.min(TT.h, 3.2) * .8, col = new T.Color(TT.c), mt = new T.MeshBasicMaterial({ color: col.clone().multiplyScalar(1.3), transparent: true, toneMapped: false });
-    const bar = new T.Mesh(new T.CylinderGeometry(.06, .06, 1, 8), mt); bar.scale.y = .001; g.add(bar); const tip = new T.Mesh(new T.ConeGeometry(.14, .3, 10), mt); tip.visible = false; g.add(tip);
-    const dl = .1 + i * .03;
-    anim(tt => {
-      const p = clamp((tt - dl) / .3, 0, 1); g.position.y = .26 + (1 - easeOutBounce(p)) * 2.5; ld.rotation.x = -1.9 * easeOutBack(clamp((tt - dl - .32) / .2, 0, 1));
-      const w = clamp((tt - dl - .45) / .45, 0, 1), e2 = 1 - Math.pow(1 - w, 2); bar.scale.y = Math.max(.001, h * e2); bar.position.y = .2 + h * e2 / 2; tip.visible = w > 0; tip.position.y = .32 + h * e2;
-      if (w >= 1 && !g.userData.b) { g.userData.b = 1; if (e.u.t >= 4) sparks(tip.getWorldPosition(new T.Vector3()), col, 10) }
-      if (tt > dl + 1.7) { const f = clamp((tt - dl - 1.7) / .3, 0, 1); mt.opacity = 1 - f; g.scale.setScalar(Math.max(.01, 1 - f)); if (f >= 1) { myPlot.g.remove(g); bar.geometry.dispose(); tip.geometry.dispose(); mt.dispose(); return false } }
-    });
+  const { u, m, isNew } = r.best, t = u.t, col = new T.Color(TIERS[t].c); if (!ok3d) { showCard(u, m, isNew); releaseDesk(r.deskI); return }
+  busy = true; const vault = t === 7, box = vault ? vaultG : brief; if (vault) { brief.visible = false; vaultG.visible = true; vaultDoor.rotation.y = 0 }
+  const [cx, cz] = toW(myPlot, 0, TABLE_Z - .9), sg = myPlot.rot ? -1 : 1, can = []; let k = 0, fired = false; const t0 = .42, stp = .11, end = t0 + t * stp;
+  anim((tt, dt) => {
+    const p = Math.min(1, tt / .28); box.position.y = 1.39 + (1 - easeOutBounce(p)) * 1.6; const q = clamp((tt - .3) / .2, 0, 1), o = easeOutBack(q); if (tt < end + 1.6) { if (vault) vaultDoor.rotation.y = -1.9 * o * (q > 0 ? 1 : 0); else lid.rotation.x = -1.9 * o * (q > 0 ? 1 : 0) }
+    while (k < t && tt > t0 + k * stp) { const c = new T.Color(k + 1 === 7 ? '#FFD24A' : TIERS[k + 1].c).multiplyScalar(1.2), mt = new T.MeshBasicMaterial({ color: c, transparent: true, toneMapped: false }), g = new T.Group(), b = new T.Mesh(rbox(.34, .6, .24, .04), mt), w = new T.Mesh(new T.BoxGeometry(.05, .95, .05), mt); g.add(b, w); g.position.set(cx + sg * (k - (t - 1) / 2) * .44, 2.1 + k * .3, cz); S.add(g); can.push({ g, mt, t: 0 }); SFX.step(k + 1); k++ }
+    can.forEach(c => { c.t += dt * 7; c.g.scale.setScalar(c.t < 1 ? Math.max(.01, easeOutBack(c.t)) : 1) });
+    if (tt > end + .12 && !fired) { fired = true; showCard(u, m, isNew); SFX.pling(t); const [x, z] = toW(myPlot, 0, TABLE_Z); burst(new T.Vector3(x, 2.1, z), TIERS[t].l, col); if (r.item) itemGot(r.item, true); jumpOut(r); pullAfter(u) }
+    if (tt > end + 1.5) { const f = clamp((tt - end - 1.5) / .3, 0, 1); can.forEach(c => { c.mt.opacity = 1 - f }); lid.rotation.x = -1.9 * (1 - f); if (f >= 1) { can.forEach(c => { S.remove(c.g); c.g.children[1].geometry.dispose(); c.mt.dispose() }); lid.rotation.x = 0; if (vault) { vaultG.visible = false; brief.visible = true } nextReveal(); return false } }
   });
 }
 function divineFx() {
@@ -235,15 +205,15 @@ function applySky() {
   const U = skyMat.uniforms; U.top.value.copy(top); U.mid.value.copy(mid); U.bot.value.copy(bot); U.haze.value.copy(haze); U.glow.value = fxMode === 'space' ? 0 : lerp(.12, 1, d);
   U.sunDir.value.copy(sunOff).normalize(); U.sunCol.value.copy(CC('#9FB6FF', low > .5 ? '#FFD9A8' : '#FFF1D6', d));
   S.fog.color.copy(mid.clone().lerp(haze, .35)); S.fog.near = fxMode === 'space' ? 200 : 70;
-  hemi.intensity = lerp(.85, 1.05, d) * (fxMode === 'space' ? .6 : 1); hemi.color.copy(CC('#6C80C0', fxMode === 'gold' ? '#FFE6A0' : '#CFE7FF', d)); hemi.groundColor.copy(CC('#2A2A3A', '#8A7356', d));
-  sun.intensity = lerp(1.15, 3.9 - low * .5, d); sun.color.copy(CC('#9FB6FF', '#FFEBD0', d).lerp(new T.Color('#FFB36B'), low * .35 * d));
+  hemi.intensity = lerp(.95, 1.95, d) * (fxMode === 'space' ? .6 : 1); hemi.color.copy(CC('#6C80C0', fxMode === 'gold' ? '#FFE6A0' : '#CFE7FF', d)); hemi.groundColor.copy(CC('#2A2A3A', '#B9A68C', d));
+  sun.intensity = lerp(1.15, 3.1 - low * .3, d); sun.color.copy(CC('#9FB6FF', '#FFEBD0', d).lerp(new T.Color('#FFB36B'), low * .35 * d));
   fill.intensity = lerp(.25, .45, d);
   if (officeLight) officeLight.intensity = lerp(40, 24, d);
   const nt = 1 - d; if (poolMat) { poolMat.opacity = nt * .5; spillMat.opacity = nt * .45; haloMat.opacity = nt * .75; starMat.opacity = nt; headMat && (headMat.opacity = nt * .4); if (shopWinMat) shopWinMat.emissiveIntensity = nt * 1.1; moon.material.opacity = clamp(nt * 1.4 - .2, 0, 1); moon.position.copy(sunOff).normalize().multiplyScalar(-640); moon.position.y = Math.abs(moon.position.y) + 120 }
   envMats.forEach(m => m.envMapIntensity = lerp(.12, .9, d));
   emis.forEach(m => m.emissiveIntensity = (1 - d) * 1.15); lampMats.forEach(m => m.emissiveIntensity = (1 - d) * 3); neonMats.forEach(m => m.emissiveIntensity = lerp(1.6, .7, d));
   if (bloom) { bloom.strength = lerp(.5, .3, d); bloom.threshold = .92 }
-  if (grade) { const G = grade.uniforms; G.sat.value = lerp(1.05, 1.16, d); G.con.value = lerp(1.1, 1.07, d); G.tint.value.set(lerp(.93, 1.02, d), lerp(.97, 1, d), lerp(1.08, .97, d)); if (fxMode === 'gold') G.tint.value.set(1.08, 1.02, .88) }
+  if (grade) { const G = grade.uniforms; G.sat.value = lerp(1.05, 1.1, d); G.con.value = lerp(1.08, 1.0, d); G.tint.value.set(lerp(.93, 1.01, d), lerp(.97, 1, d), lerp(1.08, .985, d)); if (fxMode === 'gold') G.tint.value.set(1.08, 1.02, .88) }
   R.toneMappingExposure = lerp(1.2, 1.12, d);
 }
 function hugoSays(t) { if (!hugoAv) return; playAct(hugoAv, 'wave'); hugoAv.mood = 'wow'; hugoAv.moodT = 1.5; if (t && st.tut >= TDONE) hugoPop(t, 6) }

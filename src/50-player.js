@@ -1,11 +1,11 @@
 /* ================= PLAYER, INPUT, CAMERA ================= */
 const P = { x: 0, y: .3, z: 0, vx: 0, vz: 0, vy: 0, ground: true, face: 0, coyote: 0, buf: 0, wasAir: false, stepT: 0 };
-let player = null, pAv = null, pTag = null, pShadow = null;
-let yaw = Math.PI, pitch = .3, dist = 9.5, camD = 9.5, shake = 0, lookY = 0;
+let pBag = null, player = null, pAv = null, pTag = null, pShadow = null;
+let yaw = Math.PI, pitch = .38, dist = 10.5, camD = 10.5, camUp = 0, shake = 0, lookY = 0;
 const camPos = new T.Vector3(), keys = {}; let joy = { x: 0, y: 0 }, near = null;
 function buildPlayer() {
-  pAv = makeAvatar({ shirt: '#0EA5E0', pants: '#2F5088', look: 'cap', fit: 'hoodie', hair: 'short', hairc: HAIRC[1], skin: '#E0AC69', capc: 0xFF4F8B, shoes: '#FFFFFF', sole: '#C3CDD8' }); player = pAv.g; S.add(player);
-  const pb = new T.Group(); part(.16, .42, .6, mat(0x7A4A2A, { roughness: .4 }), 0, -.5, 0, pb, { r: .05 }); [-.1, .1].forEach(z => part(.05, .12, .04, mat(0x4A2C18), 0, -.12, z, pb, { r: .01 })); part(.06, .05, .26, mat(0x4A2C18), 0, -.02, 0, pb, { r: .02 }); [-.18, .18].forEach(z => part(.17, .07, .07, mat(0xE8C04A), 0, -.16, z, pb, { r: .01 })); pAv.la.add(pb); pb.position.set(0, -.16, .02);
+  pAv = makeAvatar({ shirt: '#0EA5E0', pants: '#3A62A8', look: 'cap', fit: 'hoodie', hair: 'short', hairc: HAIRC[1], skin: '#E0AC69', capc: 0xFF4F8B, shoes: '#FFFFFF', sole: '#C3CDD8' }); player = pAv.g; S.add(player);
+  const pb = new T.Group(); part(.16, .42, .6, mat(0x7A4A2A, { roughness: .4 }), 0, -.5, 0, pb, { r: .05 }); [-.1, .1].forEach(z => part(.05, .12, .04, mat(0x4A2C18), 0, -.12, z, pb, { r: .01 })); part(.06, .05, .26, mat(0x4A2C18), 0, -.02, 0, pb, { r: .02 }); [-.18, .18].forEach(z => part(.17, .07, .07, mat(0xE8C04A), 0, -.16, z, pb, { r: .01 })); pAv.la.add(pb); pb.position.set(0, -.2, .02); pBag = pb;
   pShadow = blobShadow(.9); S.add(pShadow); updTag();
   const h = st.pos ? { x: st.pos[0], z: st.pos[2], face: 0 } : myHome(); P.x = h.x; P.z = h.z; P.y = st.pos ? st.pos[1] : .3; P.face = h.face; yaw = h.face + Math.PI;
   if (app.clientHeight > app.clientWidth) { dist = camD = 14; pitch = .4 }
@@ -20,6 +20,7 @@ function updAura() {
   auraM = new T.Group(); const r = new T.Mesh(new T.RingGeometry(.95, 1.35, 36), m); r.rotation.x = -Math.PI / 2; r.position.y = .06; auraM.add(r);
   const c = new T.Mesh(new T.CylinderGeometry(1.15, 1.15, 3.2, 28, 1, true), m.clone()); c.material.opacity = .12; c.position.y = 1.6; auraM.add(c); player.add(auraM);
 }
+const bagQ = new T.Quaternion(), bagT = new T.Quaternion(), bagY = new T.Vector3(0, 1, 0);
 function jump() { if (!cine) P.buf = .12 }
 function inputVec() {
   if (cine) return [0, 0];
@@ -27,6 +28,7 @@ function inputVec() {
   const l = Math.hypot(ix, iy); if (l > 1) { ix /= l; iy /= l } return [ix, iy]
 }
 function movePlayer(dt) {
+  if (cine && cine.hold) return; // a cutscene moves the player itself
   const [ix, iy] = inputVec(); const run = keys.shift ? 1.55 : 1, sp = 9 * run;
   const fx = -Math.sin(yaw), fz = -Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw);
   const tx = (fx * iy + rx * ix) * sp, tz = (fz * iy + rz * ix) * sp, has = Math.hypot(ix, iy) > .05;
@@ -53,6 +55,7 @@ function movePlayer(dt) {
   { let tr = P.face - f0; while (tr > Math.PI) tr -= Math.PI * 2; while (tr < -Math.PI) tr += Math.PI * 2; pAv.turn = tr / Math.max(dt, .001) } pAv.look = near && spd < 1 ? lookAt(pAv, near.x, P.y + 1.8, near.z, 6) : null;
   if (pAv.A.act && pAv.A.act.emote && (spd > 1 || !P.ground)) stopAct(pAv);
   animAvatar(pAv, dt, !P.ground ? 'air' : spd > .5 ? 'walk' : 'idle', spd, P.vy);
+  if (pBag) { pBag.parent.getWorldQuaternion(bagQ).invert(); bagT.setFromAxisAngle(bagY, P.face); bagQ.multiply(bagT); pBag.quaternion.slerp(bagQ, 1 - Math.exp(-dt * 16)) } // the briefcase always hangs down
   if (P.ground && spd > 6) { P.stepT -= dt * spd; if (P.stepT < 0) { P.stepT = 5.5; dust(P.x - P.vx * .03, gnd, P.z - P.vz * .03, 1) } }
   near = null; let nd = 1e9; INTER.forEach(it => { if (!it.allFl && curFloor) return; const d = Math.hypot(P.x - it.x, P.z - it.z); if (d < it.r && d < nd) { nd = d; near = it } });
   const pr = $('#prompt'); if (near) { pr.hidden = false; $('#pt').textContent = near.label } else pr.hidden = true;
@@ -72,9 +75,10 @@ function updCam(dt) {
   const sy = Math.max(0, P.y - 1); sun.target.position.set(P.x, sy, P.z); sun.position.set(P.x + sunOff.x, sy + sunOff.y, P.z + sunOff.z); fill.target.position.set(P.x, sy, P.z); fill.position.set(P.x - sunOff.x, sy + 30, P.z - sunOff.z);
   if (auraM) { auraM.rotation.y += dt * 1.2; auraM.children[0].material.opacity = .55 + Math.sin(clock * 3) * .2 }
   if (player) player.visible = !!cine || camD > 1.9; // no view from inside the head
-  if (cine) { if (cine.cut) { cam.position.copy(cine.cp); cine.cut = false } else cam.position.addScaledVector(cine.lp.clone().sub(cam.position).normalize(), cine.drift * dt); if (shake > 0) { shake = Math.max(0, shake - dt); cam.position.y += (Math.random() - .5) * shake } cam.lookAt(cine.lp); return }
+  if (cine) { if (cine.hold) return; if (cine.cut) { cam.position.copy(cine.cp); cine.cut = false } else cam.position.addScaledVector(cine.lp.clone().sub(cam.position).normalize(), cine.drift * dt); if (shake > 0) { shake = Math.max(0, shake - dt); cam.position.y += (Math.random() - .5) * shake } cam.lookAt(cine.lp); return }
   const hx = P.x, hy = P.y + 2.4, hz = P.z;
-  const pt = curFloor ? Math.max(pitch, .62) : pitch, cp = Math.cos(pt); let cx, cy, cz;
+  const open = curFloor ? 1 : camFree(yaw, pitch); let up = open < .62 ? Math.min(.6, (.62 - open) * 1.3) : 0; if (up && camFree(yaw, Math.min(1.25, pitch + up)) <= open) up = 0; camUp = lerp(camUp, up, 1 - Math.exp(-dt * 4)); // a wall close behind: look down from higher up instead of into the back of the head
+  const pt = curFloor ? Math.max(pitch, .62) : Math.min(1.25, pitch + camUp), cp = Math.cos(pt); let cx, cy, cz;
   const tmin = camFree(yaw, pt);
   const want = tmin < 1 ? Math.max(.02, tmin - .05) : 1, target = dist * want;
   camD = target < camD ? target : lerp(camD, target, 1 - Math.exp(-dt * 6));

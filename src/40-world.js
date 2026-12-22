@@ -2,8 +2,8 @@
    Map: the Wall Street plaza in the middle, a ring road, two rows of city blocks, then the plot street with
    four plots on each side (north and south). Your office is about ten seconds away on foot, or one subway ride. */
 const PLOTS = [];          // {cx, cz, rot, owner, ipo, g}
-let officeLight = null, myPlot = null, bldG = null, flG = [], roofG = null, roomG = null, flCol = null, curFloor = 0, deskCols = [], yardG = null, scafG = null, deskSlots = [], deskVis = [], decorG = null, brief, lid, bodyMat, sticker, vaultG, vaultDoor, chartG, chartTop, bellG, bellRing, tickerTex, tickerMat, statueG, hugoAv, hugoTag, hugoBang, hugoSh, inspectorAv = null, stageTex = null, stageBall = null, vipCol = null;
-const CHART_TOP = 5.4, TABLE_Z = -13.6, BELL = { x: 12.4, z: 0 };
+let officeLight = null, myPlot = null, bldG = null, flG = [], roofG = null, roomG = null, flCol = null, curFloor = 0, deskCols = [], yardG = null, scafG = null, deskSlots = [], deskVis = [], decorG = null, brief, lid, bodyMat, sticker, vaultG, vaultDoor, bellG, bellRing, tickerTex, tickerMat, statueG, hugoAv, hugoTag, hugoBang, hugoSh, inspectorAv = null, stageTex = null, stageBall = null, vipCol = null;
+const TABLE_Z = -13.6, BELL = { x: 12.4, z: 0 };
 const PLOT_X = [-45, -15, 15, 45], PLOT_Z = 98, LIM = { x: 79, z: 134 };
 const INTER = [], cars = [], walkers = [], birds = [], steams = [], clouds = [], bubbles = [], boards = [], LAMPS = [], SUBWAY = [];
 let riverMat = null, subBeacon = null, ghostG = null;
@@ -14,7 +14,13 @@ function colL(p, x0, x1, z0, z1, y0, top, camB) { const [a, b] = toW(p, x0, z0),
 function slab(B, x0, x1, z0, z1, h, m) { B.box(x1 - x0, h, z1 - z0, m, (x0 + x1) / 2, 0, (z0 + z1) / 2, { sharp: true }); collide(x0, x1, z0, z1, 0, h) }
 const lampPole = () => mat(0x1F4D3A, { metalness: .5, roughness: .4 }), lampHead = () => { const m = mat(0xFFF3C4, { emissive: 0xFFE08A, emissiveIntensity: 0 }); if (!lampMats.includes(m)) lampMats.push(m); return m };
 function lamp(B, x, z, h, y0) { y0 = y0 || .2; B.add(geoCyl(.1, .14, h, 8), lampPole(), x, y0 + h / 2, z); B.add(new T.SphereGeometry(.38, 14, 10), lampHead(), x, y0 + h + .3, z); collide(x - .2, x + .2, z - .2, z + .2, 0, y0 + h); LAMPS.push({ x, z, y: y0 + h + .3 }) }
-function tree(B, x, z, pot) { const y = pot ? 1.22 : .2; if (pot) { B.box(2.2, 1, 2.2, mat(0xB9B2A6), x, .22, z); collide(x - 1.1, x + 1.1, z - 1.1, z + 1.1, 0, 1.22) } else collide(x - .3, x + .3, z - .3, z + .3, 0, 3); B.add(geoCyl(.2, .28, 2.2, 8), mat(0x7A5233), x, y + 1.1, z); B.add(new T.IcosahedronGeometry(1.7, 1), mat(0x55C24A, { roughness: .8, flatShading: true }), x, y + 3, z) }
+// leaves: a loose cluster of soft balls in two greens (sunny top, darker below)
+const LEAF = [0x6FD35A, 0x47AE46], leafM = i => mat(LEAF[i], { roughness: .85 });
+function leaves(B, r, x, y, z, rich) {
+  const q = (k, dx, dy, dz, i) => B.add(new T.SphereGeometry(r * k, rich ? 12 : 9, rich ? 8 : 6), leafM(i), x + dx * r, y + dy * r, z + dz * r), a0 = (x * 1.7 + z * .9) % 6.28; q(.78, 0, .28, 0, 0);
+  for (let i = 0; i < 4; i++) { const a = a0 + i * 1.57, v = i % 2; q(.52 + v * .08, Math.cos(a) * .56, -.2 + v * .2, Math.sin(a) * .56, v ? 0 : 1) } q(.62, 0, -.3, 0, 1);
+}
+function tree(B, x, z, pot) { const y = pot ? 1.22 : .2; if (pot) { B.box(2.2, 1, 2.2, mat(0xB9B2A6), x, .22, z); collide(x - 1.1, x + 1.1, z - 1.1, z + 1.1, 0, 1.22) } else collide(x - .3, x + .3, z - .3, z + .3, 0, 3); B.add(geoCyl(.2, .28, 2.2, 8), mat(0x7A5233), x, y + 1.1, z); leaves(B, 1.75, x, y + 3.1, z, true) }
 function zebra(B, x, z, alongZ, len) { const w = mat(0xF4F6F8, { roughness: .7 }); for (let i = -2; i <= 2; i++) alongZ ? B.box(.75, .04, len, w, x + i * 1.35, .015, z, { sharp: true }) : B.box(len, .04, .75, w, x, .015, z + i * 1.35, { sharp: true }) }
 
 function buildWorld() {
@@ -42,12 +48,15 @@ function buildWorld() {
 function buildExchange(B) {
   const mar = new T.MeshStandardMaterial({ map: TX.marble, roughness: .35 }), mar2 = mat(0xE4DED3, { roughness: .4 }), gold = mat(0xFFC928, { metalness: .9, roughness: .25 });
   for (let i = 0; i < 3; i++) B.box(1.2, .5 * (i + 1), 24, mar2, 15.2 + i * 1.1, .22, 0, { col: true });
-  B.box(12, 1.7, 24, mar, 23, .22, 0, { col: 'cam' });
-  B.box(10.5, 11, 22, mar, 24, 1.9, 0, { col: 'cam' });
+  B.box(12, 1.7, 24, mat(0xCFC7B8, { roughness: .6 }), 23, .22, 0, { col: 'cam' });
+  const body = mat(0xEEE7DA, { roughness: .6 }), glassD = mat(0x3D6F9C, { roughness: .18, metalness: .35 }), fr = mat(0xC9BEA8, { roughness: .6 });
+  B.box(10.5, 11, 22, body, 24, 1.9, 0, { col: 'cam' }); B.box(11.1, .7, 22.6, mar2, 24, 12.3, 0, { sharp: true }); B.box(10.8, .35, 22.3, fr, 24, 7.1, 0, { sharp: true });
+  [-1, 1].forEach(k => { for (let i = 0; i < 5; i++) B.box(.7, 10.4, .35, mar2, 19.4 + i * 2.35, 1.9, k * 11.1, { sharp: true }); for (let i = 0; i < 4; i++) [2.9, 8.2].forEach(y => { B.box(1.35, 3.2, .16, fr, 20.57 + i * 2.35, y, k * 11.02, { sharp: true }); B.box(1.05, 2.9, .2, glassD, 20.57 + i * 2.35, y + .15, k * 11.03, { sharp: true }) }) });
+  for (let i = 0; i < 9; i++) { B.box(.35, 10.4, .7, mar2, 29.3, 1.9, -10.6 + i * 2.65, { sharp: true }); if (i < 8) [2.9, 8.2].forEach(y => B.box(.2, 2.9, 1.2, glassD, 29.24, y, -9.28 + i * 2.65, { sharp: true })) }
   for (let i = 0; i < 8; i++) { const z = -9.5 + i * 2.72; B.add(geoCyl(.55, .62, 8.6, 18), mar2, 18, 1.9 + 4.3, z); B.box(1.5, .4, 1.5, mar2, 18, 1.9, z, { sharp: true }); B.box(1.5, .4, 1.5, mar2, 18, 10.1, z, { sharp: true }); collide(17.4, 18.6, z - .6, z + .6, 0, 10.5) }
   B.box(2.2, 1.4, 23, mar2, 18.2, 10.5, 0);
   const tri = new T.Shape(); tri.moveTo(-11.5, 0); tri.lineTo(11.5, 0); tri.lineTo(0, 3.6); tri.closePath();
-  const pg = new T.ExtrudeGeometry(tri, { depth: 2, bevelEnabled: false }); pg.rotateY(Math.PI / 2); B.add(pg, mar, 17.2, 11.9, 0);
+  const pg = new T.ExtrudeGeometry(tri, { depth: 2, bevelEnabled: false }); pg.rotateY(Math.PI / 2); B.add(pg, body, 17.2, 11.9, 0);
   B.box(.3, .5, 23.4, gold, 17.05, 11.85, 0, { sharp: true });
   // ticker band on the entablature
   tickerTex = new T.CanvasTexture(document.createElement('canvas')); tickerMat = new T.MeshBasicMaterial({ map: tickerTex, toneMapped: false });
@@ -123,7 +132,7 @@ function buildPlazaProps(B) {
   [[-9, 20], [12, 20], [-9, -20]].forEach(([x, z]) => { B.box(3, .14, .9, bench, x, .85, z); B.box(3, .9, .14, bench, x, 1, z + (z > 0 ? .45 : -.45)); B.box(.12, .62, .8, iron, x - 1.3, .22, z); B.box(.12, .62, .8, iron, x + 1.3, .22, z); collide(x - 1.5, x + 1.5, z - .5, z + .5, 0, 1) });
   [[-26, 19], [26, 19], [-26, -19], [26, -19], [-4, 20], [-11, -20]].forEach(([x, z]) => tree(B, x, z, true));
   // the plaza subway station
-  const sub = new T.Group(); sub.position.set(-19, .22, 18); sub.rotation.y = Math.PI / 2; S.add(sub); buildSubway(sub); collide(-20, -18, 16.3, 19.7, 0, 1.2);
+  const sub = new T.Group(); sub.position.set(-18.2, .22, 18); sub.rotation.y = Math.PI / 2; S.add(sub); buildSubway(sub); collide(-23.5, -18.4, 16.2, 19.8, 0, 1.2);
   SUBWAY.push({ id: 'plaza', name: 'Wall Street Plaza', x: -16.6, z: 18, face: Math.PI / 2 }); INTER.push({ x: -16.6, z: 18, r: 2.6, label: 'Ride the subway', act: () => openPanel('subway') });
 }
 // event stage: shows the next event, the Wall Street Rush and the New Year countdown
@@ -179,8 +188,8 @@ function yardInto(B, p) {
   B.box(28, .24, 10.2, yard, 0, 0, -5.1, { sharp: true }); B.box(28, .28, .35, [mat(0xB1BAC4), mat(0xD7DEE8, { metalness: .5, roughness: .3 }), mat(0xFFC928, { metalness: .85, roughness: .25 })][dist], 0, 0, -.1, { sharp: true });
   B.box(28, .2, 24, mat(0x9AA6B4), 0, 0, -22, { sharp: true });
   // hedges between plots
-  [-13.6, 13.6].forEach(x => B.box(.8, 1.1, 10, mat(0x3F9A3A, { roughness: .9, flatShading: true }), x, .24, -5, { r: .3 }));
-  if (dist === 1) [-6.5, 6.5].forEach(x => { B.box(1.6, .6, 1.6, mat(0xE7EEF5, { metalness: .5, roughness: .3 }), x, .24, -1.4); B.add(new T.IcosahedronGeometry(.8, 1), mat(0x55C24A, { roughness: .8, flatShading: true }), x, 1.6, -1.4) });
+  [-13.6, 13.6].forEach(x => B.box(.8, 1.1, 10, leafM(1), x, .24, -5, { r: .3 }));
+  if (dist === 1) [-6.5, 6.5].forEach(x => { B.box(1.6, .6, 1.6, mat(0xE7EEF5, { metalness: .5, roughness: .3 }), x, .24, -1.4); leaves(B, .85, x, 1.65, -1.4) });
   if (dist === 2) for (let i = 0; i < 6; i++) B.add(geoCyl(.16, .2, .9, 12), mat(0xFFC928, { metalness: .85, roughness: .25 }), -6.5 + i * 2.6, .69, -.6);
 }
 function plotCols(p) { colL(p, -14, 14, -10.2, 0, 0, .24); [-13.6, 13.6].forEach(x => colL(p, x - .4, x + .4, -10, 0, 0, 1.34)) }
@@ -188,15 +197,15 @@ function buildYardG() { if (!yardG) return; while (yardG.children.length) { cons
 function buildPlot(p) {
   p.g = plotGroup(p); const B = new Batch(), dist = district(p.ipo); plotCols(p);
   // a subway entrance on every plot (game plan): it takes you to the plaza and back
-  const sub = new T.Group(); sub.position.set(-9.5, .24, -4.2); p.g.add(sub); buildSubway(sub); colL(p, -11.2, -7.8, -5.2, -3.2, 0, 1.2);
-  { const [x, z] = toW(p, -9.5, -1.6); SUBWAY.push({ id: p.me ? 'home' : 'p' + PLOTS.indexOf(p), name: p.me ? 'Your office' : p.owner + "'s office", x, z, face: p.rot ? 0 : Math.PI, me: !!p.me }); INTER.push({ x, z, r: 2.6, label: 'Ride the subway', act: () => openPanel('subway') }) }
+  const sub = new T.Group(); sub.position.set(-7.6, .24, -4.4); sub.rotation.y = Math.PI / 2; p.g.add(sub); buildSubway(sub); colL(p, -12.8, -7.8, -6.2, -2.6, 0, 1.2);
+  { const [x, z] = toW(p, -6, -4.4); SUBWAY.push({ id: p.me ? 'home' : 'p' + PLOTS.indexOf(p), name: p.me ? 'Your office' : p.owner + "'s office", x, z, face: p.rot ? -Math.PI / 2 : Math.PI / 2, me: !!p.me }); INTER.push({ x, z, r: 2.6, label: 'Ride the subway', act: () => openPanel('subway') }) }
   lamp(B, -12.6, -1, 4.4, .24); lamp(B, 12.6, -1, 4.4, .24);
-  if (p.me) { const bm = new T.MeshBasicMaterial({ color: 0x7CFF9A, transparent: true, opacity: .35, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false }); subBeacon = new T.Mesh(new T.CylinderGeometry(1.4, 1.8, 30, 20, 1, true), bm); subBeacon.position.set(-9.5, 15, -4.2); p.g.add(subBeacon); subBeacon.visible = false;
+  if (p.me) { const bm = new T.MeshBasicMaterial({ color: 0x7CFF9A, transparent: true, opacity: .35, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false }); subBeacon = new T.Mesh(new T.CylinderGeometry(1.4, 1.8, 30, 20, 1, true), bm); subBeacon.position.set(-10, 15, -4.4); p.g.add(subBeacon); subBeacon.visible = false;
     B.done(p.g); yardG = new T.Group(); p.g.add(yardG); buildYardG(); bldG = new T.Group(); p.g.add(bldG); buildPlayerBuilding(); buildDesks(); buildDealTable(); buildDecor(); buildHugo(); return }
   yardInto(B, p); buildShell(B, p, p.ipo, false); B.done(p.g);
   const s = tagSprite(p.owner + (p.ipo ? ' · IPO ' + p.ipo : ''), ['#0EA5E0', '#7EE33E', '#FFB800'][dist], 4.2); const [x, z] = toW(p, 0, -10); s.position.set(x, 11 + floorsFor(p.ipo) * 3.6, z); S.add(s);
   // other offices have a few workers and their lights on
-  const dB = new Batch(), wood = mat(0x8F5E3C, { roughness: .6 }); for (let i = 0; i < 4; i++) { const x = -6 + i * 4; dB.box(3, .12, 1.3, wood, x, 1.2, -17.6); [-1.35, 1.35].forEach(q => dB.box(.12, .95, 1.1, wood, x + q, .26, -17.6)); dB.box(1.1, .7, .07, mat(0x1E2433, { roughness: .4 }), x, 1.52, -17.3); dB.box(1, .14, 1, mat(0x2E3A4E), x, .56, -18.65); dB.box(1, 1, .13, mat(0x2E3A4E), x, .8, -19.15); const av = workerAvatar(keyOf(pick(CORE.filter(u => u.t <= 2 + p.ipo)).id, 0, 0)); av.g.position.set(x, .26, -18.6); p.g.add(av.g); walkers.push({ av, sit: true, w: toW(p, x, -19) }) } dB.done(p.g);
+  const dB = new Batch(), wood = mat(0x8F5E3C, { roughness: .6 }); for (let i = 0; i < 4; i++) { const x = -6 + i * 4; dB.box(3, .12, 1.3, wood, x, 1.2, -17.6); [-1.35, 1.35].forEach(q => dB.box(.12, .95, 1.1, wood, x + q, .26, -17.6)); dB.box(1.1, .7, .07, mat(0x1E2433, { roughness: .4 }), x, 1.52, -17.3); dB.box(1, .14, 1, mat(0x2E3A4E), x, .56, -18.65); dB.box(1, 1, .13, mat(0x2E3A4E), x, .8, -19.15); const av = workerAvatar(keyOf(pick(CORE.filter(u => u.t <= 2 + p.ipo)).id, 0, 0), 1); av.g.position.set(x, .26, -18.6); p.g.add(av.g); walkers.push({ av, sit: true, w: toW(p, x, -19) }) } dB.done(p.g);
 }
 const floorsFor = ipo => [0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 12][Math.min(ipo, 10)];
 const FLOOR_H = 3.6, SHELL_H = 9;
@@ -218,7 +227,7 @@ function buildShell(B, p, ipo, isMe) {
   // your own building keeps every floor and the roof apart, so the floors above you can be hidden when you take the elevator
   const FB = [], RB = isMe ? new Batch() : B, fb = i => isMe ? (FB[i] || (FB[i] = new Batch())) : B;
   if (isMe) { flG = []; for (let i = 0; i < fl; i++) { const g = new T.Group(); bldG.add(g); flG.push(g) } roofG = new T.Group(); bldG.add(roofG) }
-  let wall; if (sp.wall === 'brick') { const t = TX.brick.clone(); t.needsUpdate = true; t.repeat.set(4.5, 2.2); wall = new T.MeshStandardMaterial({ map: t, color: sp.tint || 0xffffff, roughness: .8 }) } else if (sp.wall === 'glass') wall = mat(sp.col, { roughness: .15, metalness: .4 }); else if (sp.wall === 'stone') wall = mat(sp.col, { roughness: .7 }); else wall = new T.MeshStandardMaterial({ map: TX.marble, roughness: .35 });
+  let wall; if (sp.wall === 'brick') { const t = ownT(TX.brick.clone()); t.needsUpdate = true; t.repeat.set(4.5, 2.2); wall = new T.MeshStandardMaterial({ map: t, color: sp.tint || 0xffffff, roughness: .8 }) } else if (sp.wall === 'glass') wall = mat(sp.col, { roughness: .15, metalness: .4 }); else if (sp.wall === 'stone') wall = mat(sp.col, { roughness: .7 }); else wall = new T.MeshStandardMaterial({ map: TX.marble, roughness: .35 });
   const trim = mat(sp.trim, sp.gold || sp.trim === 0xE7EEF5 || sp.trim === 0xC0C8D0 ? { metalness: .8, roughness: .25 } : { roughness: .6 });
   B.box(22, H, .7, wall, 0, 0, -31.65); B.box(.7, H, 22, wall, -10.65, 0, zc); B.box(.7, H, 22, wall, 10.65, 0, zc);
   B.box(3, H, .7, wall, -9.5, 0, -10.35); B.box(3, H, .7, wall, 9.5, 0, -10.35); B.box(16, 2, .7, wall, 0, 7, -10.35);
@@ -233,7 +242,7 @@ function buildShell(B, p, ipo, isMe) {
   if (fl) RB.box(23, .6, 23, trim, 0, topY, zc, sp.twist ? { ry: fl * .09 } : undefined);
   if (R === 'water') { const wd = mat(0x8A5A3A, { roughness: .8 }); [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => RB.box(.2, 2.2, .2, wd, 5 + a, ry, -25 + b, { sharp: true })); RB.add(geoCyl(1.6, 1.6, 2.6, 16), wd, 5, ry + 3.5, -25); RB.add(new T.ConeGeometry(1.8, 1.2, 16), mat(0x3A2A22), 5, ry + 5.4, -25) }
   if (R === 'ac') { RB.box(4, 2.4, 4, mat(0x5E6370), 5, ry, -26); RB.box(2.6, 1.6, 2.6, mat(0x8C96A3, { metalness: .5, roughness: .4 }), -5, ry, -16) }
-  if (R === 'garden') { RB.box(20, .3, 20, mat(0x5DBB4A, { roughness: .95 }), 0, ry, zc, { sharp: true }); [[-6, -27], [6, -27], [-6, -15], [6, -15], [0, -21]].forEach(([x, z]) => { RB.add(geoCyl(.15, .2, 1.6, 8), mat(0x7A5233), x, ry + 1.1, z); RB.add(new T.IcosahedronGeometry(1.3, 1), mat(0x55C24A, { roughness: .8, flatShading: true }), x, ry + 2.5, z) }) }
+  if (R === 'garden') { RB.box(20, .3, 20, mat(0x5DBB4A, { roughness: .95 }), 0, ry, zc, { sharp: true }); [[-6, -27], [6, -27], [-6, -15], [6, -15], [0, -21]].forEach(([x, z]) => { RB.add(geoCyl(.15, .2, 1.6, 8), mat(0x7A5233), x, ry + 1.1, z); leaves(RB, 1.3, x, ry + 2.5, z) }) }
   if (R === 'setback') { RB.box(16, 5, 16, wall, 0, ry, zc); RB.box(16.6, .4, 16.6, trim, 0, ry + 5, zc, { sharp: true }); RB.box(10, 4, 10, wall, 0, ry + 5.4, zc); RB.box(10.6, .4, 10.6, trim, 0, ry + 9.4, zc, { sharp: true }); RB.add(geoCyl(.08, .08, 6, 8), trim, 0, ry + 12.8, zc) }
   if (R === 'helipad') { RB.add(geoCyl(7, 7, .3, 32), mat(0x2B2F3A, { roughness: .8 }), 0, ry + .15, zc); const y2 = mat(0xFFD24A, { roughness: .6 }); const ring = new T.TorusGeometry(5.6, .18, 6, 40); ring.rotateX(Math.PI / 2); RB.add(ring, y2, 0, ry + .32, zc); RB.box(.7, .06, 4.2, y2, -1.3, ry + .3, zc, { sharp: true }); RB.box(.7, .06, 4.2, y2, 1.3, ry + .3, zc, { sharp: true }); RB.box(2.6, .06, .7, y2, 0, ry + .3, zc, { sharp: true }) }
   if (R === 'crown') { const led = mat(0xC78BFF, { emissive: 0xA24CFF, emissiveIntensity: 1.4 }); const ring = new T.TorusGeometry(10.5, .25, 8, 40); ring.rotateX(Math.PI / 2); RB.add(ring, led, 0, ry + 2.5, zc); [[-11, -31.5], [11, -31.5], [-11, -10.5], [11, -10.5]].forEach(([x, z]) => RB.box(.3, topY - H, .3, led, x, H + .6, z, { sharp: true })); RB.box(14, 1.6, 14, wall, 0, ry, zc) }
@@ -276,7 +285,7 @@ const OSTY = [
   { floor: 'marble', fcol: 0x3A3A46, wall: 0x1C1C24, desk: 0x15151C, chair: 0x7A1030, lamp: 'chandelier', window: true, dual: true, lounge: true, ticker: true, gold: true },
   { floor: 'marble', wall: 0xF4EEDD, desk: 0xFFC928, chair: 0x7A1030, lamp: 'chandelier', window: true, plants: true, dual: true, lounge: true, ticker: true, gold: true, aisle: 0x9E1149, goldDesk: true }];
 function floorMat(y) {
-  return { stud: () => { const t = TX.stud.clone(); t.needsUpdate = true; t.repeat.set(18, 18); return new T.MeshStandardMaterial({ map: t, roughness: .6 }) }, wood: () => { const t = TX.wood.clone(); t.needsUpdate = true; t.repeat.set(5, 5); return new T.MeshStandardMaterial({ map: t, roughness: .55 }) }, darkwood: () => { const t = TX.wood.clone(); t.needsUpdate = true; t.repeat.set(5, 5); return new T.MeshStandardMaterial({ map: t, color: 0x6B4A36, roughness: .4 }) }, carpet: () => { const t = TX.carpet.clone(); t.needsUpdate = true; t.repeat.set(6, 6); return new T.MeshStandardMaterial({ map: t, color: y.fcol || 0x5B8FE0, roughness: .95 }) }, marble: () => { const t = TX.marble.clone(); t.needsUpdate = true; t.repeat.set(4, 4); return new T.MeshStandardMaterial({ map: t, color: y.fcol || 0xffffff, roughness: .18, metalness: .1 }) } }[y.floor]();
+  return { stud: () => { const t = ownT(TX.concrete.clone()); t.needsUpdate = true; t.repeat.set(3, 3); return new T.MeshStandardMaterial({ map: t, roughness: .75 }) }, wood: () => { const t = ownT(TX.wood.clone()); t.needsUpdate = true; t.repeat.set(5, 5); return new T.MeshStandardMaterial({ map: t, roughness: .55 }) }, darkwood: () => { const t = ownT(TX.wood.clone()); t.needsUpdate = true; t.repeat.set(5, 5); return new T.MeshStandardMaterial({ map: t, color: 0x6B4A36, roughness: .4 }) }, carpet: () => { const t = ownT(TX.carpet.clone()); t.needsUpdate = true; t.repeat.set(6, 6); return new T.MeshStandardMaterial({ map: t, color: y.fcol || 0x5B8FE0, roughness: .95 }) }, marble: () => { const t = ownT(TX.marble.clone()); t.needsUpdate = true; t.repeat.set(4, 4); return new T.MeshStandardMaterial({ map: t, color: y.fcol || 0xffffff, roughness: .18, metalness: .1 }) } }[y.floor]();
 }
 function buildInterior(y) {
   const IB = new Batch(), gold = mat(0xFFC928, { metalness: .85, roughness: .25 });
@@ -284,18 +293,27 @@ function buildInterior(y) {
   const fl = mesh(new T.PlaneGeometry(21.4, 21.4), fm, 0, .26, -21, bldG, { noCast: true }); fl.rotation.x = -Math.PI / 2;
   if (y.wall) { const w = mat(y.wall, { roughness: .8 }), sk = y.gold || y.trimGold ? gold : mat(0x8F5E3C, { roughness: .6 }); IB.box(20.4, 8.2, .1, w, 0, .26, -31.2, { sharp: true }); IB.box(.1, 8.2, 20.6, w, -10.2, .26, -21, { sharp: true }); IB.box(.1, 8.2, 20.6, w, 10.2, .26, -21, { sharp: true }); IB.box(20.4, .5, .14, sk, 0, .26, -31.1, { sharp: true }); IB.box(.14, .5, 20.6, sk, -10.1, .26, -21, { sharp: true }); IB.box(.14, .5, 20.6, sk, 10.1, .26, -21, { sharp: true }); if (y.gold || y.trimGold) { IB.box(20.4, .2, .14, gold, 0, 7.8, -31.1, { sharp: true }); IB.box(.14, .2, 20.6, gold, -10.1, 7.8, -21, { sharp: true }); IB.box(.14, .2, 20.6, gold, 10.1, 7.8, -21, { sharp: true }) } }
   if (y.garage) { // a real garage: boxes, tires, a workbench, an oil stain
-    const card = mat(0xC9955B, { roughness: .9 }); [[-8.6, -30.2, 0], [-7.4, -30.3, 0], [-8.1, -30.1, 1.1], [8.6, -29.8, 0]].forEach(([x, z, yy]) => IB.box(1.1, 1.1, 1.1, card, x, .26 + yy, z));
-    [0, .4, .8].forEach((h, i) => { const t = new T.TorusGeometry(.44, .2, 10, 22); t.rotateX(Math.PI / 2); IB.add(t, mat(0x3A3F49, { roughness: .95 }), 8.7 + (i % 2) * .08, .47 + h, -12.4); IB.add(geoCyl(.3, .3, .22, 14), mat(0xAEB6C2, { metalness: .5, roughness: .4 }), 8.7 + (i % 2) * .08, .47 + h, -12.4) });
-    IB.box(4, .2, 1.2, mat(0x6E4A2E), 6.5, 1.3, -30.4); IB.box(.15, 1.3, 1, mat(0x555B66), 4.7, .26, -30.4); IB.box(.15, 1.3, 1, mat(0x555B66), 8.3, .26, -30.4);
-    const st2 = mesh(new T.CircleGeometry(1.4, 24), new T.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: .25, depthWrite: false }), -4, .27, -15.8, bldG, { noCast: true }); st2.rotation.x = -Math.PI / 2;
-    const sg = mesh(new T.PlaneGeometry(6, 1.6), new T.MeshStandardMaterial({ map: signTex('GARAGE INC.', '#8A5A2B', '#FFF3C4'), roughness: .7 }), 0, 6, -31.25, bldG, { noCast: true });
+    const card = mat(0xC9955B, { roughness: .9 }); [[-8.6, -30.2, 0], [-7.4, -30.3, 0], [-8.1, -30.1, 1.1], [-6.3, -30.4, 0]].forEach(([x, z, yy]) => IB.box(1.1, 1.1, 1.1, card, x, .26 + yy, z));
+    [0, .4, .8].forEach((h, i) => { const t = new T.TorusGeometry(.44, .2, 10, 22); t.rotateX(Math.PI / 2); IB.add(t, mat(0x4B515D, { roughness: .95 }), 9.2 + (i % 2) * .08, .47 + h, -12.2); IB.add(geoCyl(.3, .3, .22, 14), mat(0xAEB6C2, { metalness: .5, roughness: .4 }), 9.2 + (i % 2) * .08, .47 + h, -12.2) });
+    const wd = mat(0x9A6A44, { roughness: .7 }), dkm = mat(0x3A4152, { roughness: .6 }), red = mat(0xE8432F, { roughness: .4 }), teal = mat(0x2FA7A0, { roughness: .85 });
+    // a stage carpet under the deal table, a tired sofa with a lamp, a red fridge with a mug on top
+    const rg = mesh(new T.CircleGeometry(2.7, 40), mat(0x2F7F8F, { roughness: .95 }), 0, .27, TABLE_Z, bldG, { noCast: true }); rg.rotation.x = -Math.PI / 2; const rg2 = mesh(new T.RingGeometry(2.15, 2.4, 40), mat(0xFFD98A, { roughness: .95 }), 0, .275, TABLE_Z, bldG, { noCast: true }); rg2.rotation.x = -Math.PI / 2;
+    IB.box(1.2, .5, 3.4, teal, -9.3, .3, -14.4, { r: .16 }); IB.box(.42, 1.05, 3.4, teal, -9.85, .35, -14.4, { r: .16 }); [-1.7, 1.7].forEach(z => IB.box(1.25, .8, .4, teal, -9.3, .3, -14.4 + z, { r: .16 })); IB.box(.3, .4, .7, mat(0xFFB800, { roughness: .9 }), -9.5, .85, -15.4, { r: .12 });
+    IB.box(1.1, .1, 1.7, wd, -7.6, .72, -14.4); [[-.4, -.7], [.4, -.7], [-.4, .7], [.4, .7]].forEach(([a, b]) => IB.box(.09, .46, .09, wd, -7.6 + a, .26, -14.4 + b)); IB.box(.62, .09, .62, mat(0xD9A05B, { roughness: .9 }), -7.6, .82, -14.1); IB.add(geoCyl(.09, .07, .18, 12), red, -7.75, .92, -14.95);
+    IB.box(1.15, 2.5, 1.1, red, 9.35, .26, -14.5, { r: .1 }); IB.box(.06, .05, 1.02, dkm, 8.77, 1.75, -14.5, { sharp: true }); [1.1, 2.0].forEach(h => IB.box(.07, .5, .07, mat(0xE7EEF5, { metalness: .8, roughness: .2 }), 8.72, h, -14.12)); IB.add(geoCyl(.14, .11, .26, 14), mat(0xFFFFFF), 9.3, 2.9, -14.7);
+    // shelves with boxes, a peg board with tools, a workbench, a chart board
+    [1.5, 2.9].forEach(h => { IB.box(4.6, .1, .9, wd, 7.2, h, -30.7); [[5.5, .7, 0xC9955B], [6.5, .5, 0x5B8FE0], [7.4, .8, 0xC9955B], [8.5, .6, 0xE8432F]].forEach(([x, q, c], n) => IB.box(q, q * (.7 + (n % 2) * .25), .65, mat(c, { roughness: .85 }), x + (h > 2 ? .2 : 0), h + .1, -30.7)) }); [5, 9.4].forEach(x => IB.box(.1, 3, .8, dkm, x, .26, -30.7));
+    IB.box(3.6, 1.9, .08, mat(0xC99A66, { roughness: .9 }), 7.2, 4.2, -31.2); [[5.9, .9, .1], [6.5, .7, .16], [7.2, 1, .08], [7.9, .6, .2], [8.5, .85, .1]].forEach(([x, l, w], n) => { IB.box(w, l, .06, n % 2 ? mat(0xAEB8C4, { metalness: .7, roughness: .3 }) : red, x, 5.75 - l, -31.12); IB.box(w + .16, .16, .07, dkm, x, 5.75 - l, -31.11) });
+    const cb = mesh(new T.PlaneGeometry(6.4, 2.6), new T.MeshStandardMaterial({ map: TX.board, roughness: .6 }), -1, 4.6, -31.2, bldG, { noCast: true }); IB.box(6.7, .14, .16, wd, -1, 5.9, -31.2, { sharp: true }); IB.box(6.7, .14, .16, wd, -1, 3.18, -31.2, { sharp: true }); [-4.3, 2.3].forEach(x => IB.box(.14, 2.8, .16, wd, x, 3.2, -31.2, { sharp: true }));
+    // a string of warm bulbs across the room
+    const bm = [mat(0xFFE0A0, { emissive: 0xFFC860, emissiveIntensity: 1.8 }), mat(0x222833)]; [-13.2, -20, -26].forEach(z => { for (let i = 0; i <= 14; i++) { const x = -9.8 + i * 1.4, dy = Math.sin((i % 5) / 5 * Math.PI) * -.5; IB.add(new T.SphereGeometry(.13, 8, 6), bm[0], x, 6.75 + dy, z); if (i < 14) { const y2 = Math.sin(((i + 1) % 5) / 5 * Math.PI) * -.5, g = new T.CylinderGeometry(.02, .02, Math.hypot(1.4, y2 - dy), 4); g.rotateZ(Math.PI / 2 + Math.atan2(y2 - dy, 1.4)); IB.add(g, bm[1], x + .7, 6.9 + (dy + y2) / 2, z) } } });
   } else { const ps = mesh(new T.PlaneGeometry(y.window ? 6 : 8, y.window ? 2.4 : 3.2), new T.MeshBasicMaterial({ map: TX.poster }), y.window ? -6.5 : 0, y.window ? 6.6 : 5.4, -31.1, bldG, { noCast: true }); if (y.window) ps.position.x = 0, ps.position.y = 7.2 }
   if (y.window) { const wv = mesh(new T.PlaneGeometry(17, 4.4), new T.MeshBasicMaterial({ map: TX.cityview }), 0, 3.8, -31.12, bldG, { noCast: true }); IB.box(17.4, .2, .2, y.gold ? gold : mat(0x5E6370, { metalness: .5, roughness: .3 }), 0, 1.5, -31.05, { sharp: true }); IB.box(17.4, .2, .2, y.gold ? gold : mat(0x5E6370, { metalness: .5, roughness: .3 }), 0, 5.9, -31.05, { sharp: true }); for (let i = -2; i <= 2; i++) IB.box(.16, 4.4, .16, mat(0x5E6370, { metalness: .5, roughness: .3 }), i * 4.2, 1.6, -31.05, { sharp: true }) }
   if (y.ticker && tickerTex) { const tk = mesh(new T.PlaneGeometry(14, 1.2), tickerMat, -10.08, 6.4, -21, bldG, { noCast: true }); tk.rotation.y = Math.PI / 2 }
   if (y.strip) { const sm = mat(y.strip, { emissive: y.strip, emissiveIntensity: 1.6 }); IB.box(20.4, .14, .14, sm, 0, 8.2, -31.05, { sharp: true }); IB.box(.14, .14, 20.6, sm, -10.05, 8.2, -21, { sharp: true }); IB.box(.14, .14, 20.6, sm, 10.05, 8.2, -21, { sharp: true }); IB.box(20.4, .1, .1, sm, 0, .5, -31.05, { sharp: true }) }
   if (y.loft) { const steel = mat(0x2B2F3A, { metalness: .6, roughness: .4 }); [-14, -21, -28].forEach(z => IB.box(21, .5, .4, steel, 0, 8.2, z, { sharp: true })); IB.box(9, 3.6, .1, mat(0xE8DCC8, { roughness: .8 }), 0, 3, -31.2, { sharp: true }) }
-  if (y.jungle) [[-9.3, -16], [9.3, -16], [-9.3, -24], [9.3, -24]].forEach(([x, z]) => { IB.box(1, .8, 1, mat(0xFFFFFF), x, .26, z); IB.add(new T.IcosahedronGeometry(1, 1), mat(0x3FA34D, { roughness: .8, flatShading: true }), x, 2.1, z) });
-  if (y.plants) [[-9.4, -12.2], [9.4, -12.2], [-9.4, -30.2], [9.4, -30.2]].forEach(([x, z]) => { IB.box(1.2, .9, 1.2, y.gold ? gold : mat(0xE7EEF5), x, .26, z); IB.add(new T.IcosahedronGeometry(.8, 1), mat(0x55C24A, { roughness: .8, flatShading: true }), x, 1.9, z) });
+  if (y.jungle) [[-9.3, -16], [9.3, -16], [-9.3, -24], [9.3, -24]].forEach(([x, z]) => { IB.box(1, .8, 1, mat(0xFFFFFF), x, .26, z); leaves(IB, 1.05, x, 2.1, z) });
+  if (y.plants) [[-9.4, -12.2], [9.4, -12.2], [-9.4, -30.2], [9.4, -30.2]].forEach(([x, z]) => { IB.box(1.2, .9, 1.2, y.gold ? gold : mat(0xE7EEF5), x, .26, z); leaves(IB, .85, x, 1.9, z) });
   if (y.rug) { const r = mesh(new T.CircleGeometry(2.4, 32), mat(y.rug, { roughness: .95 }), 0, .27, TABLE_Z, bldG, { noCast: true }); r.rotation.x = -Math.PI / 2 }
   if (y.aisle) IB.box(2.4, .02, 6, mat(y.aisle, { roughness: .95 }), 0, .26, -12.8, { sharp: true });
   if (y.lounge) { const so = mat(y.gold ? 0x7A1030 : 0x3B5BA5, { roughness: .7 }); IB.box(1.1, .55, 3.2, so, -9.2, .26, -14.2); IB.box(.35, .9, 3.2, so, -9.75, .26, -14.2); IB.box(1.2, .5, 1.2, y.gold ? gold : mat(0x2B2F3A), -7.5, .26, -14.2) }
@@ -307,7 +325,7 @@ function buildInterior(y) {
   IB.done(bldG, false);
 }
 function buildPlayerBuilding() {
-  if (!bldG) return; while (bldG.children.length) { const c = bldG.children.pop(); c.traverse(o => { if (o.geometry) o.geometry.dispose() }) }
+  if (!bldG) return; while (bldG.children.length) { const c = bldG.children.pop(); sweep(c) }
   for (let i = COL.length - 1; i >= 0; i--) if (COL[i].mine) COL.splice(i, 1);
   const n0 = COL.length; const B = new Batch(); buildShell(B, myPlot, st.ipo, true);
   B.done(bldG); for (let i = n0; i < COL.length; i++) COL[i].mine = true;
@@ -344,10 +362,12 @@ function deskMesh(g, y, i, wood, chair) {
     const h = new T.Group(), p = (w, hh, d, m, x, yy, z, r) => part(w, hh, d, m, x, yy, z, h, { r: r === undefined ? .03 : r });
     p(3, .12, 1.4, wood, 0, .94, 0, .05); if (old) [[-1.35, -.55], [1.35, -.55], [-1.35, .55], [1.35, .55]].forEach(([a, c]) => p(.13, .95, .13, wood, a, 0, c)); else { p(.1, .95, 1.26, wood, -1.42, 0, 0); p(.78, .95, 1.26, wood, 1.08, 0, 0); [.08, .38, .68].forEach(q => { p(.66, .24, .04, gy, 1.08, q, -.65); p(.22, .04, .05, dk, 1.08, q + .11, -.68) }); p(2.2, .5, .06, wood, -.3, .4, .58) }
     const mon = (x, ry) => { const m = new T.Group(); m.position.set(x, 1.06, .3); m.rotation.y = ry; h.add(m); part(.5, .04, .3, dk, 0, 0, 0, m, { r: .015 }); part(.09, .3, .07, dk, 0, .02, .04, m, { r: .02 }); part(.98, .6, .07, dk, 0, .2, 0, m, { r: .03 }); const s = mesh(new T.PlaneGeometry(.9, .52), scrB || (scrB = new T.MeshBasicMaterial({ map: screenTex(), toneMapped: false })), 0, .5, -.042, m, { noCast: true }); s.rotation.y = Math.PI; part(.16, .16, .02, mat(0x7EE33E, { emissive: 0x7EE33E, emissiveIntensity: .7 }), 0, .42, .037, m, { r: .008 }) };
-    if (y.dual) { mon(-.88, .42); mon(.88, -.42) } else mon(.82, -.4);
-    p(.86, .035, .3, dk, 0, 1.06, -.36, .015); p(.78, .02, .06, wh, 0, 1.09, -.29, .008); p(.78, .02, .06, wh, 0, 1.09, -.36, .008); p(.6, .02, .06, wh, 0, 1.09, -.43, .008); p(.13, .06, .2, wh, -.62, 1.06, -.36, .025);
+    // a laptop with a low screen: the face and the typing hands stay in view
+    p(1, .05, .64, gy, 0, 1.06, -.3, .02); p(.84, .012, .3, dk, 0, 1.11, -.24, .005); [-.33, -.24, -.15].forEach(z => p(.78, .008, .05, wh, 0, 1.121, z, .003)); p(.13, .06, .2, wh, -.72, 1.06, -.36, .025);
+    { const l = new T.Group(); l.position.set(0, 1.09, .03); l.rotation.x = .42; h.add(l); part(1, .4, .035, gy, 0, 0, 0, l, { r: .015 }); const s = mesh(new T.PlaneGeometry(.92, .34), scrB || (scrB = new T.MeshBasicMaterial({ map: screenTex(), toneMapped: false })), 0, .2, -.02, l, { noCast: true }); s.rotation.y = Math.PI; part(.13, .13, .012, mat(0x7EE33E, { emissive: 0x7EE33E, emissiveIntensity: .7 }), 0, .13, .02, l, { r: .006 }) }
+    if (y.dual) mon(1.12, -.75);
     if (i % 4 !== 2) { const c = mesh(geoCyl(.1, .08, .18, 12), mat([0xFF4F8B, 0x0EA5E0, 0xFFB000, 0x45C25B][i % 4], { roughness: .3 }), -.98, 1.15, -.34, h); mesh(geoCyl(.085, .085, .01, 12), mat(0x5A3418), -.98, 1.24, -.34, h) }
-    if (i % 2) { p(.42, .05, .5, wh, .98, 1.06, -.36, .01); p(.4, .04, .48, mat(0xFFE7A8), 1, 1.11, -.34, .01) } else { p(.26, .2, .26, mat(0x9A6A44), y.dual ? 0 : -1.1, 1.06, .42, .04); mesh(new T.IcosahedronGeometry(.2, 1), mat(0x55C24A, { roughness: .8, flatShading: true }), y.dual ? 0 : -1.1, 1.38, .42, h) }
+    if (i % 2) { p(.42, .05, .5, wh, .98, 1.06, -.36, .01); p(.4, .04, .48, mat(0xFFE7A8), 1, 1.11, -.34, .01) } else { p(.26, .2, .26, mat(0x9A6A44), -1.22, 1.06, .38, .04); mesh(new T.IcosahedronGeometry(.2, 2), mat(0x55C24A, { roughness: .8 }), -1.22, 1.38, .38, h) }
     // chair: five-star base, seat, back, arm rests
     const c = new T.Group(); c.position.set(0, 0, -1.08); h.add(c); if (old) { part(1, .1, .95, wood, 0, .33, 0, c, { r: .03 }); [[-.42, -.4], [.42, -.4], [-.42, .4], [.42, .4]].forEach(([a, z]) => part(.1, .34, .1, wood, a, 0, z, c, { r: .02 })); part(1, .9, .1, wood, 0, .5, -.44, c, { r: .03 }) }
     else { for (let k = 0; k < 5; k++) { const a = k / 5 * 6.283, l = part(.09, .06, .44, dk, Math.sin(a) * .22, .05, Math.cos(a) * .22, c, { r: .02 }); l.rotation.y = a; mesh(new T.SphereGeometry(.06, 8, 6), dk, Math.sin(a) * .42, .06, Math.cos(a) * .42, c) } mesh(geoCyl(.06, .06, .3, 10), gy, 0, .22, 0, c); part(1.06, .14, 1, chair, 0, .3, 0, c, { r: .06 }); const b = part(1.02, 1.12, .13, chair, 0, .52, -.5, c, { r: .06 }); b.rotation.x = -.1 }
@@ -389,12 +409,12 @@ function buildElevator(par, by, f) {
 }
 // the floor you ride to: low walls and glass, no ceiling, so the camera looks in from above (like a doll house)
 function buildRoom(f) {
-  if (roomG) { bldG.remove(roomG); roomG.traverse(o => { if (o.geometry) o.geometry.dispose() }); roomG = null }
+  if (roomG) { bldG.remove(roomG); sweep(roomG); roomG = null }
   if (!f) return;
   const y = OSTY[ostage(st.ipo)], sp = BSPEC[Math.min(st.ipo, 10)], fy = floorY(f - 1), IB = new Batch(), gold = mat(0xFFC928, { metalness: .85, roughness: .25 }), gy = y.gold || y.trimGold;
   roomG = new T.Group(); bldG.add(roomG);
   const fl = mesh(new T.PlaneGeometry(20.6, 20.6), floorMat(y), 0, fy + .02, -21, roomG, { noCast: true }); fl.rotation.x = -Math.PI / 2;
-  let wm; if (sp.wall === 'brick') { const t = TX.brick.clone(); t.needsUpdate = true; t.repeat.set(4.5, .45); wm = new T.MeshStandardMaterial({ map: t, color: sp.tint || 0xffffff, roughness: .8 }) } else if (sp.wall === 'marble') wm = new T.MeshStandardMaterial({ map: TX.marble, roughness: .35 }); else if (sp.wall === 'stone') wm = mat(sp.col, { roughness: .7 }); else wm = mat(sp.gold ? 0x1C1C24 : 0x34405A, { roughness: .45, metalness: .3 });
+  let wm; if (sp.wall === 'brick') { const t = ownT(TX.brick.clone()); t.needsUpdate = true; t.repeat.set(4.5, .45); wm = new T.MeshStandardMaterial({ map: t, color: sp.tint || 0xffffff, roughness: .8 }) } else if (sp.wall === 'marble') wm = new T.MeshStandardMaterial({ map: TX.marble, roughness: .35 }); else if (sp.wall === 'stone') wm = mat(sp.col, { roughness: .7 }); else wm = mat(sp.gold ? 0x1C1C24 : 0x34405A, { roughness: .45, metalness: .3 });
   const sill = 1.1, top = 3.4, rail = gy ? gold : mat(sp.trim, { metalness: .6, roughness: .3 });
   // walls fill the gap between the facade (22.6 wide) and the room (20.6 wide)
   IB.box(22.6, sill, 1, wm, 0, fy, -31.8, { sharp: true }); IB.box(22.6, sill, 1, wm, 0, fy, -10.2, { sharp: true }); IB.box(1, sill, 20.6, wm, -10.8, fy, -21, { sharp: true }); IB.box(1, sill, 20.6, wm, 10.8, fy, -21, { sharp: true });
@@ -407,8 +427,8 @@ function buildRoom(f) {
   // a big floor number on the floor, so you always know where you are
   const ft = signTex(floorName(f).toUpperCase(), sp.sign, sp.gold ? '#FFD24A' : '#fff', 512, 128), fs = mesh(PLANE_FLAT(6.4, 1.6), new T.MeshStandardMaterial({ map: ft, roughness: .6 }), -1.5, fy + .04, -13.2, roomG, { noCast: true });
   // corners: plants, a sofa, a water cooler
-  const pot = gy ? gold : mat(0xE7EEF5), leaf = mat(0x55C24A, { roughness: .8, flatShading: true });
-  [[-9.3, -30.3], [9.3, -30.3], [-9.3, -11.8]].forEach(([x, z]) => { IB.box(1.1, .85, 1.1, pot, x, fy, z); IB.add(new T.IcosahedronGeometry(y.jungle ? 1.1 : .8, 1), leaf, x, fy + (y.jungle ? 2.1 : 1.8), z) });
+  const pot = gy ? gold : mat(0xE7EEF5);
+  [[-9.3, -30.3], [9.3, -30.3], [-9.3, -11.8]].forEach(([x, z]) => { IB.box(1.1, .85, 1.1, pot, x, fy, z); leaves(IB, y.jungle ? 1.15 : .85, x, fy + (y.jungle ? 2.1 : 1.8), z) });
   const so = mat(y.lounge ? (y.gold ? 0x7A1030 : 0x3B5BA5) : 0x5E6370, { roughness: .7 }); IB.box(1.1, .55, 3.2, so, -9.3, fy, -15.4); IB.box(.35, .95, 3.2, so, -9.85, fy, -15.4); IB.box(1.2, .45, 1.2, gy ? gold : mat(0x2B2F3A), -7.6, fy, -15.4);
   IB.add(geoCyl(.32, .32, 1.1, 14), mat(0xF4F6F8, { roughness: .4 }), 4.2, fy + .55, -11.6); IB.add(geoCyl(.28, .28, .55, 14), mat(0x7FD3FF, { transparent: true, opacity: .7, roughness: .1 }), 4.2, fy + 1.38, -11.6);
   IB.done(roomG);
@@ -428,16 +448,17 @@ function rideElevator(f) {
   if (cine || f === curFloor) return; closePanel(); SFX.ding(); fadeFlash(); setFloor(f);
   const d = floorDesks(f); toast(floorName(f) + ': ' + (d.own ? d.used + ' of ' + d.own + ' desks taken' : 'no desks bought here yet'), 'g');
 }
-function removeDeskVis(v) { myPlot.g.remove(v.av.g); dropAvatar(v.av); myPlot.g.remove(v.sh); v.sh.geometry.dispose(); v.sh.material.dispose(); S.remove(v.tag); if (v.aura) { myPlot.g.remove(v.aura); v.aura.geometry.dispose(); v.aura.material.dispose() } if (v.mark) S.remove(v.mark); v.tag.material.map.dispose(); v.tag.material.dispose() }
+function removeDeskVis(v) { myPlot.g.remove(v.plate); v.plate.geometry.dispose(); v.plate.material.map.dispose(); v.plate.material.dispose(); myPlot.g.remove(v.av.g); dropAvatar(v.av); myPlot.g.remove(v.sh); v.sh.geometry.dispose(); v.sh.material.dispose(); S.remove(v.tag); if (v.aura) { myPlot.g.remove(v.aura); v.aura.geometry.dispose(); v.aura.material.dispose() } if (v.mark) S.remove(v.mark); v.tag.material.map.dispose(); v.tag.material.dispose() }
 function syncDesks() {
   if (!ok3d) return;
   deskSlots.forEach((s, i) => {
     const k = st.desks[i] || null, v = deskVis[i]; if (v && v.k === k) return; if (v) { removeDeskVis(v); deskVis[i] = null } if (!k) return;
-    const { u, s: stars } = parseK(k); const av = workerAvatar(k); av.g.position.set(s.x, s.wy + .26, s.z - 1.0); myPlot.g.add(av.g); av.g.scale.setScalar(.01); av.A.sit = newSit();
+    const { u, s: stars } = parseK(k); const av = workerAvatar(k, 1); av.g.position.set(s.x, s.wy + .26, s.z - 1.0); myPlot.g.add(av.g); av.g.scale.setScalar(.01); av.A.sit = newSit();
     const sh = blobShadow(1); sh.position.set(s.x, s.wy + .29, s.z - 1.2); myPlot.g.add(sh);
     const tag = tagSprite(u.name + (stars ? ' ' + '★'.repeat(stars) : ''), TIERS[u.t].c, 2.6); tag.position.set(s.wx, s.wy + 3.5, s.wz + (myPlot.rot ? 1 : -1)); S.add(tag);
     let aura = null; if (u.t >= 5) { aura = mesh(new T.RingGeometry(1, 1.45, 32), new T.MeshBasicMaterial({ color: new T.Color(TIERS[u.t].c), transparent: true, opacity: .8, side: T.DoubleSide, depthWrite: false, toneMapped: false }), s.x, s.wy + .3, s.z - 1.2, myPlot.g, { noCast: true }); aura.rotation.x = -Math.PI / 2 }
-    deskVis[i] = { k, av, sh, tag, aura, pop: 0, hold: false, mark: null, mk: 0 };
+    const pt = signTex(u.name.toUpperCase(), '#' + new T.Color(TIERS[u.t].c).multiplyScalar(.72).getHexString(), '#fff', 512, 96, '900 46px Overpass, Arial, sans-serif'), plate = mesh(new T.PlaneGeometry(2.1, .394), new T.MeshStandardMaterial({ map: pt, roughness: .5, transparent: true }), s.x, s.wy + .26 + .66, s.z + .735, myPlot.g, { noCast: true });
+    deskVis[i] = { k, av, sh, tag, aura, plate, pop: 0, hold: false, mark: null, mk: 0 };
   });
   updNewsMarks();
 }
@@ -448,8 +469,6 @@ function updNewsMarks() {
     const s = sprite(want > 0 ? TX.up : TX.down, .8, .8, { depthTest: false }); s.renderOrder = 5; s.position.set(deskSlots[i].wx, deskSlots[i].wy + 4.2, deskSlots[i].wz + (myPlot.rot ? 1.2 : -1.2)); S.add(s); v.mark = s;
   });
 }
-function chartIn() { chartG.visible = true; chartTop.visible = true; chartG.scale.y = .01; anim(tt => { chartG.scale.y = Math.max(.01, easeOutBack(Math.min(1, tt / .18))); return tt < .18 }) }
-function chartOut() { anim(tt => { chartG.scale.y = Math.max(.01, 1 - tt / .2); if (tt >= .2) { chartG.visible = false; chartTop.visible = true; return false } }) }
 function holdDesk(k) { for (let i = 0; i < deskVis.length; i++) { const v = deskVis[i]; if (v && v.k === k && v.pop === 0 && !v.hold) { v.hold = true; return i } } return -1 }
 function releaseDesk(i) { const v = i >= 0 && deskVis[i]; if (v) v.hold = false }
 function updSticker() { if (!brief) return; const a = CLV.findIndex(c => c[0] === st.armed); sticker.visible = a >= 0; if (a >= 0) sticker.material.map = TX.clov[a]; const c = a >= 0 ? CLV[a][2] : st.luckyArmed ? '#3FB523' : null; bodyMat.emissive.set(c || '#000'); bodyMat.emissiveIntensity = c ? (a >= 0 ? .45 : .2) : 0 }
@@ -462,7 +481,7 @@ function buildTruck() {
   const sh = blobShadow(2.6); sh.scale.set(1, 2, 1); sh.position.y = .03; g.add(sh); S.add(g); return g
 }
 // scaffolding around your building while it grows
-const hugoOutfit = d => [{ shirt: '#7A8794', fit: 'hoodie', hat: 'flatcap', pants: '#3A4A66' }, { shirt: '#3D7BD9', fit: 'suit', tie: '#FFB000', pants: '#2B3446' }, { shirt: '#22283A', fit: 'suit', tie: '#C0262E', hat: 'tophat', pants: '#22283A' }][d];
+const hugoOutfit = d => [{ shirt: '#7A8794', fit: 'hoodie', hat: 'flatcap', pants: '#3A4A66' }, { shirt: '#3D7BD9', fit: 'suit', tie: '#FFB000', pants: '#46536E' }, { shirt: '#22283A', fit: 'suit', tie: '#C0262E', hat: 'tophat', pants: '#363E58' }][d];
 function makeHugo() { const o = Object.assign({ look: 'hamster' }, hugoOutfit(district(st.ipo))); const av = makeAvatar(o); av.g.scale.setScalar(.92); return av }
 function rebuildHugo() { if (!hugoAv) return; const p = hugoAv.g.position.clone(), r = hugoAv.g.rotation.y; S.remove(hugoAv.g); dropAvatar(hugoAv); hugoAv = makeHugo(); hugoAv.g.position.copy(p); hugoAv.g.rotation.y = r; S.add(hugoAv.g); dust(p.x, .3, p.z, 6) }
 function hideInspector() { if (inspectorAv) inspectorAv.g.visible = false; for (let i = INTER.length - 1; i >= 0; i--) if (INTER[i].tax) INTER.splice(i, 1) }
@@ -482,15 +501,6 @@ function buildDealTable() {
   vaultG = new T.Group(); vaultG.position.set(0, 1.39, Z); vaultG.visible = false; g.add(vaultG); const steel = mat(0x8C96A3, { metalness: .9, roughness: .3 });
   part(1.2, .95, .9, steel, 0, 0, 0, vaultG, { r: .06 }); vaultDoor = new T.Group(); vaultDoor.position.set(-.36, .47, .46); vaultG.add(vaultDoor);
   const dr = mesh(geoCyl(.36, .36, .08, 28), mat(0xB8C4D2, { metalness: .95, roughness: .2 }), .36, 0, .04, vaultDoor); dr.rotation.x = Math.PI / 2; part(.5, .05, .05, mat(0xFFC928, { metalness: .9, roughness: .25 }), .36, -.025, .1, vaultDoor, { sharp: true }); part(.05, .5, .05, mat(0xFFC928, { metalness: .9, roughness: .25 }), .36, -.25, .1, vaultDoor, { sharp: true });
-  chartG = new T.Group(); chartG.position.set(0, 1.45, Z - .8); chartG.visible = false; g.add(chartG); const fr = mat(0x0479B0, { metalness: .5, roughness: .3 }), fh = CHART_TOP - 1.45;
-  part(.1, fh, .1, fr, -1.7, 0, 0, chartG, { sharp: true }); part(.1, fh, .1, fr, 1.7, 0, 0, chartG, { sharp: true }); part(3.5, .1, .1, fr, 0, 0, 0, chartG, { sharp: true });
-  chartTop = part(3.5, .12, .12, mat(0x22D3FF, { emissive: 0x22D3FF, emissiveIntensity: .8 }), 0, fh - .06, 0, chartG, { sharp: true });
-  mesh(new T.PlaneGeometry(3.4, fh - .1), new T.MeshBasicMaterial({ map: TX.chart, transparent: true, opacity: .85, depthWrite: false }), 0, fh / 2, -.02, chartG, { noCast: true });
-}
-function chartBreak(at, col) {
-  chartTop.visible = false; SFX.crack(); sparks(at, col, 26); const [x, z] = toW(myPlot, 0, TABLE_Z - .8);
-  [-1, 1].forEach(sd => { const pc = new T.Mesh(new T.BoxGeometry(1.6, .12, .12), chartTop.material); pc.position.set(x + sd * .9 * (myPlot.rot ? -1 : 1), CHART_TOP - .06, z); S.add(pc); const v = new T.Vector3(sd * rnd(2, 3.5) * (myPlot.rot ? -1 : 1), rnd(3, 5), rnd(-1, 1)), rz = rnd(4, 9) * sd;
-    anim((tt, dt) => { v.y -= 14 * dt; pc.position.addScaledVector(v, dt); pc.rotation.z += rz * dt; if (pc.position.y < .3 || tt > 2) { S.remove(pc); pc.geometry.dispose(); return false } }) });
 }
 function buildDecor() {
   if (!myPlot) return; if (decorG) myPlot.g.remove(decorG); decorG = new T.Group(); myPlot.g.add(decorG);
@@ -532,19 +542,6 @@ function showInspector() {
   INTER.push({ x, z, r: 2.6, label: 'Send the inspector away', act: shooTax, tax: true }); popAt(x, 3.6, z, '#FF4F8B', 'Tax inspector!')
 }
 // subway entrance: green railings, globe lamps, stairs going down
-function buildSubway(g) {
-  const rail = mat(0x1F4D3A, { metalness: .5, roughness: .4 }), step = mat(0x555B66, { roughness: .8 });
-  part(3.4, .2, 2.2, mat(0x3A3F48), 0, 0, 0, g); for (let i = 0; i < 4; i++) part(2.6, .1, .4, step, 0, .2 - i * .001, .6 - i * .45, g, { sharp: true });
-  part(3.4, 1.1, .1, rail, 0, .2, -1.05, g); part(.1, 1.1, 2.2, rail, -1.7, .2, 0, g); part(.1, 1.1, 2.2, rail, 1.7, .2, 0, g);
-  [-1.7, 1.7].forEach(x => { mesh(geoCyl(.06, .06, 2.6, 8), rail, x, 1.3, 1.05, g); const gm = mat(0x7CFF9A, { emissive: 0x3BFF6A, emissiveIntensity: .9 }); mesh(new T.SphereGeometry(.28, 14, 10), gm, x, 2.75, 1.05, g) });
-  const sm = signMat(signTex('SUBWAY', '#0E6B3A', '#fff', 512, 128)); mesh(new T.PlaneGeometry(2.8, .7), sm, 0, 2.3, 1.08, g, { noCast: true }); const bk = mesh(new T.PlaneGeometry(2.8, .7), sm, 0, 2.3, 1.02, g, { noCast: true }); bk.rotation.y = Math.PI; part(2.9, .78, .04, rail, 0, 1.91, 1.05, g, { sharp: true });
-}
-// the ride: a short trip in a subway car, then you come up the stairs at the stop you picked
-function rideSubway(id) {
-  const d = SUBWAY.find(x => x.id === id); if (!d || cine) return; closePanel(); const r = $('#ride'); $('#rideT').textContent = 'Next stop: ' + d.name; r.hidden = false; r.classList.remove('go'); void r.offsetWidth; r.classList.add('go'); SFX.train();
-  app.classList.add('riding'); setTimeout(() => { teleport({ x: d.x + Math.sin(d.face) * 1.6, z: d.z + Math.cos(d.face) * 1.6, face: d.face }, true); if (d.id === 'plaza') st.visited = true }, 1100);
-  setTimeout(() => { r.hidden = true; app.classList.remove('riding') }, 2000);
-}
 /* ---------- streets and city blocks ---------- */
 // south half (z > 0) is mirrored to the north: ring road 24..36, block row 1 38.5..58.5, cross street 61..73,
 // block row 2 75.5..82.5, plot street 85..96, sidewalk 96..98, plots from 98. Promenade x -6..6, side avenues x 66..78.
@@ -574,12 +571,25 @@ function buildStreets(B) {
   // sidewalks east and west of the ring road
   slab(B, 44, 66, -36, 36, .2, sw); slab(B, -66, -44, -36, 36, .2, sw);
 }
+const k0 = (a, b) => (a * 3 + b * 2) % 5;
+// box whose window picture repeats by size: one window about 2.8 wide, one floor about 3.5 high
+function tower(B, f, w, h, d, x, y, z, ry) {
+  const [cols, rows] = f.grid, g = new T.BoxGeometry(w, h, d), uv = g.attributes.uv, k = f.glass ? 2.1 : 2.8, U = v => Math.max(1, Math.round(v / k)) / cols, V = Math.max(1, Math.round(h / 3.5)) / rows, sh = ((x * 7 + z * 3) % cols | 0) / cols;
+  for (let i = 0; i < uv.count; i++) { const fc = i >> 2, s = fc < 2 ? U(d) : fc < 4 ? 0 : U(w); uv.setXY(i, uv.getX(i) * s + sh, uv.getY(i) * (fc > 1 && fc < 4 ? 0 : V)) } B.add(g, f[0], x, y + h / 2, z, ry);
+}
+function roofTop(B, x, y, z, w, d, k) {
+  const gy = mat(0x7C8594, { roughness: .8 }), wd = mat(0x9A6644, { roughness: .85 }); B.box(w + .1, .7, .4, mat(0xB9AD9A, { roughness: .8 }), x, y, z - d / 2, { sharp: true }); B.box(w + .1, .7, .4, mat(0xB9AD9A, { roughness: .8 }), x, y, z + d / 2, { sharp: true });
+  if (k % 3 === 0) { const a = x + w * .18, b = z + d * .1; [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([p, q]) => B.box(.18, 2.4, .18, mat(0x3B3F49), a + p * .9, y, b + q * .9, { sharp: true })); B.add(geoCyl(1.35, 1.4, 2.4, 14), wd, a, y + 3.5, b); [2.7, 3.5, 4.3].forEach(h => B.add(geoCyl(1.42, 1.42, .1, 14), mat(0x4A3324), a, y + h, b)); B.add(new T.ConeGeometry(1.6, 1, 14), mat(0x5B4030), a, y + 5.2, b) }
+  if (k % 3 !== 1) { B.box(2.2, 1.3, 1.8, gy, x - w * .24, y, z - d * .18); B.add(geoCyl(.55, .55, .12, 14), mat(0x4B5261), x - w * .24, y + 1.36, z - d * .18) } if (k % 3 === 1) { B.box(3, 2.4, 3, gy, x + w * .1, y, z); B.add(geoCyl(.05, .05, 4.5, 6), mat(0x4B5261), x + w * .1, y + 4.4, z) }
+}
 function block(B, F, x0, x1, z0, z1, hMin, hMax, shops, seed) {
   // a row of buildings with shop fronts facing the street at z0 (or z1 when facing north)
   const w = x1 - x0, n = Math.max(1, Math.round(w / 12)), bw = w / n, d = z1 - z0, front = shops > 0 ? z0 : z1, dir = shops > 0 ? -1 : 1;
   for (let i = 0; i < n; i++) {
     const cx = x0 + bw * (i + .5), h = hMin + ((seed * 7 + i * 13) % (hMax - hMin + 1)), f = F[(seed + i) % F.length];
-    B.add(new T.BoxGeometry(bw - .4, h, d), f[0], cx, .2 + h / 2, (z0 + z1) / 2); B.box(bw, .5, d + .3, mat(0x5E6370), cx, .2 + h, (z0 + z1) / 2, { sharp: true }); collide(cx - bw / 2, cx + bw / 2, z0, z1, 0, h + .7, true);
+    const base = shops ? 5.7 : 0, band = mat([0xD9CBB2, 0xB9A58C, 0xCBD2DA, 0xE3D3B8, 0xA98B74][k0(seed, i)], { roughness: .75 }), zm = (z0 + z1) / 2;
+    tower(B, f, bw - .4, h - base, d, cx, .2 + base, zm); if (base) { B.box(bw - .3, base, d + .06, band, cx, .2, zm, { sharp: true }); B.box(bw, .4, d + .5, mat(0xE9DFCC, { roughness: .7 }), cx, .2 + base, zm, { sharp: true }) }
+    B.box(bw, .45, d + .5, mat(0xD8CCB6, { roughness: .75 }), cx, .2 + h, zm, { sharp: true }); B.box(bw - .5, .3, d - .2, mat(0x6B7280, { roughness: .9 }), cx, .65 + h, zm, { sharp: true }); roofTop(B, cx, .65 + h, zm, bw - .5, d, seed + i * 2); collide(cx - bw / 2, cx + bw / 2, z0, z1, 0, h + .7, true);
     if (shops) { const k = (seed + i) % SHOPS.length, c = SHOPC[k % SHOPC.length]; shopFront(B, k, cx, front, dir, bw, mat(c, { roughness: .7 }));
       const sgn = mesh(new T.PlaneGeometry(Math.min(6, bw - 3), 1.1), signMat(signTex(SHOPS[k], '#0E6B3A', '#fff')), cx, 5.2, front + dir * .08, S, { noCast: true }); if (dir < 0) sgn.rotation.y = Math.PI; LAMPS.push({ x: cx, z: front + dir * 2.5, y: 4, shop: true }) }
   }
@@ -622,7 +632,7 @@ function shopFront(B, k, cx, front, dir, bw, col) {
   for (let i = 0; i < n; i++) { const m = i % 2 ? wh : col, x = cx - (bw - 1.6) / 2 + sw * (i + .5), a = new T.BoxGeometry(sw, .09, 1.75); a.rotateX(dir * .36); B.add(a, m, x, 4.28, front + dir * .84); B.add(new T.BoxGeometry(sw, .34, .07), m, x, 3.82, front + dir * 1.66) }
 }
 function buildCity(B) {
-  const F = [facade('c1', '#B98A6E', 4, 6), facade('c2', '#C9B79C', 3, 7), facade('c3', '#8FA2B8', 4, 8), facade('c4', '#A9634B', 4, 5), facade('c5', '#E1D3BC', 5, 6), facade('g1', '#6FB3D6', 6, 12, true)];
+  const F = [facade('c1', '#B8674C', 4, 4), facade('c2', '#E0CBA6', 4, 4), facade('c3', '#8296AE', 4, 4), facade('c4', '#94503E', 4, 4), facade('c5', '#EBDCC2', 4, 4), facade('g1', '#5E93B4', 6, 6, true, 'blue')];
   const shT = shopAtlas(); shopWinMat = new T.MeshStandardMaterial({ map: shT, roughness: .25, emissive: 0xFFE2B0, emissiveMap: shT, emissiveIntensity: 0 });
   [1, -1].forEach((sg, si) => {
     [[8.5, 63.5], [-63.5, -8.5]].forEach(([x0, x1], xi) => {
@@ -632,14 +642,14 @@ function buildCity(B) {
     });
   });
   // east of the plaza: Wall Street office towers; west: a small park
-  for (let i = 0; i < 4; i++) { const z = -27 + i * 18, h = 40 + i * 9; B.add(new T.BoxGeometry(17, h, 14), F[5][0], 55, .2 + h / 2, z); collide(46.5, 63.5, z - 7, z + 7, 0, h, true) }
+  for (let i = 0; i < 4; i++) { const z = -27 + i * 18, h = 40 + i * 9; tower(B, F[5], 17, h, 14, 55, .2, z); B.box(17.3, .8, 14.3, mat(0xDCE6EE, { metalness: .4, roughness: .3 }), 55, .2, z, { sharp: true }); [.33, .66, 1].forEach(q => B.box(17.3, .5, 14.3, mat(0xDCE6EE, { metalness: .4, roughness: .3 }), 55, .2 + h * q, z, { sharp: true })); roofTop(B, 55, h + .7, z, 16, 13, i); collide(46.5, 63.5, z - 7, z + 7, 0, h, true) }
   const grass = mat(0x5DBB4A, { roughness: .95 }); slab(B, -63.5, -46.5, -33.5, 33.5, .3, grass); [[-50, -26], [-58, -12], [-50, 2], [-58, 16], [-50, 28], [-55, -2]].forEach(([x, z]) => tree(B, x, z, false));
   { const pond = mesh(new T.CircleGeometry(4.5, 32), new T.MeshStandardMaterial({ color: 0x3A8FCB, roughness: .1, metalness: .2, envMap: envTex }), -55, .32, 8, S, { noCast: true }); pond.rotation.x = -Math.PI / 2 }
   // skyline behind the plots, the far ring, the Wall Street skyscraper
-  for (let i = 0; i < 20; i++) { const x = -95 + i * 10, h = 24 + ((i * 13) % 40); if (x < -88) continue; [-1, 1].forEach(sg => B.add(new T.BoxGeometry(9, h, 9), F[(i + (sg > 0 ? 2 : 0)) % 5][0], x, h / 2, sg * (142 + (i % 3) * 7))) }
-  for (let i = 0; i < 9; i++) { const z = -100 + i * 25, h = 50 + (i * 17) % 50; B.add(new T.BoxGeometry(14, h, 14), F[5][0], 96, h / 2, z) }
+  for (let i = 0; i < 20; i++) { const x = -95 + i * 10, h = 24 + ((i * 13) % 40); if (x < -88) continue; [-1, 1].forEach(sg => tower(B, F[(i + (sg > 0 ? 2 : 0)) % 5], 9, h, 9, x, 0, sg * (142 + (i % 3) * 7))) }
+  for (let i = 0; i < 9; i++) { const z = -100 + i * 25, h = 50 + (i * 17) % 50; tower(B, F[5], 14, h, 14, 96, 0, z) }
   const gold = mat(0xFFC928, { metalness: .9, roughness: .25, emissive: 0x7a5200, emissiveIntensity: .5 });
-  B.add(new T.BoxGeometry(18, 110, 18), F[5][0], 122, 55, 0); B.box(19, 3, 19, gold, 122, 110, 0, { sharp: true }); B.add(new T.ConeGeometry(5, 18, 8), gold, 122, 122, 0);
+  tower(B, F[5], 18, 110, 18, 122, 0, 0); B.box(19, 3, 19, gold, 122, 110, 0, { sharp: true }); B.add(new T.ConeGeometry(5, 18, 8), gold, 122, 122, 0);
   const ws = tagSprite('Wall Street', '#FFB800', 28); ws.material.fog = false; ws.position.set(122, 140, 0); S.add(ws);
   const far = mat(0xA9C1DC, { roughness: .9 }); for (let i = 0; i < 44; i++) { const a = i / 44 * Math.PI * 2, r = 230 + (i % 3) * 25, h = 30 + ((i * 11) % 60); B.add(new T.BoxGeometry(16, h, 16), far, Math.cos(a) * r, h / 2, Math.sin(a) * r) }
   // the river in the west with a made-up steel arch bridge

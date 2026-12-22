@@ -261,20 +261,26 @@ kbd{font:700 11px Fredoka,sans-serif;padding:1px 6px;border-radius:6px;backgroun
 #lb::before{top:0}#lb::after{bottom:0}
 .cine #lb::before,.cine #lb::after{height:9vh}
 .cine #toasts,.cine #news,.cine #ev,.cine #card,.cine #sign,.cine #hugo{opacity:0}
+/* a new worker on the stage */
+.pulling #hud .grp:not(#br){opacity:0!important;transition:opacity .12s}.pulling #hud .grp:not(#br) *{pointer-events:none!important}
+.pullbig #fxl{opacity:0}.pullbig #hud,.pulling #emb,.pulling #auto{opacity:0!important;pointer-events:none!important;transition:opacity .12s}.pullbig #hud *{pointer-events:none!important}.pulling #toasts,.pulling #fxl .loot{opacity:0}
+#pull{position:absolute;inset:0;z-index:6;pointer-events:none}#pull.big{pointer-events:auto}#pull[hidden]{display:none}
+#pbox{position:absolute;left:50%;bottom:calc(12px + env(safe-area-inset-bottom));width:460px;margin-left:-230px;transform:scale(var(--k));transform-origin:50% 100%;text-align:center;color:#fff}
+#pword{display:block;font:700 34px/1 Fredoka,'Trebuchet MS',sans-serif;letter-spacing:.01em;-webkit-text-stroke:7px #071226;paint-order:stroke fill;min-height:34px}
+#pword.pop{animation:pw .16s cubic-bezier(.3,1.7,.6,1)}#pword.fin{font-size:46px;animation:pwf .34s cubic-bezier(.3,1.7,.5,1)}
+@keyframes pw{0%{transform:scale(1.5)}100%{transform:none}}@keyframes pwf{0%{transform:scale(2.4);opacity:0}45%{opacity:1}100%{transform:none}}
+#pinfo{min-height:62px}#pinfo strong{display:block;font:700 25px/1.2 Fredoka,'Trebuchet MS',sans-serif;-webkit-text-stroke:5px #071226;paint-order:stroke fill;animation:pwf .3s .06s cubic-bezier(.3,1.5,.6,1) backwards}
+#pinfo .ln{display:flex;justify-content:center;align-items:center;gap:8px;margin-top:5px;font:700 16px/1 Fredoka,'Trebuchet MS',sans-serif;animation:pop .25s .16s cubic-bezier(.3,1.5,.6,1) backwards}
+#pinfo .ln>*{font-style:normal;height:26px;padding:0 11px;border-radius:13px;display:grid;place-items:center;background:#071226;color:#fff}#pinfo .ln b{background:#2FA81E}#pinfo .nw{background:#FF4F8B}#pinfo .m1{background:#FFC21A;color:#4A2E00}#pinfo .m2{background:#9BEAFF;color:#053056}#pinfo .m3{background:linear-gradient(90deg,#FF4F8B,#FFB000,#3FB523,#22A7F0,#A24CFF)}
 /* subway ride */
-#ride{position:absolute;inset:0;z-index:9;display:grid;place-items:center;background:#0A0E18;overflow:hidden}
-#ride[hidden]{display:none}
-#ride .tun{position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 180px,rgba(255,220,150,.9) 180px 196px,transparent 196px 420px);filter:blur(3px);animation:tun .35s linear infinite;opacity:.9}
-@keyframes tun{to{background-position:-420px 0}}
-#ride .car{position:absolute;inset:6% 4%;border-radius:40px;border:28px solid #C9D2DB;box-shadow:inset 0 0 0 6px #8C96A3,0 0 0 9999px #2B3446;background:transparent}
-#ride .car::before{content:"";position:absolute;left:-28px;right:-28px;top:50%;height:16px;margin-top:-8px;background:#8C96A3}
-#rideT{position:relative;padding:12px 26px;border-radius:24px;font:700 26px Fredoka,'Trebuchet MS',system-ui,sans-serif;color:#fff;background:#0E6B3A;border:3px solid #fff;box-shadow:0 0 0 2px #0A4F2A}
-#ride.go{animation:ridein 2s ease-in-out forwards}
-@keyframes ridein{0%{opacity:0}12%{opacity:1}85%{opacity:1}100%{opacity:0}}
+#ride{position:absolute;inset:0;z-index:9;cursor:pointer}#ride[hidden]{display:none}
+#ride::before{content:"";position:absolute;inset:0;background:#05070C;opacity:0;transition:opacity .18s}#ride.dark::before{opacity:1}
+#rideT{position:absolute;left:50%;bottom:calc(9vh + 14px);transform:translateX(-50%) scale(var(--k));transform-origin:50% 100%;padding:8px 20px;border-radius:8px;font:900 19px Overpass,"Arial Narrow",sans-serif;color:#fff;background:#0E6B3A;border:2px solid #fff;white-space:nowrap}
+#rideS{position:absolute;right:calc(16px + env(safe-area-inset-right));top:calc(9vh + 12px);transform:scale(var(--k));transform-origin:100% 0;padding:7px 15px;border-radius:17px;font:700 14px Fredoka,'Trebuchet MS',sans-serif;color:#fff;background:rgba(5,12,28,.62)}
 #flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:7}
 #flash.on{animation:fl .5s ease-out}
 @keyframes fl{0%{opacity:.85}100%{opacity:0}}
-@media (prefers-reduced-motion:reduce){#card,#ban{transition:none}.glitch #fx,.glitch #gl{animation:none}#flash.on,#ipog.ready,.achb,.cf,.btn.pop,#hand svg,#hole::after,#ride .tun{animation:none}.fly{transition:none}}
+@media (prefers-reduced-motion:reduce){#card,#ban{transition:none}.glitch #fx,.glitch #gl{animation:none}#flash.on,#ipog.ready,.achb,.cf,.btn.pop,#hand svg,#hole::after,#pword,#pinfo *{animation:none}.fly{transition:none}}
 #luck.bump{animation:lbump .6s cubic-bezier(.3,1.8,.6,1)}@keyframes lbump{40%{transform:scale(1.12);box-shadow:0 0 0 3px #2E8F17,0 0 22px #7EE33E}}
 
 /* window cards: compact grid like a Roblox simulator, 3 per row on a landscape phone */
@@ -299,6 +305,51 @@ kbd{font:700 11px Fredoka,sans-serif;padding:1px 6px;border-radius:6px;backgroun
 @keyframes wpop{0%{transform:translate(-50%,-50%) scale(.75);opacity:0}100%{transform:translate(-50%,-50%);opacity:1}}
 .win{animation:wpop .22s cubic-bezier(.3,1.5,.6,1)}
 @media (max-height:500px){.wt{padding:5px 8px 5px 14px}.wt h2{font-size:20px}.x{width:40px;height:40px}.wb{padding:12px}.win{max-height:calc(100% - 12px);width:min(820px,calc(100vw - 16px - env(safe-area-inset-left) - env(safe-area-inset-right)))}.tabs{top:-12px;margin:-12px -12px 8px;padding:8px 12px 6px}}
+
+/* ---- second pass: the city stays visible. Only the six menu tiles and INVEST are solid, everything else is dark glass or free standing type ---- */
+:root{--edge:0 2.5px 0 #053056,1.5px 0 0 #053056,-1.5px 0 0 #053056,0 -1.5px 0 #053056,1.1px 1.1px 0 #053056,-1.1px 1.1px 0 #053056,1.1px -1.1px 0 #053056,-1.1px -1.1px 0 #053056;--ff:Fredoka,'Trebuchet MS',system-ui,sans-serif}
+.gl{background:rgba(4,34,64,.46);border:2px solid rgba(255,255,255,.88);color:#fff;text-shadow:0 1px 2px rgba(3,25,48,.8)}
+.gl:active:not(:disabled){background:rgba(4,34,64,.7)}
+[data-open=workers],[data-w=workers]{--a:#7AD3FF;--b:#1688E0;--d:#0A5296}[data-open=upgrades],[data-w=upgrades]{--a:#A6EE6C;--b:#3CAF20;--d:#1C6E0F}[data-open=items],[data-w=items],[data-w=market]{--a:#FFD08A;--b:#EE8210;--d:#9A4E00}
+[data-open=index],[data-w=index]{--a:#D2B0FF;--b:#8646E8;--d:#4F1EA0}[data-open=ranks],[data-w=ranks],[data-w=ipo],[data-w=ipodone]{--a:#FFE88A;--b:#ECA800;--d:#8A5C00}[data-open=shop],[data-w=shop],[data-w=daily]{--a:#FFA6C6;--b:#F53478;--d:#A20E48}
+#tl{width:192px}#cash{width:192px;height:50px;padding:0 2px;gap:9px}
+.coin{width:42px;height:42px;font-size:24px;box-shadow:0 0 0 2px #7A5200,0 3px 0 rgba(3,25,48,.45)}
+#cv{font-size:30px;color:#fff;text-shadow:var(--edge)}#cr{font-size:16px;color:#A6F56A;text-shadow:var(--edge)}
+#menu{top:58px;width:126px;grid-template-columns:repeat(2,1fr);gap:8px}
+.mb{height:50px;border-radius:14px;border:2px solid #fff;background:linear-gradient(rgba(255,255,255,.34),rgba(255,255,255,.06) 47%,transparent 49%),linear-gradient(var(--a),var(--b));box-shadow:0 0 0 2px var(--d),0 5px 0 var(--d);color:#fff;gap:0;font:700 12.5px/1 var(--ff);text-shadow:0 1.5px 0 var(--d),1px 0 0 var(--d),-1px 0 0 var(--d),0 -1px 0 var(--d)}
+.mb svg.i{width:25px;height:25px;stroke-width:2.6;filter:drop-shadow(0 1.5px 0 var(--d))}
+.mb:active:not(:disabled){transform:translateY(4px);box-shadow:0 0 0 2px var(--d),0 1px 0 var(--d)}
+.mb .bd{top:-9px;right:-8px;text-shadow:none}.mbar{left:6px;right:6px;bottom:2px;background:rgba(3,40,10,.45)}.mbar b{background:#EFFFB8}.mb[data-open=upgrades]{padding-bottom:5px;font-size:11.5px}
+#tc{gap:7px}#top.act{flex-wrap:wrap}.slim #sign{font-size:11px;padding:0 6px}.slim #nw{font-size:13px}#nt{font-variant-numeric:tabular-nums}
+#top{display:flex;justify-content:center;align-items:center;gap:6px;max-width:100%}
+#sign{height:28px;font-size:11.5px;padding:0 8px;flex:none;white-space:nowrap}
+#news{width:auto;max-width:100%;height:auto;min-height:30px;padding:0 5px 0 3px;gap:7px;border-radius:16px}#news .tag{height:22px;padding:0 6px;font-size:11px}#nw{font-size:13.5px}#nt{font-size:12.5px;padding-right:4px}
+#hugo{max-width:330px;padding:6px 13px 6px 6px}#hugo p{font-size:14.5px;line-height:1.2}#hugo .hface{width:38px;height:38px;flex:none}
+#tr{width:196px}#orbs{gap:8px}.orb{width:43px;height:43px}.orb svg.i{width:24px;height:24px}
+#luck{top:51px;width:196px;height:38px;font-size:16px;border-radius:18px}#luck small{font-size:11.5px}
+#clovers{top:97px;width:196px;justify-content:flex-end}.cl{flex:0 0 60px;height:40px;border-radius:20px;font-size:18px}
+#boosts{top:146px}.chip.gl{border-width:1.5px}
+#ipog{position:relative;width:min(100%,290px);height:30px;padding:0 13px;border:2px solid #fff;border-radius:15px;background:rgba(4,34,64,.62);box-shadow:0 3px 0 rgba(3,25,48,.4);color:#fff;justify-content:space-between;text-shadow:var(--edge);font-size:14px}
+#ipog::after{content:"";position:absolute;inset:-9px -4px}#ipog .bar{position:absolute;inset:0;height:auto;border-radius:12px;background:none;box-shadow:none}#ipog>#g2,#ipog>#g2v{position:relative;z-index:1}#ipog .bar b{border-radius:0}
+#ipog.ready{border-color:#fff;color:#fff}
+.fd.gl{border-width:1.5px;box-shadow:none!important;border-color:var(--fc,rgba(255,255,255,.7))}
+#joy{background:radial-gradient(rgba(255,255,255,.2),rgba(255,255,255,.07));border-color:rgba(255,255,255,.62);box-shadow:none}#knob{opacity:.86;box-shadow:0 3px 0 rgba(5,48,86,.22)}
+#emo:not([hidden])~#ipog,#emo:not([hidden])~#feed{display:none}
+#auto{width:100px;height:36px;font-size:14px;bottom:141px}#auto[hidden]{display:none}
+.touch #jump{width:76px;height:76px;font-size:15px}.touch #invw{right:86px}.touch #auto{right:102px}.touch #emb{width:48px;height:48px;right:14px;bottom:90px}#emb{color:#fff}
+#multi{border:2px solid #fff;box-shadow:0 0 0 2px #1A6A0E}
+@media (orientation:portrait){#tl,#cash{width:192px}#menu{width:192px;grid-template-columns:repeat(3,1fr);gap:9px 8px}.mb{height:54px}#tr,#luck,#clovers{width:196px}#orbs{gap:8px}.orb{width:43px;height:43px}#luck{top:52px;font-size:15px}#clovers{top:97px}.cl{height:40px}#boosts{top:146px;width:190px}#boosts .chip{flex:0 1 auto;display:block;line-height:25px;min-width:26px;overflow:hidden;text-overflow:ellipsis}.touch #boosts .chip{font-size:11px;padding:0 6px}#tc{top:calc(var(--k) * 182px + 14px + env(safe-area-inset-top))}}
+/* windows: every window has the colour and the sign of its button, workers show their face */
+.wt{background:linear-gradient(rgba(255,255,255,.3),rgba(255,255,255,.05) 47%,transparent 49%),linear-gradient(var(--a,#8FE0FF),var(--b,#0E8FD0));text-shadow:0 2px 0 var(--d,#035E8A),1px 0 0 var(--d,#035E8A),-1px 0 0 var(--d,#035E8A)}
+.win{box-shadow:0 0 0 3px var(--d,#0479B0),0 18px 44px rgba(3,30,60,.5)}#wi{flex:none;display:grid;place-items:center;margin:0 -2px 0 -6px}#wi:empty{display:none}#wi svg.i{width:28px;height:28px;stroke-width:2.6;margin:0!important;filter:drop-shadow(0 2px 0 var(--d))}#wcash{background:rgba(3,25,48,.32)}
+.pf{display:block;width:100%;height:100%;object-fit:cover}
+.bar2{align-items:center}.stat{padding:4px 12px 5px}.stat b{line-height:1.15}.bar2 .btn{flex:0 1 170px}
+.card.wk{display:grid;grid-template-columns:78px 1fr;gap:0 10px;padding:0 9px 9px 0;border-radius:16px}
+.pw{position:relative;grid-row:1;width:78px;height:78px;border-radius:0 0 14px 0;overflow:hidden;background:var(--rc)}.pw b{position:absolute;right:4px;bottom:1px;font:700 16px var(--ff);color:#fff;text-shadow:var(--edge)}
+.wi{padding-top:7px;min-width:0}.wi h3{font-size:15.5px}.wi .in{display:block;font:700 16px/1.25 var(--ff);color:#1C8A14}.wi small{font-size:12px!important}.wi .ti{color:var(--rc);filter:brightness(.72) saturate(1.25);font-weight:800}
+.card.wk .cb{grid-column:1/-1;padding:8px 0 0 9px}.card.wk .cb .btn{min-height:36px;font-size:13.5px}
+.grid{grid-template-columns:repeat(auto-fill,minmax(122px,1fr))}
+.ix{padding:0 0 8px;border-top:0;overflow:hidden;text-align:center}.ix .pw{width:100%;height:auto;aspect-ratio:1/.86;border-radius:0}.ix>b{padding:6px 6px 0;font-size:14.5px}.ix small{display:block;padding:0 6px;font-size:12px}.ix .ti{color:var(--rc);filter:brightness(.72) saturate(1.25);font-weight:800}
 </style>
 </head>
 <body>
@@ -309,19 +360,19 @@ kbd{font:700 11px Fredoka,sans-serif;padding:1px 6px;border-radius:6px;backgroun
 <div id="hud">
  <div id="tl" class="grp">
   <div class="zone" id="zm">Roblox menu</div>
-  <div id="cash" class="g"><span class="coin" aria-hidden="true">$</span><div><b id="cv">$0</b><i id="cr">+$0/s</i></div></div>
+  <div id="cash"><span class="coin" aria-hidden="true">$</span><div><b id="cv">$0</b><i id="cr">+$0/s</i></div></div>
   <div id="menu">
-   <button class="mb g" data-open="workers"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14c2.8 0 5 2.2 5 5"/></svg>Team<span class="bd" id="bdw" hidden>!</span></button>
-   <button class="mb g" data-open="upgrades"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5"/><path d="M6 11l6-6 6 6"/><path d="M5 21h14"/></svg>Upgrades<span class="bd" id="bdu" hidden></span><i class="mbar"><b id="g1b"></b></i></button>
-   <button class="mb g" data-open="items"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/><path d="M3 13h18"/></svg>Items<span class="bd" id="bdi" hidden></span></button>
-   <button class="mb g" data-open="index"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l5-5 4 4 7-8"/><path d="M15 8h4v4"/></svg>Index<span id="ixn">3/38</span></button>
-   <button class="mb g" data-open="ranks"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5a3 3 0 0 0 3 4"/><path d="M16 6h3a3 3 0 0 1-3 4"/><path d="M12 13v4"/><path d="M8 20h8"/></svg>Ranks</button>
-   <button class="mb pink" data-open="shop"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="20" r="1.5"/><circle cx="17" cy="20" r="1.5"/><path d="M3 4h2l2.5 11h11L21 8H7"/></svg>Shop</button>
+   <button class="mb" data-open="workers"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14c2.8 0 5 2.2 5 5"/></svg>Team<span class="bd" id="bdw" hidden>!</span></button>
+   <button class="mb" data-open="upgrades"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5"/><path d="M6 11l6-6 6 6"/><path d="M5 21h14"/></svg>Upgrades<span class="bd" id="bdu" hidden></span><i class="mbar"><b id="g1b"></b></i></button>
+   <button class="mb" data-open="items"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/><path d="M3 13h18"/></svg>Items<span class="bd" id="bdi" hidden></span></button>
+   <button class="mb" data-open="index"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l5-5 4 4 7-8"/><path d="M15 8h4v4"/></svg>Index</button>
+   <button class="mb" data-open="ranks"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5a3 3 0 0 0 3 4"/><path d="M16 6h3a3 3 0 0 1-3 4"/><path d="M12 13v4"/><path d="M8 20h8"/></svg>Ranks</button>
+   <button class="mb" data-open="shop"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="20" r="1.5"/><circle cx="17" cy="20" r="1.5"/><path d="M3 4h2l2.5 11h11L21 8H7"/></svg>Shop</button>
   </div>
  </div>
  <div id="tc" class="grp">
-  <div id="sign">Brooklyn · Garage</div>
-  <div id="news" class="aqua"><span class="tag">NEWS</span><span id="nw">Market calm</span><span id="nt"></span></div>
+  <div id="top"><div id="sign">Brooklyn · Garage</div>
+  <div id="news" class="aqua"><span class="tag">NEWS</span><span id="nw">Market calm</span><span id="nt"></span></div></div>
   <div id="ev" aria-live="polite"></div>
   <div id="hugo" class="g" hidden><svg class="hface" viewBox="0 0 48 48" aria-hidden="true"><use href="#hamster"/></svg><p id="hugoT"></p></div>
   <div id="ban" class="gold" aria-live="polite"></div>
@@ -330,40 +381,41 @@ kbd{font:700 11px Fredoka,sans-serif;padding:1px 6px;border-radius:6px;backgroun
  </div>
  <div id="tr" class="grp">
   <div id="orbs">
-   <button class="orb g" data-open="daily" aria-label="Daily gift"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="9" width="18" height="12" rx="1"/><path d="M3 13h18"/><path d="M12 9v12"/><path d="M12 9c-2-4-6-4-6-1s4 1 6 1c2 0 6 2 6-1s-4-3-6 1"/></svg><span class="dot" id="dd" hidden></span></button>
-   <button class="orb g" data-open="quests" aria-label="Quests"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="width:20px;height:20px;margin-top:-9px"><path d="M10 6h10"/><path d="M10 12h10"/><path d="M10 18h10"/><path d="M4 6l1.5 1.5L8 5"/><path d="M4 12l1.5 1.5L8 11"/><circle cx="5.5" cy="18" r="1.5"/></svg><small id="qs">0/3</small><span class="dot" id="qd" hidden></span></button>
-   <button class="orb g" data-open="settings" aria-label="Settings"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9L7 7M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg></button>
-   <button class="orb g" id="fsb" aria-label="Full screen"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5"/><path d="M20 9V4h-5"/><path d="M4 15v5h5"/><path d="M20 15v5h-5"/></svg></button>
+   <button class="orb gl" data-open="daily" aria-label="Daily gift"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="9" width="18" height="12" rx="1"/><path d="M3 13h18"/><path d="M12 9v12"/><path d="M12 9c-2-4-6-4-6-1s4 1 6 1c2 0 6 2 6-1s-4-3-6 1"/></svg><span class="dot" id="dd" hidden></span></button>
+   <button class="orb gl" data-open="quests" aria-label="Quests"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="width:20px;height:20px;margin-top:-9px"><path d="M10 6h10"/><path d="M10 12h10"/><path d="M10 18h10"/><path d="M4 6l1.5 1.5L8 5"/><path d="M4 12l1.5 1.5L8 11"/><circle cx="5.5" cy="18" r="1.5"/></svg><small id="qs">0/3</small><span class="dot" id="qd" hidden></span></button>
+   <button class="orb gl" data-open="settings" aria-label="Settings"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9L7 7M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg></button>
+   <button class="orb gl" id="fsb" aria-label="Full screen"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5"/><path d="M20 9V4h-5"/><path d="M4 15v5h5"/><path d="M20 15v5h-5"/></svg></button>
   </div>
   <button id="luck" class="lime" data-open="odds" aria-label="Luck and odds"><svg viewBox="0 0 18 20" width="20" height="22" aria-hidden="true"><g fill="#1A6A0E"><circle cx="5.5" cy="5.5" r="4"/><circle cx="12.5" cy="5.5" r="4"/><circle cx="5.5" cy="12.5" r="4"/><circle cx="12.5" cy="12.5" r="4"/></g><path d="M9 9l5 10" stroke="#1A6A0E" stroke-width="2" stroke-linecap="round"/></svg><span id="lv">LUCK ×1</span><small id="lc">max ×10</small></button>
   <div id="clovers"></div>
   <div id="boosts"></div>
  </div>
  <div id="br" class="grp">
-  <button id="auto" class="g" aria-pressed="false" aria-label="Auto invest">AUTO<span class="sw"></span></button>
+  <button id="auto" class="gl" aria-pressed="false" aria-label="Auto invest">AUTO<span class="sw"></span></button>
   <div id="invw">
    <svg class="ring" viewBox="0 0 132 132" aria-hidden="true"><circle cx="66" cy="66" r="62" fill="none" stroke="#fff" stroke-width="8"/><circle cx="66" cy="66" r="62" fill="none" stroke="#9FC3DF" stroke-width="5"/><circle id="pr" cx="66" cy="66" r="62" fill="none" stroke="#A24CFF" stroke-width="5" stroke-linecap="round" stroke-dasharray="0 390" transform="rotate(-90 66 66)"/></svg>
    <button id="go" aria-label="Invest"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" style="fill:none;stroke:#fff;stroke-width:2.3;stroke-linecap:round;stroke-linejoin:round"><rect x="3" y="8" width="18" height="12" rx="2"/><path d="M9 8V6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/><path d="M3 13h18"/></svg><b>INVEST</b><small id="gs">Epic in 50</small></button>
    <div id="multi" class="g"><b id="mx">×1</b></div>
    <kbd id="gk">F</kbd>
   </div>
-  <button id="jump" class="g" aria-label="Jump">JUMP</button>
-  <button id="emb" class="g" aria-label="Emotes" aria-expanded="false"><svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M8 14.2c1 1.8 2.4 2.6 4 2.6s3-.8 4-2.6"/><path d="M9 9.2v.6M15 9.2v.6"/></svg><kbd>G</kbd></button>
+  <button id="jump" class="gl" aria-label="Jump">JUMP</button>
+  <button id="emb" class="gl" aria-label="Emotes" aria-expanded="false"><svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M8 14.2c1 1.8 2.4 2.6 4 2.6s3-.8 4-2.6"/><path d="M9 9.2v.6M15 9.2v.6"/></svg><kbd>G</kbd></button>
  </div>
  <div id="bl" class="grp"><div id="joy" aria-label="Move"><span id="knob"></span></div></div>
  <div id="bc" class="grp">
   <div id="emo" class="g" hidden></div>
   <button id="prompt" class="g" hidden><kbd>E</kbd><span id="pt"></span></button>
   <div id="feed"></div>
-  <button id="ipog" class="g" data-open="ipo" aria-label="IPO"><span id="g2">IPO</span><span class="bar gn"><b id="g2b"></b></span><span id="g2v">$0 / 1M</span></button>
+  <button id="ipog" data-open="ipo" aria-label="IPO"><span id="g2">IPO</span><span class="bar gn"><b id="g2b"></b></span><span id="g2v">$0 / 1M</span></button>
  </div>
 </div>
 <div id="fxl" aria-hidden="true"></div>
 <div id="fxt" aria-hidden="true"></div>
 <div id="lb" aria-hidden="true"></div>
+<div id="pull" aria-live="polite" hidden><div id="pbox"><b id="pword"></b><div id="pinfo"></div></div></div>
 <div id="spot" hidden><div class="sb" id="sbT"></div><div class="sb" id="sbB"></div><div class="sb" id="sbL"></div><div class="sb" id="sbR"></div><div id="hole"><div class="hc"><i></i></div></div><div id="hand"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M26 6c3 0 5 2 5 5v18l3-1c3-1 6 1 6 4l1 0c3-1 6 1 6 4 3-1 6 1 6 4v10c0 7-6 12-13 12H31c-4 0-7-2-9-5L11 40c-2-3 0-7 4-7 2 0 4 1 5 3l1 2V11c0-3 2-5 5-5z" transform="translate(1.5 4)" fill="#021a33" opacity=".32"/><path d="M26 6c3 0 5 2 5 5v18l3-1c3-1 6 1 6 4l1 0c3-1 6 1 6 4 3-1 6 1 6 4v10c0 7-6 12-13 12H31c-4 0-7-2-9-5L11 40c-2-3 0-7 4-7 2 0 4 1 5 3l1 2V11c0-3 2-5 5-5z" fill="#fff" stroke="#053056" stroke-width="3" stroke-linejoin="round"/></svg></div><div id="tip" class="g"><svg class="hface" viewBox="0 0 48 48" aria-hidden="true"><use href="#hamster"/></svg><div><p id="tipT"></p><div class="hb" id="tipB"><button id="tipN" class="aqua">Next</button><button id="tipS">Skip tutorial</button></div></div></div></div>
-<div id="ride" hidden><div class="tun"></div><div class="car"></div><div id="rideT">Next stop</div></div>
-<div id="layer" hidden><div id="scrim"></div><section class="win" role="dialog" aria-modal="true" aria-labelledby="wt"><header class="wt"><h2 id="wt">Window</h2><span id="wcash"></span><button class="x pink" id="wx" aria-label="Close">×</button></header><div class="wb" id="wb"></div></section></div>
+<div id="ride" hidden><div id="rideT">Next stop</div><div id="rideS">Tap to skip</div></div>
+<div id="layer" hidden><div id="scrim"></div><section class="win" role="dialog" aria-modal="true" aria-labelledby="wt"><header class="wt"><span id="wi" aria-hidden="true"></span><h2 id="wt">Window</h2><span id="wcash"></span><button class="x pink" id="wx" aria-label="Close">×</button></header><div class="wb" id="wb"></div></section></div>
 <div id="flash"></div>
 <div id="load">Loading the city…</div>
 </div>

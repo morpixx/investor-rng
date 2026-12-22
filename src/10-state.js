@@ -173,11 +173,10 @@ function doDeal(manual) {
   st.deals += n; qProg('deals', n); cool = coolNow();
   if (onDeskId(13) && Math.random() < .05) { cool = 0; deskPop(deskIndexOfId(13), '#E8732C', 'Free deal!') }
   syncDesks();
-  const show = (manual || best.u.t >= st.set.anim) && !st.set.skip && !curFloor; // the briefcase is in the lobby: upstairs you get the card
-  if (show) { SFX.deal(); queueReveal({ best, all, item, deskI: holdDesk(best.k) }) } else { if (manual || best.u.t >= st.set.anim) { showCard(best.u, best.m, best.isNew); SFX.pling(best.u.t); if (curFloor && best.u.t >= 7 && !st.set.skip) showBan(best.u) } if (item) itemGot(item, manual) }
-  if (best.u.t >= 6 && player) pAv.mood = 'wow', pAv.moodT = 1.6;
-  if (ok3d && best.u.t >= 7) { setTimeout(() => { teamReact('cheer', 2.4); playersReact(); if (!cine && pAv && P.ground && Math.hypot(P.vx, P.vz) < 1) { playAct(pAv, 'cheer', { full: true }); pAv.A.act.emote = true } }, show ? 1800 : 100) }
-  else if (ok3d && manual && show && pAv && P.ground && Math.hypot(P.x - toW(myPlot, 0, TABLE_Z)[0], P.z - toW(myPlot, 0, TABLE_Z)[1]) < 5) playAct(pAv, 'interact', { sp: 1.7 });
+  const r = { best, all, item, deskI: holdDesk(best.k) }, stage = pullWanted(r, manual), show = stage || (best.u.t >= st.set.anim && !st.set.skip && !curFloor);
+  if (stage) { if (PU.on) { if (PU.q.length < 2) PU.q.push(r); else releaseDesk(r.deskI) } else pullStart(r) } else if (show) { SFX.deal(); queueReveal(r) }
+  else { releaseDesk(r.deskI); if (manual) { showCard(best.u, best.m, best.isNew); SFX.pling(best.u.t); if (best.u.t >= 7 && !st.set.skip) showBan(best.u) } if (item) itemGot(item, manual) }
+  if (stage && !manual) SFX.deal(); else if (ok3d && stage && !curFloor && pAv && P.ground && Math.hypot(P.x - toW(myPlot, 0, TABLE_Z)[0], P.z - toW(myPlot, 0, TABLE_Z)[1]) < 5) playAct(pAv, 'interact', { sp: 1.7 });
   if (st.tut === 0) tutGo(1); if (st.tut === 5 && st.best >= 4) tutGo(6); if (st.tut === 7 && usedClover) tutGo(8);
   checkAch(); drawAll(); return true;
 }

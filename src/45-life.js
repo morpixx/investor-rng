@@ -16,14 +16,14 @@ function updWorkers(dt) {
   if (dist2 > 1600 && !cine) { wkSkip += dt; if (dist2 > 8100 || wkSkip < .1) run = false; else { dt = wkSkip; wkSkip = 0 } } else wkSkip = 0;
   deskVis.forEach((v, i) => {
     if (!v) return; const ds = deskSlots[i], here = ds.fl === curFloor; if (v.hold) v.av.g.scale.setScalar(.01); else if (v.pop < 1) { v.pop = Math.min(1, v.pop + dt * 3); v.av.g.scale.setScalar(Math.max(.01, easeOutBack(v.pop))) }
-    v.av.g.visible = v.sh.visible = here && !v.hold; const d = Math.hypot(P.x - ds.wx, P.z - ds.wz), near2 = here && d < 20;
+    v.av.g.visible = v.sh.visible = v.plate.visible = here && !v.hold; const d = Math.hypot(P.x - ds.wx, P.z - ds.wz), near2 = here && d < 20;
     if (here && run) {
       const av = v.av; av.look = d < 7 && Math.abs(P.y - ds.wy) < 3 ? lookAt(av, P.x, P.y + 2.3, P.z, 7) : null; v.hi = (v.hi || 0) - dt;
       if (d < 4.2 && v.hi <= 0 && av.look && !cine) { v.hi = rnd(25, 60); if (Math.random() < .7) setJob(av, 'wave', 1.7) }
       animAvatar(av, dt, 'sit', 0, 0);
     }
     if (v.aura) { v.aura.visible = here && !v.hold; v.aura.rotation.z += dt * .8; v.aura.material.opacity = .5 + Math.sin(clock * 3 + i) * .25 }
-    v.tag.visible = !v.hold && near2; if (v.mark) { v.mark.visible = !v.hold && near2; v.mark.position.y = ds.wy + 4.1 + Math.sin(clock * 4 + i) * .1 }
+    v.tag.visible = !v.hold && near2 && (d < 7.5 || curFloor > 0); if (v.mark) { v.mark.visible = !v.hold && near2; v.mark.position.y = ds.wy + 4.1 + Math.sin(clock * 4 + i) * .1 }
   });
 }
 // the whole team (or one sector) reacts: cheer, palm (bad news), stretch ...
@@ -31,14 +31,14 @@ function teamReact(job, sec, sector) { if (!ok3d) return; deskVis.forEach(v => {
 
 /* ---------- the new worker jumps out of the briefcase, says hello and runs to the desk ---------- */
 const runners = [];
-function jumpOut(r) {
+function jumpOut(r, av0) {
   const i = r.deskI, k = r.best.k, L = (x, z) => toW(myPlot, x, z), face0 = myPlot.rot ? Math.PI : 0;
-  if (!k || !ok3d) { releaseDesk(i); return } if (runners.length >= 4) { releaseDesk(i); return }
+  if (!k || !ok3d || runners.length >= 4) { if (av0) dropAvatar(av0); releaseDesk(i); return }
   const slot = i >= 0 && deskSlots[i] && !deskSlots[i].fl ? deskSlots[i] : null, up = !slot && floorsFor(st.ipo) > 0 && deskKeys().indexOf(k) >= LOBBY_DESKS, u = r.best.u;
   const sx = (slot ? (slot.x < 0 ? -1 : 1) : pick([-1, 1])) * rnd(1.5, 2), lz = TABLE_Z - 2.2, path = [];
   if (slot) { const ax = Math.abs(slot.x) > 5 ? Math.sign(slot.x) * 5 : 0, sd = Math.sign(ax - slot.x) || 1; path.push([ax, lz], [ax, slot.z - 1], [slot.x + sd * 1.25, slot.z - 1]) } else if (up) path.push([6, lz], [8.6, ELEV.z]);
-  const av = workerAvatar(k), [fx, fz] = L(0, TABLE_Z), [tx, tz] = L(sx, lz), sh = blobShadow(.8); av.g.position.set(fx, 1.7, fz); av.g.scale.setScalar(.3); av.g.rotation.y = face0; S.add(av.g); S.add(sh); const job = { av }; runners.push(job);
-  let ph = 0, t = 0, wp = 0, total = 0; const hello = u.t >= 4 ? 1.35 : u.t >= 2 ? .5 : .12, sp = 7.5 + Math.min(4, u.t * .4);
+  const av = av0 || workerAvatar(k), [fx, fz] = L(0, TABLE_Z), [tx, tz] = L(sx, lz), sh = blobShadow(.8); av.g.position.set(fx, 1.7, fz); av.g.scale.setScalar(.3); av.g.rotation.y = face0; S.add(av.g); S.add(sh); const job = { av }; runners.push(job);
+  let ph = 0, t = 0, wp = 0, total = 0; const hello = av0 ? .1 : u.t >= 4 ? 1.35 : u.t >= 2 ? .5 : .12, sp = 7.5 + Math.min(4, u.t * .4);
   const end = () => { S.remove(av.g); S.remove(sh); sh.geometry.dispose(); sh.material.dispose(); dropAvatar(av); const n = runners.indexOf(job); if (n >= 0) runners.splice(n, 1) };
   const seat = () => { const v = i >= 0 && deskVis[i]; if (v && v.hold) { if (v.k === k && ph === 4) { v.pop = 1; v.av.g.scale.setScalar(1); v.av.A.out.set(av.A.out); v.av.A.st = 'idle' } v.hold = false } end() };
   anim((tt, dt) => {
@@ -92,6 +92,17 @@ function buildPlayers() {
     const av = makeAvatar(Object.assign({ skin: SKINS[i * 2 % 6], look: 'human', shoes: '#FFFFFF', sole: PFIT[i].shirt }, PFIT[i])), sg = p.rot ? 1 : -1; S.add(av.g); const sh = blobShadow(.9); S.add(sh); const tag = tagSprite(p.owner, ['#0EA5E0', '#45A82E', '#E08A00'][district(p.ipo)] || '#0EA5E0', Math.max(1.8, p.owner.length * .17)); tag.position.y = 3.4; av.g.add(tag);
     const b = { av, sh, p, sg, i, x: p.cx + rnd(-3, 3), z: sg * 95, y: .3, vy: 0, path: [], at: 'home', wait: rnd(0, 4), sp: rnd(8, 10), jt: rnd(2, 6), chat: rnd(4, 18), gr: true }; if (i % 2) { b.at = 'plaza'; const q = pick(WALK_PTS); b.x = q[0]; b.z = q[1] } av.g.position.set(b.x, .3, b.z); PLY.push(b);
   });
+}
+/* crowns for the three richest bosses: gold, silver, bronze */
+const CROWN = []; let myPlace = 0;
+function crownMesh(i) {
+  if (!CROWN[i]) { const l = [new T.CylinderGeometry(.36, .32, .16, 20, 1, false).toNonIndexed()]; for (let k = 0; k < 5; k++) { const a = k / 5 * 6.283, c = new T.ConeGeometry(.12, .3, 8).toNonIndexed(), b = new T.SphereGeometry(.055, 8, 6).toNonIndexed(); c.translate(Math.sin(a) * .27, .2, Math.cos(a) * .27); b.translate(Math.sin(a) * .27, .37, Math.cos(a) * .27); l.push(c, b) } CROWN[i] = [mergeGeometries(l, false), mat([0xFFC928, 0xDCE6F0, 0xD98A4A][i], { metalness: .8, roughness: .25, emissive: [0x6A4400, 0x3A4654, 0x4A2408][i], emissiveIntensity: .5 })] }
+  const m = new T.Mesh(CROWN[i][0], CROWN[i][1]); m.position.y = 4.05; return m;
+}
+function updCrowns() {
+  const top = rankRows('rich').rows.slice(0, 3).map(r => r[0]), put = (av, n) => { if (!av) return; const i = top.indexOf(n); if (av.crownI === i) return; if (av.crown) av.g.remove(av.crown); av.crownI = i; av.crown = i >= 0 ? crownMesh(i) : null; if (av.crown) av.g.add(av.crown) };
+  PLY.forEach(b => put(b.av, b.p.owner)); put(pAv, 'You'); const me = top.indexOf('You') + 1;
+  if (me && (!myPlace || me < myPlace) && st.crown !== me) { toast('You are the number ' + me + ' boss on the server!', 'gold'); SFX.fan(); sparks(new T.Vector3(P.x, P.y + 3.6, P.z), new T.Color(['#FFC928', '#DCE6F0', '#D98A4A'][me - 1]), 40) } myPlace = st.crown = me;
 }
 function nextTrip(b) {
   const s = b.sg, cx = b.p.cx, q = () => rnd(-1.6, 1.6);
