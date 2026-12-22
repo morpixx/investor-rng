@@ -8,9 +8,9 @@ const fresh = () => ({
   items: { lucky: 0, coffee: 0, tax: 0, energy: 0, potion: 0, insider: 0, umbrella: 0, paint: 0, dust: 0, star: 0, rainbow: 0 },
   cl: { g: 0, o: 0, d: 0 }, armed: null, luckyArmed: false, pity: 50, pityL: 1000,
   charms: { owned: {}, eq: [] }, decor: {}, ach: {}, title: '', aura: '', xtitles: [],
-  stats: { dfound: 0, rainbow: 0, merges: 0 },
+  stats: { dfound: 0, rainbow: 0, merges: 0, fusions: 0 }, hr: { s: [], t: 10, n: 0, log: [] }, hold: { n: 0, board: [] }, pass: { s: 0, xp: 0, got: [], pgot: [] }, hour: { d: '', t: 0, got: false }, to: { on: false, t: 600, offers: [], ev: null, w: 0, d: 0, l: 0 },
   boost: { coffee: 0, energy: 0, potion: 0, umbrella: 0, star: 0, crash: 0, rush: 0, sl2: 0, sl5: 0, ny: 0 },
-  gp: {}, starter: false, newsHist: [], tower: { f: 0, w: 0, seen: false }, coach: { t: 600, left: 0, n: 0, stock: [], own: {}, hold: '', holdP: 0 },
+  gp: {}, starter: false, newsHist: [], tower: { f: 0, w: 0, seen: false, auto: false, e: 0 }, coach: { t: 600, left: 0, n: 0, stock: [], own: {}, hold: '', holdP: 0 },
   tut: 0, tutEpic: false, taught: {}, autoOn: true, autoSell: {},
   daily: { day: 0, last: '' }, q: { date: '', list: [], prog: {}, got: [], bonus: false, earn0: 0 },
   set: { mus: .4, sfx: .8, anim: 5, animv: 2, skip: false, autoPlace: true, zones: false, time: 'auto', preview: 0, gfx: 'high', gfxTop: 'high' },
@@ -26,13 +26,17 @@ function tidy(d) {
     const o = {}; Object.keys(v).slice(0, 4000).forEach(k => { if (/^[\w|:. -]{1,60}$/.test(k) && k !== '__proto__') o[k] = walk(v[k], n + 1) }); return o };
   const o = walk(d, 0), kind = v => Array.isArray(v) ? 'list' : v === null ? 'null' : typeof v;
   Object.keys(f).forEach(k => { if (k in o && f[k] !== null && kind(o[k]) !== kind(f[k])) delete o[k] });
-  ['up', 'sup', 'items', 'cl', 'boost', 'daily', 'q', 'set', 'stats', 'charms', 'gp', 'tower', 'coach'].forEach(k => { if (o[k]) Object.keys(f[k]).forEach(j => { if (j in o[k] && kind(o[k][j]) !== kind(f[k][j])) delete o[k][j] }) });
+  ['up', 'sup', 'items', 'cl', 'boost', 'daily', 'q', 'set', 'stats', 'charms', 'gp', 'tower', 'coach', 'hr', 'hold', 'pass', 'to', 'hour'].forEach(k => { if (o[k]) Object.keys(f[k]).forEach(j => { if (j in o[k] && kind(o[k][j]) !== kind(f[k][j])) delete o[k][j] }) });
   const okKey = k => { const [a, b, c] = String(k).split('|'); return !!UNITS[+a] && !!MUT[+b] && +c >= 0 && +c <= 3 };
   if (o.inv) Object.keys(o.inv).forEach(k => { if (!okKey(k) || !(o.inv[k] > 0)) delete o.inv[k]; else o.inv[k] = Math.floor(o.inv[k]) });
   if (o.desks) o.desks = o.desks.filter(okKey); if (o.feed) o.feed = o.feed.filter(e => Array.isArray(e) && (TIERS[e[0]] || /^#[0-9a-f]{6}$/i.test(e[0])) && typeof e[1] === 'string');
   if (o.up) UPG.forEach(u => { if (u.id in o.up) o.up[u.id] = clamp(Math.floor(o.up[u.id]), 0, u.id === 'desks' ? 999 : u.max) }); if (o.sup) SUPG.forEach(u => { if (u.id in o.sup) o.sup[u.id] = clamp(Math.floor(o.sup[u.id]), 0, u.max) });
-  ['cash', 'earned', 'deals', 'ipo', 'shares', 'tut'].forEach(k => { if (k in o) o[k] = Math.max(0, o[k]) }); if (o.ipo) o.ipo = Math.floor(o.ipo); if (o.tower) ['f', 'w'].forEach(k => { if (k in o.tower) o.tower[k] = clamp(Math.floor(o.tower[k]), 0, 1e5) }); if (o.last > Date.now()) o.last = Date.now();
+  ['cash', 'earned', 'deals', 'ipo', 'shares', 'tut'].forEach(k => { if (k in o) o[k] = Math.max(0, o[k]) }); if (o.ipo) o.ipo = Math.floor(o.ipo); if (o.tower) [['f', MAXF], ['w', 1e7], ['e', 1e4]].forEach(([k, mx]) => { if (k in o.tower) o.tower[k] = clamp(Math.floor(o.tower[k]), 0, mx) }); if (o.last > Date.now()) o.last = Date.now();
   if (o.coach) { const c = o.coach; if ('t' in c) c.t = clamp(c.t, 0, 600); if ('left' in c) c.left = clamp(c.left, 0, 300); if (c.stock) c.stock = c.stock.filter(q => Array.isArray(q) && (coachBy(q[0]) || BUSG[q[0]]) && q[1] > 0); if (c.own) Object.keys(c.own).forEach(k => { if (!coachBy(k)) delete c.own[k] }); if (c.hold && (!coachBy(c.hold) || !(c.holdP > 0))) { c.hold = ''; c.holdP = 0 } }
+  if (o.hr) { const h = o.hr; if (h.s) h.s = h.s.filter(okKey).slice(0, 6); if (h.log) h.log = h.log.filter(l => Array.isArray(l) && l.length === 3 && typeof l[1] === 'string' && typeof l[2] === 'string').slice(0, 5); if ('t' in h) h.t = clamp(h.t, 0, 10); if ('n' in h) h.n = Math.max(0, h.n) }
+  if (o.hold) { if (o.hold.board) o.hold.board = o.hold.board.filter(okKey).slice(0, 5); if ('n' in o.hold) o.hold.n = clamp(Math.floor(o.hold.n), 0, 50) }
+  if (o.pass) { const lv = l => l.filter(x => x >= 1 && x <= 30); if (o.pass.got) o.pass.got = lv(o.pass.got); if (o.pass.pgot) o.pass.pgot = lv(o.pass.pgot); if ('xp' in o.pass) o.pass.xp = clamp(o.pass.xp, 0, 15000) }
+  if (o.to) { const t = o.to; if (t.offers) t.offers = t.offers.filter(q => q && typeof q === 'object' && UNITS[q.id] && MUT[q.m] && q.price > 0 && typeof q.who === 'string').slice(0, 3); if ('t' in t) t.t = clamp(t.t, 0, 600); const e = t.ev; if (e && !(typeof e === 'object' && okKey(e.k) && typeof e.who === 'string' && e.left > 0 && e.price > 0)) t.ev = null }
   if (o.pos && !(Array.isArray(o.pos) && o.pos.length === 3 && o.pos.every(v => typeof v === 'number' && Math.abs(v) < 500))) o.pos = null;
   return o;
 }
@@ -42,7 +46,7 @@ const readSave = k => { try { return tidy(JSON.parse(localStorage.getItem(k) || 
 function load(data) {
   const d = tidy(data) || readSave(KEY) || readSave(BAK); if (!d) return; hadSave = true;
   const f = fresh(); st = Object.assign(f, d);
-  ['up', 'sup', 'items', 'cl', 'boost', 'daily', 'q', 'set', 'stats', 'charms', 'gp', 'tower', 'coach'].forEach(k => st[k] = Object.assign(fresh()[k], d[k] || {}));
+  ['up', 'sup', 'items', 'cl', 'boost', 'daily', 'q', 'set', 'stats', 'charms', 'gp', 'tower', 'coach', 'hr', 'hold', 'pass', 'to', 'hour'].forEach(k => st[k] = Object.assign(fresh()[k], d[k] || {}));
   st.up.desks = Math.min(st.up.desks, UPG.find(u => u.id === 'desks').max); // only now: the room for desks depends on the loaded IPO
   if (d.mapv !== 2) { st.mapv = 2; st.pos = null } // the map changed: start at your office
   if (!d.tv) { st.tv = 2; st.tut = d.tut >= 6 ? TDONE : Math.min(d.tut || 0, 2) } // saves from the first prototype
@@ -105,15 +109,15 @@ let news = null, newsT = 120, nextNews = null, marketT = 0, market = [], crash =
 function berlin() { try { const p = {}; new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Berlin', weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(new Date()).forEach(x => p[x.type] = x.value); return { wd: p.weekday, h: +p.hour % 24, m: +p.minute } } catch (e) { const d = new Date(); return { wd: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getUTCDay()], h: (d.getUTCHours() + 1) % 24, m: d.getUTCMinutes() } } }
 function rushOn() { if (st.boost.rush > 0) return true; const b = berlin(); return b.wd === 'Sat' && b.h === 19 && b.m < 30 }
 function rushSoon() { const b = berlin(); return b.wd === 'Fri' || (b.wd === 'Sat' && b.h < 19) }
-function luckRaw() { const c = CASES[caseIdx()]; return c.b * (1 + .05 * st.up.luck) * (1 + charm('luck')) * (1 + .05 * idxTiers()) * (st.boost.potion > 0 ? 2 : 1) * (st.gp.luck15 ? 1.5 : 1) }
-function luckCap() { return CASES[caseIdx()].cap }
+function luckRaw() { const c = CASES[caseIdx()]; return c.b * (1 + .05 * st.up.luck) * (1 + charm('luck')) * (1 + .05 * idxTiers()) * (st.boost.potion > 0 ? 2 : 1) * (st.gp.luck15 ? 1.5 : 1) * holdLuck() }
+function luckCap() { return CASES[caseIdx()].cap * holdLuck() }
 function luckNow() { return Math.min(luckRaw(), luckCap()) }
 const serverLuck = () => Math.max(st.boost.star > 0 ? 2 : 1, st.boost.sl2 > 0 ? 2 : 1, st.boost.sl5 > 0 ? 5 : 1);
 function evMult() { let m = 1; if (news && news.k === 'luck') m *= news.m; m *= serverLuck(); if (rushOn()) m *= 10; if (st.boost.ny > 0) m *= 5; return m }
 function secMult(sec) { if (!news || news.k === 'luck' || news.k === 'gold') return 1; if (news.m < 1 && (st.boost.umbrella > 0 || onDeskId(35))) return 1; if (news.k === '*' || sec === 'All' || news.k === sec) return news.m; return 1 }
 const STAR = 4; // every star: ×4 income
 function eff(k, withNews) { const { u, m, s } = parseK(k); return u.inc * MUT[m].m * Math.pow(STAR, s) * (withNews ? secMult(u.sec) : 1) }
-function mult() { return (1 + .1 * st.sup.inc) * (1 + charm('inc')) * (1 + decorInc()) * (1 + coachInc()) * (st.gp.vip ? 1.5 : 1) * (st.gp.cash2 ? 2 : 1) }
+function mult() { return (1 + .1 * st.sup.inc) * (1 + charm('inc')) * (1 + decorInc()) * (1 + coachInc()) * holdInc() * (st.gp.vip ? 1.5 : 1) * (st.gp.cash2 ? 2 : 1) }
 function deskSum(withNews) { const sb = setBonus(), wh = deskKeys().filter(k => +k.split('|')[0] === 25).length * .1; let s = 0; deskKeys().forEach(k => { const u = parseK(k).u; s += eff(k, withNews) * (1 + (sb[u.sec] || 0) + (u.sec === 'Leisure' ? wh : 0)) }); return s * (bullBear() ? 1.5 : 1) }
 function income() { return deskSum(true) * mult() * (st.boost.coffee > 0 ? 2 : 1) * (st.boost.crash > 0 ? .75 : 1) }
 function baseIncome() { return deskSum(false) * mult() }
@@ -137,13 +141,17 @@ function addUnit(u, m) {
   if (m === 3) st.stats.rainbow++;
   if (!isNew && st.autoSell[u.t] && m === 0) { const g = u.inc * 60 * mult(); st.cash += g; return { isNew, sold: g, k: keyOf(u.id, m, 0) } }
   let k = keyOf(u.id, m, 0); st.inv[k] = (st.inv[k] || 0) + 1;
-  const tot = totalUnits(); if (tot >= 400 && !inv80) { inv80 = true; toast('Inventory 80% full: merge or sell workers, or turn on auto-sell in Settings', 'gold') } if (tot > 500) sellWeakest();
+  const tot = totalUnits(); if (tot >= 400 && !inv80) { inv80 = true; toast('Inventory 80% full: merge or sell workers, or turn on auto-sell in Settings', 'gold') } if (tot > 500) trimInv();
   if (st.set.autoPlace) placeNew(k); else if (st.desks.length < deskN()) st.desks.push(k);
   if (st.gp.amerge) k = autoMerge(k) || k;
   return { isNew, k };
 }
-function autoMerge(k) { let cur = k, out = null; while (cur && (st.inv[cur] || 0) >= 3 && !st.locks[cur] && parseK(cur).s < 3) { out = merge(cur, true); cur = out } return out }
-function sellWeakest() { let w = null; Object.keys(st.inv).forEach(k => { const { u } = parseK(k); if (st.locks[k] || u.t > 1) return; if (onDesk(k) >= st.inv[k]) return; if (!w || eff(k) < eff(w)) w = k }); if (w) { removeUnit(w, 1); toast('Inventory full: sold one ' + parseK(w).u.name) } }
+function autoMerge(k) { let cur = k, out = null; while (cur && parseK(cur).s < 3 && !st.locks[cur]) { let nk = null; while ((st.inv[cur] || 0) >= 3) { const x = merge(cur, true); if (!x) break; nk = x } if (!nk) break; cur = out = nk } return out }
+// more than 500 workers: the weakest spare ones are sold for the usual price. Never locked ones, never at a desk, never Mythic or better
+let trimAt = -999; function trimInv(quiet) {
+  let over = totalUnits() - 500, g = 0, n = 0; if (over <= 0) return; const L = Object.keys(st.inv).filter(k => !st.locks[k] && parseK(k).u.t < 6 && st.inv[k] > onDesk(k)).sort((a, b) => eff(a) - eff(b));
+  for (const k of L) { if (over <= 0) break; const c = Math.min(over, st.inv[k] - onDesk(k)); g += eff(k) * 60 * mult() * c; over -= c; n += c; removeUnit(k, c) } st.cash += g; if (n && !quiet && clock - trimAt > 120) { trimAt = clock; toast('Team full: the weakest spare workers are sold. Merge some!', 'gold') }
+}
 function removeUnit(k, n) { st.inv[k] -= n; if (st.inv[k] <= 0) { delete st.inv[k]; delete st.locks[k] } while (onDesk(k) > (st.inv[k] || 0)) { const i = st.desks.lastIndexOf(k); st.desks.splice(i, 1) } }
 function placeNew(k) { const n = deskN(); if (st.desks.length < n) { st.desks.push(k); return } let wi = -1, wv = Infinity; st.desks.forEach((d, i) => { const v = eff(d, false); if (v < wv) { wv = v; wi = i } }); if (eff(k, false) > wv && onDesk(k) < st.inv[k]) st.desks[wi] = k }
 function bestPlace(withNews) { const all = []; Object.keys(st.inv).forEach(k => { for (let i = 0; i < st.inv[k]; i++) all.push(k) }); all.sort((a, b) => eff(b, withNews) - eff(a, withNews)); st.desks = all.slice(0, deskN()); syncDesks() }
@@ -153,11 +161,6 @@ function merge(k, quiet) {
   st.stats.merges++; qProg('merge', 1); if (quiet === 2) return nk; SFX.merge(s); mergeFx(u, m, s + 1); flashK = [nk, '#FFC928']; syncDesks(); checkAch(); if (les === 'merge2') lesGo('lock'); return nk
 }
 // all merges with one tap, locked workers stay as they are
-const mergeCount = () => { const n = Object.assign({}, st.inv); let c = 0; for (let s = 0; s < 3; s++) Object.keys(n).forEach(k => { const p = parseK(k); if (p.s !== s || st.locks[k]) return; const q = Math.floor(n[k] / 3); if (!q) return; c += q; const nk = keyOf(p.u.id, p.m, s + 1); n[nk] = (n[nk] || 0) + q }); return c };
-function mergeAll() {
-  const before = income(); let n = 0, best = null; for (let s = 0; s < 3; s++) Object.keys(st.inv).forEach(k => { if (parseK(k).s !== s) return; while ((st.inv[k] || 0) >= 3) { const nk = merge(k, 2); if (!nk) break; n++; if (!best || eff(nk) > eff(best)) best = nk } });
-  if (!n) return; bestPlace(false); flashK = [best, '#FFC928']; mergeNote = `Merged ${n} time${n === 1 ? '' : 's'}: +$${fmt(Math.max(0, income() - before))}/s. Best: ${parseK(best).u.name} ${'★'.repeat(parseK(best).s)}`; SFX.fan(); syncDesks(); checkAch(); if (les === 'merge2') lesGo('lock')
-}
 let mergeNote = '';
 function sell(k) { if (st.locks[k] || !st.inv[k]) return; const g = eff(k) * 60 * mult(); removeUnit(k, 1); st.cash += g; SFX.coin(); toast('Sold for $' + fmt(g)); syncDesks() }
 function mutate(k, item, to) { const { u, m, s } = parseK(k); if (m >= to || !st.items[item] || !st.inv[k]) return; st.items[item]--; const wasDesk = onDesk(k) >= st.inv[k]; removeUnit(k, 1); const nk = keyOf(u.id, to, s); st.inv[nk] = (st.inv[nk] || 0) + 1; if (to === 3) st.stats.rainbow++; placeNew(nk); if (wasDesk) bestPlace(false); SFX.fan(); syncDesks(); mutateFx(nk, to); checkAch() }
@@ -231,7 +234,7 @@ function doIPO() {
   Object.keys(st.up).forEach(k => st.up[k] = 0); Object.keys(st.items).forEach(k => st.items[k] = 0); st.luckyArmed = false;
   st.boost = { coffee: 0, energy: 0, potion: 0, umbrella: 0, star: 0, crash: 0, rush: 0, sl2: 0, sl5: 0, ny: 0 };
   if (st.charms.eq.length > charmSlots()) st.charms.eq.length = charmSlots(); st.coach.hold = ''; st.coach.holdP = 0;
-  bestPlace(false); closePanel(); checkAch(); drawAll(); save();
+  bestPlace(false); passXP(300); closePanel(); checkAch(); drawAll(); save();
   const cs = CASES[caseIdx()], nl = SIGNS[Math.min(st.ipo, 10)], fl = floorsFor(st.ipo);
   ipoDoneHtml = `<p class="big">IPO ${st.ipo} done!</p>
   <div class="row"><div class="grow"><h3>Office</h3><small>${before.sign} → <b>${nl}</b> · ${before.fl} → ${fl} floor${fl === 1 ? '' : 's'}, new interior</small></div></div>
@@ -257,7 +260,7 @@ function restock() {
   market = []; let tot = 0; MARKET.forEach(p => tot += p[1]); for (let i = 0; i < 6; i++) { let r = Math.random() * tot, p = MARKET[0]; for (const x of MARKET) { r -= x[1]; if (r <= 0) { p = x; break } } market.push({ id: p[0], sec: p[2], sold: false }) } marketT = 300
 }
 const MARKET = [['coffee', 20, 120], ['potion', 18, 600], ['energy', 15, 300], ['tax', 15, 500], ['umbrella', 10, 600], ['paint', 8, 1800], ['dust', 5, 7200], ['c:cat', 3, 3600], ['c:watch', 2, 3600], ['d:aquarium', 1.5, 3600], ['c:coin', 1, 14400], ['d:cooler', 1, 7200], ['d:bull', .4, 28800], ['cg', .1, 3600]];
-function marketName(id) { if (id === 'cg') return ['Green clover', '×100 luck for one deal']; if (id.startsWith('c:')) { const c = CHARMS[id.slice(2)]; return [c[0] + ' (charm)', c[1]] } if (id.startsWith('d:')) { const d = DECOR[id.slice(2)]; return [d[0] + ' (decor)', d[1]] } return ITEMS[id] }
+function marketName(id) { if (id === 'cg') return ['Green clover', CLV[0][4] + ' luck for one deal, always ' + CLMIN[0] + ' or better']; if (id.startsWith('c:')) { const c = CHARMS[id.slice(2)]; return [c[0] + ' (charm)', c[1]] } if (id.startsWith('d:')) { const d = DECOR[id.slice(2)]; return [d[0] + ' (decor)', d[1]] } return ITEMS[id] }
 function cloverTick() {
   const n = Math.min(st.desks.length, deskN()), cm = 1 + .05 * st.sup.clover;
   for (let i = 0; i < n; i++) {
@@ -299,5 +302,9 @@ function questsToday() {
   const ids = QPOOL.map((q, i) => i); const list = []; while (list.length < 3) { seed = (seed * 7919 + 13) % 9973; const i = ids.splice(seed % ids.length, 1)[0]; list.push(i) }
   st.q = { date: today(), list, prog: {}, got: [false, false, false], bonus: false, earn0: baseIncome() * 1800 }
 }
+// one hour in the game on one day (does not have to be in one go) = a free Diamond clover, once a day
+const HOUR = 3600; function hourTick(dt) { const h = st.hour; if (h.d !== today()) st.hour = { d: today(), t: 0, got: false }; const a = st.hour.t; st.hour.t = Math.min(HOUR, a + dt); if (a < HOUR && st.hour.t >= HOUR) { toast('One hour in the game! Free Diamond clover in Quests', 'aqua'); SFX.fan() } }
+const hourReady = () => st.hour.d === today() && st.hour.t >= HOUR && !st.hour.got;
+function hourTake() { if (!hourReady()) return; st.hour.got = true; st.cl.d++; SFX.clover(); drawAll(); save() }
 function qProg(kind, n) { const q = st.q; q.list.forEach(i => { if (QPOOL[i][0] === kind) q.prog[kind] = (q.prog[kind] || 0) + n }) }
 function qVal(i) { const q = QPOOL[i]; if (q[0] === 'earn') return st.q.prog.earn || 0; return Math.min(q[2], st.q.prog[q[0]] || 0) }

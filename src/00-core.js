@@ -34,7 +34,7 @@ const TIERS = [null,
 // 1 in X at luck ×1. Mythic and rarer are moments you remember: about one per half hour in the first offices
 const wrapA = a => isFinite(a) ? a - Math.PI * 2 * Math.round(a / (Math.PI * 2)) : 0; // angle in -PI..PI without a loop: a broken number must never hang the page
 const VER = (() => { try { return new URL(import.meta.url).searchParams.get('v') || 'dev' } catch (e) { return 'dev' } })(); // build.py puts the version behind game.js?v=
-const DEN = [0, 0, 4, 16, 150, 2500, 6e4, 8e5, 1e7, 1e8, 1e9, 1e10];
+const DEN = [0, 0, 4, 16, 150, 3000, 1e5, 1.5e6, 2e7, 2e8, 2e9, 2e10];
 const UNITS = [
   [1, 'Coffee Intern', 'COFE', 1, 'Tech', 'human'], [1, 'Mail Carrier', 'PSTM', 1, 'Real estate', 'cap'], [1, 'Janitor', 'MOPP', 2, 'Energy', 'human'], [1, 'Bank Teller', 'TELR', 3, 'Finance', 'human'],
   [2, 'Accountant', 'ACCT', 5, 'Finance', 'glasses'], [2, 'Call Center Agent', 'CALL', 6, 'Tech', 'headset'], [2, 'Warehouse Worker', 'BOXX', 8, 'Energy', 'hardhat'], [2, 'Salesperson', 'SELL', 10, 'Leisure', 'human'],
@@ -49,7 +49,10 @@ const UNITS = [
   [11, 'The Megacorp', 'MEGA', 5e11, 'All', 'mega'],
   // seasonal workers: only in briefcases during their month, they come back every year
   [5, 'Christmas Elf Accountant', 'ELFA', 55e2, 'Leisure', 'elf', 12], [6, 'Vampire Banker', 'VAMP', 14e4, 'Finance', 'vampire', 10],
-  [5, 'Easter Bunny Broker', 'BUNY', 52e2, 'Finance', 'bunny', 4], [6, 'Surf Investor', 'SURF', 13e4, 'Leisure', 'surfer', 7]
+  [5, 'Easter Bunny Broker', 'BUNY', 52e2, 'Finance', 'bunny', 4], [6, 'Surf Investor', 'SURF', 13e4, 'Leisure', 'surfer', 7],
+  // fusions (season 99): never in a briefcase, only from the Fusion Lab. Always add new workers at the end, saves use the number
+  [4, 'Podcast Parrot', 'PODC', 450, 'Leisure', 'parrot', 99], [4, 'Pizza Drone', 'PZDR', 700, 'Tech', 'robot', 99], [5, 'Landlord Fox', 'RENT', 35e2, 'Real estate', 'fox', 99], [5, 'Hamster Banker', 'HBNK', 12e3, 'Finance', 'hamster', 99],
+  [6, 'Court Shark', 'LAWS', 9e4, 'Finance', 'shark', 99], [6, 'Oil Admiral', 'NAVY', 22e4, 'Energy', 'captain', 99], [7, 'Treasure Golem', 'TRSR', 7e6, 'Real estate', 'golem', 99], [7, 'Market Mech', 'MECH', 9e6, 'Tech', 'robot', 99], [8, 'Dragon Hamster', 'HMDR', 22e7, 'Energy', 'hamster', 99]
 ].map(([t, name, tk, inc, sec, look, season], id) => ({ id, t, name, tk, inc, sec, look, season: season || 0 }));
 const CORE = UNITS.filter(u => !u.season);
 const inSeason = u => !u.season || u.season === MONTH || (u.season === 7 && MONTH === 8);
@@ -57,7 +60,8 @@ const pool = t => UNITS.filter(u => u.t === t && inSeason(u));
 const MUT = [{ n: '', m: 1 }, { n: 'Gold', m: 2, p: .02 }, { n: 'Diamond', m: 5, p: .002 }, { n: 'Rainbow', m: 10, p: .0002 }];
 // chance per minute that a worker AT A DESK finds a green, golden, diamond clover. Deals never give clovers
 const CLCH = { 1: .0005, 2: .001, 3: .002, 4: .004, 5: .007, 6: .015, 7: .025, 8: .04, 9: .06, 10: .09, 11: .12 }; for (const t in CLCH) CLCH[t] = [CLCH[t], CLCH[t] / 10, CLCH[t] / 100];
-const CLV = [['g', 'Green clover', '#3FB523', 100, '×100'], ['o', 'Golden clover', '#E0A000', 1e3, '×1,000'], ['d', 'Diamond clover', '#22B0E0', 1e4, '×10,000']];
+// strong enough that even at luck ×1 a green one is always Epic or better, a golden one Legendary or better, a diamond one Mythic or better (see DEN)
+const CLV = [['g', 'Green clover', '#3FB523', 250, '×250'], ['o', 'Golden clover', '#E0A000', 5e3, '×5,000'], ['d', 'Diamond clover', '#22B0E0', 1e5, '×100,000']], CLMIN = ['Epic', 'Legendary', 'Mythic'];
 const CASES = [{ n: 'Leather', at: 0, b: 1, cap: 10, col: 0x7A4A2A, met: 0 }, { n: 'Aluminium', at: 1, b: 1.5, cap: 25, col: 0xC3CCD6, met: .8 }, { n: 'Gold', at: 3, b: 2, cap: 100, col: 0xFFC928, met: .9 }, { n: 'Diamond', at: 6, b: 3, cap: 300, col: 0x9BEAFF, met: .3 }, { n: 'Wall Street', at: 10, b: 5, cap: 1000, col: 0x1C1C24, met: .6 }];
 // the last level of every upgrade must cost less than the IPO (checked by a simulation): first everything to the max, then ring the bell
 const itemP = l => .04 + .008 * l; // chance of a bonus item per deal
@@ -111,11 +115,18 @@ const ACH = [
   ['coll', 'Complete', 'Find every worker in the index', s => idxFound() >= CORE.length, {}, 'Collector aura'],
   ['lucky', 'Lucky Duck', 'Find your first Diamond clover', s => s.stats.dfound >= 1, { co: 1 }, '1 Golden clover'],
   ['rainbow', 'Rainbow Kid', 'Get your first Rainbow worker', s => s.stats.rainbow >= 1, { rainbow: 1 }, '1 Rainbow Spray'],
+  ['tow20', 'Tower Climber', 'Beat floor 20 of the Rival Tower', s => s.tower.f >= 20, { potion: 2 }, '2 Luck Potions'],
+  ['tow100', 'King of the Tower', 'Beat all 100 floors of the Rival Tower', s => s.tower.f >= 100, { rainbow: 1 }, '1 Rainbow Spray'],
+  ['end30', 'Never Ending', 'Beat wave 30 in Endless', s => s.tower.e >= 30, { dust: 1 }, '1 Diamond Dust'],
+  ['fus1', 'Mad Scientist', 'Find your first fusion', s => fusFound() >= 1, { potion: 1 }, '1 Luck Potion'],
+  ['fusall', 'Professor', 'Find every fusion recipe', s => fusFound() >= FUS.length, { rainbow: 1 }, '1 Rainbow Spray'],
+  ['hr500', 'Head of HR', 'Recruiters make 500 deals', s => s.hr.n >= 500, { lucky: 3 }, '3 Lucky Deals'],
+  ['hold1', 'Tycoon', 'Found your first holding', s => s.hold.n >= 1, { co: 1 }, '1 Golden clover'],
   ['mil', 'Millionaire', 'Earn $1M in total', s => s.earned >= 1e6, { tax: 3 }, '3 Tax Refunds'],
   ['bil', 'Billionaire', 'Earn $1B in total', s => s.earned >= 1e9, { decor: 'cooler' }, 'Golden Water Cooler'],
   ['tril', 'Trillionaire', 'Earn $1T in total', s => s.earned >= 1e12, { cd: 1 }, '1 Diamond clover']];
 // Robux products from the game plan: id, name, effect, price, kind (pass = gamepass, once = one-time, dp = developer product)
-const SHOPP = [['mega', 'Mega-Deal ×10', 'Every deal brings 10 workers (replaces Multi-Deal)', 600, 'pass'], ['vip', 'VIP', 'Income ×1.5, VIP tag, VIP lounge on the plaza', 133, 'pass'], ['luck15', 'Luck ×1.5', 'Permanent ×1.5 luck (within the cap)', 133, 'pass'], ['cash2', '2× Cash', 'Permanent double income', 100, 'pass'], ['charm', '+1 Charm slot', 'A third slot for charms', 66, 'pass'], ['desks5', '+5 Desks', 'Every office starts with 10 desks instead of 5', 66, 'pass'], ['amerge', 'Auto Merge', 'Merges three of a kind for you (locked workers excluded)', 50, 'pass'], ['off2', 'Offline ×2', 'Offline income at 100% instead of 50%', 50, 'pass'], ['fast', 'Fast Deals', 'Wait between deals −30%', 33, 'pass'],
+const SHOPP = [['mega', 'Mega-Deal ×10', 'Every deal brings 10 workers (replaces Multi-Deal)', 600, 'pass'], ['vip', 'VIP', 'Income ×1.5, VIP tag, VIP lounge on the plaza', 133, 'pass'], ['luck15', 'Luck ×1.5', 'Permanent ×1.5 luck (within the cap)', 133, 'pass'], ['cash2', '2× Cash', 'Permanent double income', 100, 'pass'], ['charm', '+1 Charm slot', 'A third slot for charms', 66, 'pass'], ['desks5', '+5 Desks', 'Every office starts with 10 desks instead of 5', 66, 'pass'], ['amerge', 'Auto Merge', 'Merges three of a kind for you (locked workers excluded)', 50, 'pass'], ['off2', 'Offline ×2', 'Offline income at 100% instead of 50%', 50, 'pass'], ['fast', 'Fast Deals', 'Wait between deals −30%', 33, 'pass'], ['hr2', '+2 Recruiter tables', 'Two more recruiters in the HR department (from IPO 1)', 83, 'pass'], ['ipass', 'Invest Pass Premium', 'Second reward row of the Invest Pass, for this season (28 days)', 100, 'pass'],
   ['starter', 'Starter Pack', 'Lucky Cat charm (+10% income), 3 Luck Potions, 5 Coffee and the Founder title. Once, no timer', 33, 'once'], ['potion15', 'Luck Potion', '×2 luck for 15 min', 16, 'dp'], ['sl2', 'Server Luck ×2', '×2 luck for everyone on the server for 15 min', 33, 'dp'], ['sl5', 'Server Luck ×5', '×5 luck for everyone on the server for 30 min', 133, 'dp'], ['cashS', 'Cash Pack S', '30 min of your income', 16, 'dp'], ['cashM', 'Cash Pack M', '2 h of your income', 50, 'dp'], ['cashL', 'Cash Pack L', '8 h of your income', 133, 'dp']];
 // worker abilities (from Epic up, examples from the game plan)
 const ABIL = { 13: ['Free deal', '5% chance that a deal makes the next one ready right away'], 25: ['Big splash', '+10% income for every Leisure worker at a desk'], 28: ['Compound interest', '+10% offline income'], 30: ['Golden touch', '+1% Gold chance on every deal'], 35: ['Invisible hand', 'Your desks ignore bad market news'] };

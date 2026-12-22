@@ -15,7 +15,7 @@ const COACHES = [
 ];
 const coachBy = id => COACHES.find(c => c[0] === id);
 // rare goods on the bus: id, name, what it does, seconds of income, part of the IPO goal, weight for the last shelf
-const BUSG = { cg: ['Green clover', '×100 luck for one deal', 3600, .002], co: ['Golden clover', '×1,000 luck for one deal', 36000, .15], cd: ['Diamond clover', '×10,000 luck for one deal', 144000, 1, 40], rainbow: ['Rainbow Spray', 'Turns one worker rainbow (×10)', 43200, .2, 40], star: ['Server Luck Star', '×2 luck for everyone on the server for 5 min', 7200, .01, 20] };
+const BUSG = { cg: ['Green clover', CLV[0][4] + ' luck for one deal, always ' + CLMIN[0] + ' or better', 3600, .002], co: ['Golden clover', CLV[1][4] + ' luck for one deal, always ' + CLMIN[1] + ' or better', 36000, .15], cd: ['Diamond clover', CLV[2][4] + ' luck for one deal, always ' + CLMIN[2] + ' or better', 144000, 1, 40], rainbow: ['Rainbow Spray', 'Turns one worker rainbow (×10)', 43200, .2, 40], star: ['Server Luck Star', '×2 luck for everyone on the server for 5 min', 7200, .01, 20] };
 const BUSW = [0, 30, 24, 18, 12, 8, 6, 5]; // chance weights of the seats by rarity
 function coachInc() { let v = 0; COACHES.forEach(c => { if (st.coach.own[c[0]]) v += c[3] }); return v }
 const coachN = () => COACHES.filter(c => st.coach.own[c[0]]).length;
@@ -29,7 +29,7 @@ function busStock() {
 }
 function busCall() { const C = st.coach; if (busHere()) return; C.n++; C.stock = busStock(); C.left = BUS_STAY; C.t = BUS_EVERY; showBanText('The coach bus stops at your office!'); SFX.horn(); setTimeout(() => SFX.horn(), 260); busShow(true); drawEvent() }
 function coachTick(dt) {
-  const C = st.coach; if (st.tut < TDONE) return;
+  const C = st.coach; if (st.tut < TDONE || BT.on) return; // the bus waits while you are in the tower
   if (busHere()) { C.left -= dt; if (C.left <= 0) { C.left = 0; C.stock = []; busLeave(); drawEvent(); if (cur === 'coach') render('coach') } return }
   C.t -= dt; if (C.t > 0) return; C.t = BUS_EVERY; if (C.n === 0 || Math.random() < BUS_CHANCE) busCall()
 }

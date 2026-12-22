@@ -38,7 +38,7 @@ bake('rthrow', 1.6, 60, false, 0, (p, u) => poseKeys(p, u, [[0, 0, GUARD], [.38,
 const ZONES = [ // sky top, sky bottom, sun colour, sun power, sky light, ground light, sky light power, glow of the city windows, accent
   ['#1F74D2', '#BFE2FF', 0xFFEFD2, 3, 0xE4F2FF, 0x8C8070, 1.35, .1, '#E0B040'], ['#35408F', '#FFA868', 0xFFB878, 2.7, 0xFFDCC0, 0x6E5F78, 1.35, .75, '#FF9A3C'],
   ['#040922', '#2C4688', 0xB4CAFF, 2.4, 0xC4D3FF, 0x545074, 1.75, 1.5, '#38BDF8'], ['#3A1A52', '#FFC46E', 0xFFCB8A, 2.8, 0xFFE4CC, 0x74566A, 1.4, .9, '#F5C542'], ['#03020D', '#4A1E8E', 0xD6B8FF, 2.2, 0xD8CCFF, 0x5A5080, 2, 1.7, '#C54CFF']];
-const zoneOf = f => f > TOP ? 4 : Math.floor((f - 1) / 5);
+const zoneOf = f => Math.floor((f - 1) / 5) % ZONES.length;
 function buildArena() {
   BS = new T.Scene(); BC = new T.PerspectiveCamera(40, 1, .1, 400); BF = new Vfx(BS, 6); BSH = new Shake(); BS.environment = null;
   BA.hemi = new T.HemisphereLight(0xffffff, 0x888888, 1.5); BA.sun = new T.DirectionalLight(0xffffff, 2.6); BA.sun.position.set(-5, 11, -7); const c = BA.sun.shadow.camera; c.left = -12; c.right = 12; c.top = 10; c.bottom = -8; c.near = 1; c.far = 34; BA.sun.shadow.mapSize.set(1024, 1024); BA.sun.shadow.bias = -.0012; BA.sun.shadow.normalBias = .03;
@@ -77,7 +77,7 @@ void main(){float y=clamp(v.y*1.7+.12,0.,1.);vec3 c=mix(b,a,pow(y,.7));vec2 q=ve
   BA.folk = [[8.4, -3.9, -1.35], [8.4, 4.6, -1.75]].map(([x, z, r], i) => { const a = makeAvatar({ key: 'guard' + i, look: 'shades', fit: 'suit', hair: i ? 'buzz' : 'side', hairc: HAIRC[5], skin: SKINS[i ? 3 : 1], shirt: '#1B1F2A', pants: '#1B1F2A', tie: '#1B1F2A' }); a.g.position.set(x, 0, z); a.g.rotation.y = r; BS.add(a.g); const b = blobShadow(.8); b.position.set(x, .02, z); BS.add(b); return a })
 }
 function arenaLook(f) {
-  const [a, b, sc, sp, hs, hg, hp, wg, ac] = ZONES[zoneOf(f)]; BA.sky.uniforms.a.value.set(a); BA.sky.uniforms.b.value.set(b); BA.sky.uniforms.s.value = wg > .6 ? 1 : 0; BA.sun.color.set(sc); BA.hemi.color.set(hs); BA.hemi.groundColor.set(hg); BA.L = [sp, hp, 1.25]; BA.tow.emissiveIntensity = wg; BA.tow.color.set(wg > 1 ? 0x59657F : 0xffffff); BA.acc.color.set(ac); BA.acc.emissive.set(ac); BA.city.position.y = -Math.min(f, 30) * 1.15; BA.sun.castShadow = !lowGfx
+  const [a, b, sc, sp, hs, hg, hp, wg, ac] = ZONES[zoneOf(f)]; BA.sky.uniforms.a.value.set(a); BA.sky.uniforms.b.value.set(b); BA.sky.uniforms.s.value = wg > .6 ? 1 : 0; BA.sun.color.set(sc); BA.hemi.color.set(hs); BA.hemi.groundColor.set(hg); BA.L = [sp, hp, 1.25]; BA.tow.emissiveIntensity = wg; BA.tow.color.set(wg > 1 ? 0x59657F : 0xffffff); BA.acc.color.set(ac); BA.acc.emissive.set(ac); BA.city.position.y = -Math.min(34, 1.15 * Math.min(f, 15) + .2 * f); BA.sun.castShadow = !lowGfx
 }
 function btChart(v) {
   const L = BT.price; if (v !== undefined) L.push(v); const g = BA.cc.getContext('2d'), W = 640, H = 300; g.fillStyle = '#070B16'; g.fillRect(0, 0, W, H); g.strokeStyle = 'rgba(120,160,220,.16)'; g.lineWidth = 2; for (let y = 90; y < H; y += 48) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke() }
@@ -89,25 +89,37 @@ function rivalAvatar(i) { const r = RIVALS[i], o = r[2]; return makeAvatar(Objec
 /* ---------- start and end ---------- */
 const HOME = [[-2.7, 0], [-3.5, 2.15], [-3.5, -2.15], [-4.9, 3.6], [-4.9, -3.6]], RX = 3.6, OHIT = .72, OLEN = 1.14, RHIT = .99;
 const btEl = id => $('#bt' + id), btSay = (t, c) => { const e = btEl('C'); e.className = c || ''; e.innerHTML = t; void e.offsetWidth; e.classList.add('on'); BT.sayT = 1.1 }, btCap = v => '$' + fmt(Math.max(0, v) * 1000);
-function btOpen(f) {
+function btOpen(f, end) {
   if (cine || PU.on || BT.on || !ok3d) return; const keys = towerTeam(); if (!keys.length) { toast('Hire a worker first', 'pink'); return } closePanel(); hideLoot(); $('#hugo').hidden = true; stopAct(pAv); P.vx = P.vz = 0;
-  cine = { cp: new T.Vector3(), lp: new T.Vector3(), cut: false, drift: 0, hold: true, battle: true }; app.classList.add('cine', 'fighting'); $('#bt').hidden = false; Object.assign(BT, { on: true, from: Math.max(0, f - 1), keys, tap: 0 }); btShut(f)
+  cine = { cp: new T.Vector3(), lp: new T.Vector3(), cut: false, drift: 0, hold: true, battle: true }; app.classList.add('cine', 'fighting'); $('#bt').hidden = false; Object.assign(BT, { on: true, end: !!end, run: { n: 0, cash: 0, items: {} }, farm: 0, hpK: 1, autoT: -1, from: Math.max(0, f - 1), keys, tap: 0 }); btAwake(true); btShut(f)
 }
+const btGo = f => { BT.from = BT.f; BT.keys = towerTeam(); BT.autoT = -1; btShut(f) };
+// AUTO: the team plays alone. Phones keep the screen on while it runs
+let awake = null; function btAwake(on) { try { if (on && st.tower.auto && !awake && navigator.wakeLock) navigator.wakeLock.request('screen').then(l => { if (!BT.on || !st.tower.auto) l.release(); else { awake = l; l.addEventListener('release', () => { if (awake === l) awake = null }) } }, () => 0); else if (awake && !(on && st.tower.auto)) { awake.release(); awake = null } } catch (e) { } }
+document.addEventListener('visibilitychange', () => { if (!document.hidden && BT.on) btAwake(true) });
+function btAutoUI() { const b = btEl('U'), on = !!st.tower.auto; b.setAttribute('aria-pressed', on); b.textContent = on ? 'AUTO on' : 'AUTO off' }
+function btAuto() { st.tower.auto = !st.tower.auto; SFX.click(); btAutoUI(); btAwake(true); if (!st.tower.auto) { BT.autoT = -1; btCount() } else if (!btEl('R').hidden) BT.autoT = 4; save() }
+// what comes next when nobody taps
+function btNextUp() {
+  if (BT.end) return BT.won ? BT.f + 1 : endStart(); if (BT.won) { if (BT.first) return BT.f < MAXF ? BT.f + 1 : BT.f; BT.farm++; if (BT.farm >= 10 && st.tower.f < MAXF) { BT.farm = 0; return st.tower.f + 1 } return BT.f } return st.tower.f || 1
+}
+function btRunOn() { const f = btNextUp(); if (BT.end && !BT.won) { BT.run = { n: 0, cash: 0, items: {} }; BT.hpK = 1 } btGo(f) }
+const btCount = () => { const e = $('#btcd'); if (e) e.textContent = BT.autoT > 0 ? 'AUTO goes on in ' + Math.ceil(BT.autoT) : '' };
 function btShut(f) { btEl('R').hidden = true; $('#bt').classList.remove('done'); BT.f = f; btPh('shut'); btEl('D').classList.add('shut'); btEl('Dn').textContent = BT.from || 'L'; SFX.clunk(1) }
 function btPh(p) { BT.ph = p; BT.t = 0; BT.did = {} }
 const btOnce = (k, at, f) => { if (BT.t >= at && !BT.did[k]) { BT.did[k] = 1; f() } };
 function btClear() { if (BT.team) BT.team.forEach(m => { BS.remove(m.av.g, m.sh); dropAvatar(m.av); m.sh.geometry.dispose(); m.sh.material.dispose() }); if (BT.riv) { BS.remove(BT.riv.av.g, BT.riv.sh); dropAvatar(BT.riv.av); BT.riv.sh.geometry.dispose(); BT.riv.sh.material.dispose() } BT.team = BT.riv = null; if (BF) BF.clear() }
 function btSetup() {
-  if (!BS) buildArena(); btClear(); const r = BT.r = rivalAt(BT.f); arenaLook(BT.f);
+  if (!BS) buildArena(); btClear(); const r = BT.r = rivalAt(BT.f, BT.end); arenaLook(BT.f);
   BT.team = BT.keys.map((k, i) => { const { u } = parseK(k), av = workerAvatar(k), sh = blobShadow(.8); BS.add(av.g, sh); const m = { k, u, av, sh, hx: HOME[i][0], hz: HOME[i][1], pw: power(k), sec: u.sec, x: HOME[i][0], y: 0, z: HOME[i][1], ry: Math.PI / 2, a: null, kn: 0 }; av.g.rotation.y = m.ry; return m });
   const sc = r.big ? 2.2 : 1.85, av = rivalAvatar(r.i), sh = blobShadow(1.5); av.g.scale.setScalar(sc); BS.add(av.g, sh); BT.riv = { av, sh, sc, x: RX, y: 0, kn: 0, vk: 0, h: 3 * sc }; av.g.rotation.y = -Math.PI / 2; av.g.position.set(RX, 0, 0);
   const sum = BT.team.reduce((s, m) => s + m.pw, 0); Object.assign(BT, { sum, hp: sum * 4, hpM: sum * 4, rp: r.pw * (r.big ? 7.4 : 6.6), rpM: r.pw * (r.big ? 7.4 : 6.6), sup: 0, sh: 0, ord: 0, rn: 0, hs: 0, slow: 1, dim: 0, kick: 0, price: [1], tapAt: -9, grade: 0, want: false, combo: 0, best: 0, hits: 0, sayT: 0, cx: 0, lite: null });
-  BT.cp = null; btChart(); btEl('N').textContent = r.name; btEl('S').style.setProperty('--sc', TSEC[r.sec]); btEl('Sec').innerHTML = secTag(r.sec, true); btEl('F').textContent = (BT.f > TOP ? 'Endless ' : 'Floor ') + BT.f; btBars(true); btEl('H').textContent = ''; btEl('O').className = ''; btEl('G').className = ''; btEl('Gt').textContent = '…';
+  BT.cp = null; btChart(); btEl('N').textContent = r.name; btEl('S').style.setProperty('--sc', TSEC[r.sec]); btEl('Sec').innerHTML = secTag(r.sec, true); BT.hp = BT.hpM * Math.min(1, BT.hpK); btEl('F').textContent = BT.end ? 'Wave ' + BT.f + (st.tower.e ? ', best ' + st.tower.e : '') : 'Floor ' + BT.f + ' of ' + MAXF; btAutoUI(); btBars(true); btEl('H').textContent = ''; btEl('O').className = ''; btEl('G').className = ''; btEl('Gt').textContent = '…';
   view.scene = BS; view.cam = BC; btCam(1); updBattle0(.016); try { drawFrame(); keepShaders() } catch (e) { oops('battle picture', e) }
 }
 function btLeave() { if (!BT.on || BT.ph === 'leave') return; btEl('R').hidden = true; btPh('leave'); btEl('D').classList.add('shut'); btEl('Dn').textContent = 'L'; SFX.clunk(0) }
 function btEnd() {
-  btClear(); view.scene = view.cam = null; cine = null; BT.on = false; BT.ph = ''; app.classList.remove('cine', 'fighting'); applySky(); drawAll(); save(); setTimeout(() => { btEl('D').classList.remove('shut') }, 30); setTimeout(() => { if (!BT.on) $('#bt').hidden = true }, 520)
+  btClear(); view.scene = view.cam = null; cine = null; BT.on = false; BT.ph = ''; app.classList.remove('cine', 'fighting'); btAwake(false); if (BT.end && BT.run.n) toast(`Endless run: ${BT.run.n} wave${BT.run.n > 1 ? 's' : ''}, +$${fmt(BT.run.cash)}`, 'gold'); applySky(); drawAll(); save(); setTimeout(() => { btEl('D').classList.remove('shut') }, 30); setTimeout(() => { if (!BT.on) $('#bt').hidden = true }, 520)
 }
 
 /* ---------- taps ---------- */
@@ -132,14 +144,14 @@ const btChest = () => new T.Vector3(BT.riv.x - .75 * BT.riv.sc, BT.riv.h * .52, 
 function btStop(t) { BT.hs = Math.max(BT.hs, RM ? 0 : t) }
 // one of your people hits. extra: the tap came just after the hit, add only what the tap is worth
 function btStrike(m, extra) {
-  const g = BT.grade, q = [.8, .8, 1.25, 1.6][g] * (g === 3 && m.sec === 'Finance' ? 1.2 : 1), str = secMul(m.sec, BT.r.sec), dmg = m.pw * str * (extra ? q - .8 : q) * rnd(.96, 1.04), p = btChest(), c = TSEC[m.sec], P_ = extra ? .5 : [.6, .6, .85, 1.15][g] + (str > 1 ? .12 : 0);
+  const g = BT.grade, q0 = st.tower.auto ? 1 : .8, q = [q0, .8, 1.25, 1.6][g] * (g === 3 && m.sec === 'Finance' ? 1.2 : 1), str = secMul(m.sec, BT.r.sec), dmg = m.pw * str * (extra ? q - q0 : q) * rnd(.96, 1.04), p = btChest(), c = TSEC[m.sec], P_ = extra ? .5 : [.6, .6, .85, 1.15][g] + (str > 1 ? .12 : 0);
   if (!extra) {
     if (m.sec === 'Finance') { BF.slash(p, '#FFE27A', 2.1 * P_, rnd(-.9, -.3)); BF.cubes(p, '#FFC928', 10, P_) } if (m.sec === 'Leisure') BF.slash(p, '#FF9CC2', 2.2 * P_, rnd(.3, .9));
     if (m.sec === 'Tech') { const h = new T.Vector3(m.x + 1, 2, m.z); BF.bolt(h, p, '#7CE8FF', .9); BF.bolt(h, p, '#FFFFFF', .5, { d: .04 }) } if (m.sec === 'Real estate' || m.sec === 'All') { BF.ring(new T.Vector3(p.x, .06, .4), c, 4.2, { o: 2, l: .5 }); BF.smoke(new T.Vector3(p.x, .3, .8), 0xB7A894, 6, 1.1); BF.cubes(p, '#C96A3A', 12, 1) }
   }
   BF.hit(p, c, P_, { ground: 0, c2: m.sec === 'Finance' ? '#FFC928' : c }); btHurt(dmg, P_, str > 1, g === 3); if (extra) return;
   if (m.sec === 'Leisure') { const h = Math.min(BT.hpM - BT.hp, BT.hpM * (g > 1 ? .035 : .02)); if (h > 0) { BT.hp += h; BT.team.forEach(o => BF.rise(new T.Vector3(o.x, .3, o.z), '#6CF08A', 4, .6)); btNum('+' + btCap(h), -4, 3.4, 0, '#7CF59A') } }
-  if (m.sec === 'Tech') BT.sh = Math.min(.5, BT.sh + (g > 1 ? .25 : .12)); if (m.sec === 'Real estate') BT.sh = Math.min(.5, BT.sh + (g > 1 ? .28 : .14));
+  if (m.sec === 'Tech') BT.sh = Math.min(.5, BT.sh + (g > 1 ? .25 : .12)); if (m.sec === 'Real estate') BT.sh = Math.min(.5, BT.sh + (g > 1 ? .28 : .14)); if (!g && st.tower.auto) BT.sup = Math.min(1, BT.sup + .05);
   if (g > 1) { BT.sup = Math.min(1, BT.sup + (g === 3 ? .16 : .1) + (m.sec === 'Energy' ? .07 : 0)); BT.combo++; BT.best = Math.max(BT.best, BT.combo); BT.hits++ } if (g === 3) btWord('PERFECT' + (BT.combo > 2 ? ' ×' + BT.combo : ''), '#FFE14A'); else if (g === 2) btWord('GOOD', '#8CF06A')
 }
 function btHurt(dmg, P_, str, crit) {
@@ -149,7 +161,7 @@ function btHurt(dmg, P_, str, crit) {
   if (BT.rp <= 0 && BT.ph !== 'win') btWin()
 }
 function btGuard(dmg, big) {
-  const g = BT.grade, sv = BT.sh, k = g === 3 ? .12 : g === 2 ? .42 : 1, d = dmg * k * (1 - sv); BT.sh = 0; BA.shd.userData.t = sv > 0 || g > 1 ? .5 : 0; const c = g === 3 ? '#7CE8FF' : g === 2 ? '#8CB8FF' : '#FF4A3C', mid = new T.Vector3(-2.2, 1.7, .3);
+  const g = BT.grade, sv = BT.sh, k = g === 3 ? .12 : g === 2 ? .42 : !g && st.tower.auto ? .75 : 1, d = dmg * k * (1 - sv); BT.sh = 0; BA.shd.userData.t = sv > 0 || g > 1 ? .5 : 0; const c = g === 3 ? '#7CE8FF' : g === 2 ? '#8CB8FF' : '#FF4A3C', mid = new T.Vector3(-2.2, 1.7, .3);
   BF.hit(mid, c, g > 1 ? .9 : big ? 1.6 : 1.15, { ground: 0 }); if (g < 2) BF.smoke(new T.Vector3(-3, .3, .5), 0x9A8F88, 7, 1.3); BT.hp = Math.max(0, BT.hp - d); BSH.add(g > 1 ? .28 : big ? .85 : .6); btStop(g === 3 ? .12 : g === 2 ? .05 : .1); BT.kick = .5;
   BT.team.forEach((m, i) => { m.kn = g === 3 ? .15 : g === 2 ? .5 : big ? 2 : 1.2; if (g > 1) playAct(m.av, 'blockp', { full: true, from: .1, sp: 1, fade: .04 }); else playAct(m.av, 'ouch', { full: true, sp: .85, fade: .05 }); m.av.squash = .16; m.av.mood = g > 1 ? 'focus' : 'sad'; m.av.moodT = .9 });
   if (g > 1) { tone(g === 3 ? 1046 : 660, .25, 'triangle', .12); noise(.08, 3600, .25, 'highpass'); BT.combo++; BT.best = Math.max(BT.best, BT.combo); BT.hits++; BT.sup = Math.min(1, BT.sup + (g === 3 ? .14 : .08)) } else { noise(.35, 420, .4, 'lowpass'); tone(80, .4, 'sine', .4, 0, 30); BT.combo = 0 }
@@ -158,14 +170,16 @@ function btGuard(dmg, big) {
 }
 function btWin() {
   BT.face = app.clientHeight > app.clientWidth ? .5 : .75; const f = BT.f, R_ = BT.riv, p = btChest(); btPh('win'); btEl('O').className = ''; btStop(.17); BT.slow = .24; BSH.add(1); BT.kick = 1.3; BF.hit(p, '#FFD24A', 2, { ground: 0 }); BF.ring(p, '#FFFFFF', 7, { l: .6 }); for (let i = 0; i < 3; i++) BF.cubes(p, ['#FFC928', '#FFE27A', '#37E07A'][i], 14, 1.5, { d: i * .05 }); playAct(R_.av, 'ko', { full: true, fade: .08 }); R_.ko = true; BA.coin.visible = false; SFX.boom(); $('#flash').classList.contains('on') || fadeFlash();
-  const first = f > st.tower.f, l = first ? towerLoot(f) : reLoot(f); BT.loot = l; BT.first = first; if (first) { st.tower.f = f; st.tower.w++ } else st.tower.w++; btEl('H').textContent = ''; BT.cash = giveLoot(l); checkAch(); save()
+  const first = !BT.end && f > st.tower.f, l = BT.end ? endLoot(f) : first ? towerLoot(f) : reLoot(f); BT.loot = l; BT.first = first; BT.won = true; BT.hpK = BT.end ? BT.hp / BT.hpM + .35 : 1; if (first) { st.tower.f = f; passXP(25) } st.tower.w++; btEl('H').textContent = ''; BT.cash = giveLoot(l);
+  if (BT.end) { BT.rec = f > st.tower.e; st.tower.e = Math.max(st.tower.e, f); const q = BT.run; q.n++; q.cash += BT.cash; Object.keys(l.items).forEach(k => { q.items[k] = (q.items[k] || 0) + l.items[k] }) } checkAch(); save()
 }
-function btLose() { btPh('lose'); btEl('H').textContent = ''; btEl('O').className = ''; BT.slow = .5; BA.coin.visible = false; SFX.dark(); BT.team.forEach(m => { playAct(m.av, 'ko', { full: true, sp: 1.1, fade: .1 }); m.ko = true; m.av.mood = 'sad'; m.av.moodT = 9 }) }
+function btLose() { btPh('lose'); BT.won = false; btEl('H').textContent = ''; btEl('O').className = ''; BT.slow = .5; BA.coin.visible = false; SFX.dark(); BT.team.forEach(m => { playAct(m.av, 'ko', { full: true, sp: 1.1, fade: .1 }); m.ko = true; m.av.mood = 'sad'; m.av.moodT = 9 }) }
 function btResult(win) {
   const r = BT.r, e = btEl('R'), left = Math.round(BT.rp / BT.rpM * 100), weak = Object.keys(BEATS).find(k => BEATS[k] === r.sec), nx = BT.f + 1;
-  e.innerHTML = win ? `<h2>${BT.first ? (BT.f === TOP ? 'Top of the tower!' : 'Floor ' + BT.f + ' cleared') : 'Floor ' + BT.f + ' beaten again'}</h2><p>${esc(r.name)} is broke.${BT.best > 2 ? ' Best combo ×' + BT.best + '.' : ''}</p><div class="lts">${lootHTML(BT.loot, BT.cash)}</div><div class="rb"><button class="btn g" data-b="out">Leave</button>${BT.first ? `<button class="btn lime" data-b="next">Up to floor ${nx}</button>` : '<button class="btn lime" data-b="again">Fight again</button>'}</div>`
-    : `<h2 class="no">${esc(r.name)} wins</h2><p>${left}% of the capital was left. ${BT.hits < 6 ? 'Tap when the ring closes: it hits up to twice as hard and blocks damage.' : `${weak} workers are strong here. Rarer workers, stars and Gold, Diamond or Rainbow make your 5 stronger.`}</p><div class="rb"><button class="btn g" data-b="out">Leave</button>${st.tower.f && BT.f > st.tower.f ? `<button class="btn aqua" data-b="farm">Farm floor ${st.tower.f}</button>` : ''}<button class="btn lime" data-b="again">Try again</button></div>`;
-  e.hidden = false; $('#bt').classList.add('done'); if (win) { SFX.fan(); setTimeout(() => SFX.coin(), 350) }
+  const cd = '<p id="btcd" class="cd"></p>'; if (BT.end) e.innerHTML = `<h2${BT.run.n ? '' : ' class="no"'}>${BT.run.n ? 'You reached wave ' + BT.f : esc(r.name) + ' wins'}</h2><p>${BT.run.n && st.tower.e === BT.f - 1 && BT.rec ? '<b>New record!</b> ' : 'Record: wave ' + st.tower.e + '. '}${BT.run.n} rival${BT.run.n === 1 ? '' : 's'} beaten in this run.</p>${BT.run.n ? `<div class="lts">${lootHTML(BT.run, BT.run.cash)}</div>` : ''}${cd}<div class="rb"><button class="btn g" data-b="out">Leave</button><button class="btn lime" data-b="on">New run</button></div>`;
+  else e.innerHTML = win ? `<h2>${BT.first ? (BT.f === MAXF ? 'Top of the tower!' : 'Floor ' + BT.f + ' cleared') : 'Floor ' + BT.f + ' beaten again'}</h2><p>${BT.first && BT.f === ENDF ? '<b>Endless mode is open now!</b>' : esc(r.name) + ' is broke.' + (BT.best > 2 ? ' Best combo ×' + BT.best + '.' : '')}</p><div class="lts">${lootHTML(BT.loot, BT.cash)}</div>${cd}<div class="rb"><button class="btn g" data-b="out">Leave</button>${BT.first && nx <= MAXF ? `<button class="btn lime" data-b="next">Up to floor ${nx}</button>` : '<button class="btn lime" data-b="again">Fight again</button>'}</div>`
+    : `<h2 class="no">${esc(r.name)} wins</h2><p>${left}% of the capital was left. ${BT.hits < 6 ? 'Tap when the ring closes: it hits up to twice as hard and blocks damage.' : `${weak} workers are strong here. Rarer workers, stars and Gold, Diamond or Rainbow make your 5 stronger.`}</p>${cd}<div class="rb"><button class="btn g" data-b="out">Leave</button>${st.tower.f && BT.f > st.tower.f ? `<button class="btn aqua" data-b="farm">Farm ${st.tower.f}</button>` : ''}<button class="btn lime" data-b="again">Try again</button></div>`;
+  e.hidden = false; BT.autoT = st.tower.auto ? (win ? 3 : 5) : -1; btCount(); $('#bt').classList.add('done'); if (win) { SFX.fan(); setTimeout(() => SFX.coin(), 350) }
 }
 
 /* ---------- every frame ---------- */
@@ -201,12 +215,12 @@ function btCam(k) {
 function updBattle(dt0) {
   if (!BT.on) return; const ph = BT.ph;
   if (ph === 'shut') { BT.t += dt0; if (BT.t > .5) { btSetup(); btPh('count') } return }
-  if (ph === 'count') { BT.t += dt0; const n = Math.round(lerp(BT.from, BT.f, ease01(clamp(BT.t / .65, 0, 1)))); if (String(n || 'L') !== btEl('Dn').textContent) { btEl('Dn').textContent = n || 'L'; SFX.tick(n) } if (BT.t > .8) { BT.introT = BT.from === BT.f ? 1.2 : 2.5; BT.from = BT.f; btPh('intro'); btEl('D').classList.remove('shut'); SFX.ding() } return }
+  if (ph === 'count') { BT.t += dt0; const n = Math.round(lerp(BT.from, BT.f, ease01(clamp(BT.t / .65, 0, 1)))); if (String(n || 'L') !== btEl('Dn').textContent) { btEl('Dn').textContent = n || 'L'; SFX.tick(n) } if (BT.t > .8) { BT.introT = BT.from === BT.f || (BT.from && (st.tower.auto || BT.end)) ? 1.2 : 2.5; BT.from = BT.f; btPh('intro'); btEl('D').classList.remove('shut'); SFX.ding() } return }
   if (ph === 'leave') { BT.t += dt0; if (BT.t > .5) btEnd(); return }
   let dt = dt0; if (BT.hs > 0) { BT.hs -= dt0; dt = dt0 * .05 } else dt = dt0 * BT.slow; BT.t += dt; const t = BT.t, R_ = BT.riv; BT.kick = Math.max(0, BT.kick - dt0 * 3.2); if (BT.sayT > 0) { BT.sayT -= dt0; if (BT.sayT <= 0) btEl('C').classList.remove('on') }
   let cx = 0, dim = 0;
   if (ph === 'intro') {
-    btOnce('n', .1, () => { btEl('C').className = ''; btEl('C').innerHTML = `<small>${BT.f > TOP ? 'Endless, floor ' : 'Floor '}${BT.f}</small><b>${esc(BT.r.name)}</b><i>${esc(BT.r.say)}</i>`; btEl('C').className = 'n on'; BT.sayT = BT.introT - .5; playAct(R_.av, BT.r.big ? 'power' : 'bossy', { full: true, loop: BT.introT - .5, fade: .3 }); if (BT.introT > 2) { SFX.gong(0); R_.av.mood = 'talk'; R_.av.moodT = 1.3 } });
+    btOnce('n', .1, () => { btEl('C').className = ''; btEl('C').innerHTML = `<small>${BT.end ? 'Wave ' : 'Floor '}${BT.f}</small><b>${esc(BT.r.name)}</b><i>${esc(BT.r.say)}</i>`; btEl('C').className = 'n on'; BT.sayT = BT.introT - .5; playAct(R_.av, BT.r.big ? 'power' : 'bossy', { full: true, loop: BT.introT - .5, fade: .3 }); if (BT.introT > 2) { SFX.gong(0); R_.av.mood = 'talk'; R_.av.moodT = 1.3 } });
     if (BT.introT > 2) btOnce('st', .55, () => { BSH.add(BT.r.big ? .7 : .35); BF.ring(new T.Vector3(R_.x, .06, 0), TSEC[BT.r.sec], 5, { o: 2, l: .6 }); BF.smoke(new T.Vector3(R_.x - .5, .2, .8), 0xA9AEBB, 6, 1.4); noise(.4, 300, .4, 'lowpass') });
     btOnce('c', BT.introT - .8, () => BT.team.forEach((m, i) => { if (i % 2 === 0) playAct(m.av, 'power', { full: true, loop: .7, fade: .15 }) })); if (t >= BT.introT) { btSay('<b>GO!</b>', 'w'); SFX.bell(); btNext() }
   }
@@ -228,9 +242,10 @@ function updBattle(dt0) {
   }
   if (ph === 'win') {
     if (t > .32) BT.slow = 1; btOnce('d', .62, () => { BSH.add(.6); BF.smoke(new T.Vector3(R_.x + 1, .2, .6), 0xA9AEBB, 10, 1.8); BF.ring(new T.Vector3(R_.x + 1, .06, 0), '#FFFFFF', 6, { o: 2, l: .6 }); noise(.4, 260, .5, 'lowpass') }); btOnce('ch', .7, () => { BT.team.forEach((m, i) => { m.a = null; stopAct(m.av); playAct(m.av, ['cheer', 'raise', 'cheer', 'dance', 'cheer'][i], { full: true, loop: 60, fade: .2 }); m.av.mood = 'happy'; m.av.moodT = 60 }) });
-    for (let i = 0; i < 5; i++) btOnce('co' + i, .8 + i * .22, () => BF.cubes(new T.Vector3(rnd(-6, -1), 6.5, rnd(-2, 2)), pick(['#FFC928', '#FF5C93', '#37E07A', '#38BDF8']), 14, 1, { g: 5, l: 1.7 })); btOnce('r', 1.75, () => btResult(true))
+    for (let i = 0; i < 5; i++) btOnce('co' + i, .8 + i * .22, () => BF.cubes(new T.Vector3(rnd(-6, -1), 6.5, rnd(-2, 2)), pick(['#FFC928', '#FF5C93', '#37E07A', '#38BDF8']), 14, 1, { g: 5, l: 1.7 })); if (BT.end) btOnce('r', 1.9, () => btGo(BT.f + 1)); else btOnce('r', 1.75, () => btResult(true)); if (BT.end && BT.ph === 'win') btOnce('lt', .75, () => btSay(`<b style="color:#FFD24A">+$${fmt(BT.cash)}</b>${Object.keys(BT.loot.items).map(k => icon(k)).join('')}`, 'w lo'))
   }
   if (ph === 'lose') { if (t > .4) BT.slow = 1; btOnce('l', .5, () => { stopAct(R_.av); playAct(R_.av, 'cheer', { full: true, loop: 3.4, fade: .2 }); R_.av.mood = 'happy'; R_.av.moodT = 6; R_.y = 0; BA.glow.intensity = 0 }); btOnce('r', 1.7, () => btResult(false)) }
+  if (st.tower.auto && BT.sup >= 1 && !BT.want) btAll(); if (BT.autoT > 0 && !btEl('R').hidden) { const o = Math.ceil(BT.autoT); BT.autoT -= dt0; if (BT.autoT <= 0) { btRunOn(); return } if (Math.ceil(BT.autoT) !== o) btCount() }
   if (BT.ph === 'win' || BT.ph === 'lose') { btRing(null); BA.glow.intensity = 0; if (BT.ph === 'win') R_.y = Math.max(0, R_.y - dt * 6) }
   BT.cx = lerp(BT.cx, cx, 1 - Math.exp(-dt0 * 4)); BT.dim = lerp(BT.dim, dim, 1 - Math.exp(-dt0 * 12)); updBattle0(dt); btCam(1 - Math.exp(-dt0 * 7)); BSH.apply(BC, dt0, 1.1); btBars()
 }
@@ -242,5 +257,5 @@ function btNext() {
   if (hint && BT.rn > 2) { st.tower.seen = true; btEl('H').textContent = '' }
 }
 $('#bt').addEventListener('pointerdown', e => { const b = e.target.closest('button'); if (b && b.id !== 'btG') return; e.preventDefault(); btTap() });
-$('#bt').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.id === 'btS') btAll(); if (b.id === 'btX') { SFX.click(); btLeave() } const a = b.dataset.b; if (!a || BT.ph === 'shut') return; SFX.click(); if (a === 'out') btLeave(); if (a === 'next') { BT.from = BT.f; BT.keys = towerTeam(); btShut(BT.f + 1) } if (a === 'again') { BT.from = BT.f; BT.keys = towerTeam(); btShut(BT.f) } if (a === 'farm') { BT.from = BT.f; btShut(st.tower.f) } });
+$('#bt').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.id === 'btS') btAll(); if (b.id === 'btU') btAuto(); if (b.id === 'btX') { SFX.click(); btLeave() } const a = b.dataset.b; if (!a || BT.ph === 'shut') return; SFX.click(); if (a === 'out') btLeave(); if (a === 'next') btGo(BT.f + 1); if (a === 'again') btGo(BT.f); if (a === 'farm') btGo(st.tower.f); if (a === 'on') btRunOn() });
 addEventListener('keydown', e => { if (!BT.on || e.repeat) return; if (e.code === 'Space' || e.code === 'Enter') { if (e.target.closest && e.target.closest('#btR')) return; e.preventDefault(); btTap() } if (e.code === 'KeyE') btAll(); if (e.code === 'Escape') btLeave() });

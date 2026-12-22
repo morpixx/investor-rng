@@ -32,7 +32,21 @@ Every worker and every tower rival has a tool of their own (`src/31-gear.js`): f
 
 ## Rival Tower
 
-The second part of the game: your 5 rarest investors against one big rival per floor, 20 floors and then endless ones with better loot the higher you climb. Auto-Invest makes no deals while you are inside. Rules, rivals and loot are in `src/67-tower.js`, the arena, the moves and the fight are in `src/68-battle.js`.
+The second part of the game: your 5 rarest investors against one big rival per floor. 100 floors, the loot gets better the higher you climb. 20 named rivals come back stronger, nine legends (parodies with made-up names) wait on their own floors, the last one on floor 100. After floor 20 **Endless** opens: wave after wave until you lose or stop. **AUTO** plays by itself, so the tower works while you are AFK, but your own taps are stronger. Auto-Invest makes no deals while you are inside. Rules, rivals and loot are in `src/67-tower.js`, the arena, the moves and the fight are in `src/68-battle.js`.
+
+## Recruiters, Fusion Lab, Takeover
+
+Tabs in the Team window (`src/69-hr.js`, `src/69-pass.js`).
+
+- **Recruiters** (from IPO 1): a worker leaves the desk and makes a deal every 10 seconds with your luck times their own luck, also while you are away.
+- **Fusion Lab** (from IPO 2): nine secret recipes, three certain workers become one that no briefcase has. A wrong mix costs nothing.
+- **Hostile takeover** (from IPO 2, off by default): poach workers from others, defend your own. The other players are samples in the prototype.
+
+## Invest Pass, Holding, one hour
+
+- **Invest Pass:** 30 levels in 28 days with a free and a premium row, in the Quests window.
+- **Holding** (from IPO 10): a deeper restart, income ×3 and luck +50% forever, in the IPO window.
+- **One hour in the game** on one day: a free Diamond clover, in the Quests window.
 
 ## Coach bus
 
@@ -50,6 +64,10 @@ Most clips are retargeted from two CC0 packs by `tools/bake_clips.py`:
 - [RobotExpressive](https://github.com/mrdoob/three.js/tree/dev/examples/models/gltf/RobotExpressive) by Tomás Laulhé, changes by Don McCurdy (CC0)
 
 The dance is our own and is built in `src/32-anim.js`. `tools/clips.json` has the baked clips as plain numbers for the Roblox version.
+
+## Design for Roblox
+
+The browser version is about the mechanics. All wishes for the look of the Roblox version are in [docs/roblox-design.md](docs/roblox-design.md).
 
 ## Note
 

@@ -34,7 +34,7 @@ const TIERS = [null,
 // 1 in X at luck ×1. Mythic and rarer are moments you remember: about one per half hour in the first offices
 const wrapA = a => isFinite(a) ? a - Math.PI * 2 * Math.round(a / (Math.PI * 2)) : 0; // angle in -PI..PI without a loop: a broken number must never hang the page
 const VER = (() => { try { return new URL(import.meta.url).searchParams.get('v') || 'dev' } catch (e) { return 'dev' } })(); // build.py puts the version behind game.js?v=
-const DEN = [0, 0, 4, 16, 150, 2500, 6e4, 8e5, 1e7, 1e8, 1e9, 1e10];
+const DEN = [0, 0, 4, 16, 150, 3000, 1e5, 1.5e6, 2e7, 2e8, 2e9, 2e10];
 const UNITS = [
   [1, 'Coffee Intern', 'COFE', 1, 'Tech', 'human'], [1, 'Mail Carrier', 'PSTM', 1, 'Real estate', 'cap'], [1, 'Janitor', 'MOPP', 2, 'Energy', 'human'], [1, 'Bank Teller', 'TELR', 3, 'Finance', 'human'],
   [2, 'Accountant', 'ACCT', 5, 'Finance', 'glasses'], [2, 'Call Center Agent', 'CALL', 6, 'Tech', 'headset'], [2, 'Warehouse Worker', 'BOXX', 8, 'Energy', 'hardhat'], [2, 'Salesperson', 'SELL', 10, 'Leisure', 'human'],
@@ -49,7 +49,10 @@ const UNITS = [
   [11, 'The Megacorp', 'MEGA', 5e11, 'All', 'mega'],
   // seasonal workers: only in briefcases during their month, they come back every year
   [5, 'Christmas Elf Accountant', 'ELFA', 55e2, 'Leisure', 'elf', 12], [6, 'Vampire Banker', 'VAMP', 14e4, 'Finance', 'vampire', 10],
-  [5, 'Easter Bunny Broker', 'BUNY', 52e2, 'Finance', 'bunny', 4], [6, 'Surf Investor', 'SURF', 13e4, 'Leisure', 'surfer', 7]
+  [5, 'Easter Bunny Broker', 'BUNY', 52e2, 'Finance', 'bunny', 4], [6, 'Surf Investor', 'SURF', 13e4, 'Leisure', 'surfer', 7],
+  // fusions (season 99): never in a briefcase, only from the Fusion Lab. Always add new workers at the end, saves use the number
+  [4, 'Podcast Parrot', 'PODC', 450, 'Leisure', 'parrot', 99], [4, 'Pizza Drone', 'PZDR', 700, 'Tech', 'robot', 99], [5, 'Landlord Fox', 'RENT', 35e2, 'Real estate', 'fox', 99], [5, 'Hamster Banker', 'HBNK', 12e3, 'Finance', 'hamster', 99],
+  [6, 'Court Shark', 'LAWS', 9e4, 'Finance', 'shark', 99], [6, 'Oil Admiral', 'NAVY', 22e4, 'Energy', 'captain', 99], [7, 'Treasure Golem', 'TRSR', 7e6, 'Real estate', 'golem', 99], [7, 'Market Mech', 'MECH', 9e6, 'Tech', 'robot', 99], [8, 'Dragon Hamster', 'HMDR', 22e7, 'Energy', 'hamster', 99]
 ].map(([t, name, tk, inc, sec, look, season], id) => ({ id, t, name, tk, inc, sec, look, season: season || 0 }));
 const CORE = UNITS.filter(u => !u.season);
 const inSeason = u => !u.season || u.season === MONTH || (u.season === 7 && MONTH === 8);
@@ -57,7 +60,8 @@ const pool = t => UNITS.filter(u => u.t === t && inSeason(u));
 const MUT = [{ n: '', m: 1 }, { n: 'Gold', m: 2, p: .02 }, { n: 'Diamond', m: 5, p: .002 }, { n: 'Rainbow', m: 10, p: .0002 }];
 // chance per minute that a worker AT A DESK finds a green, golden, diamond clover. Deals never give clovers
 const CLCH = { 1: .0005, 2: .001, 3: .002, 4: .004, 5: .007, 6: .015, 7: .025, 8: .04, 9: .06, 10: .09, 11: .12 }; for (const t in CLCH) CLCH[t] = [CLCH[t], CLCH[t] / 10, CLCH[t] / 100];
-const CLV = [['g', 'Green clover', '#3FB523', 100, '×100'], ['o', 'Golden clover', '#E0A000', 1e3, '×1,000'], ['d', 'Diamond clover', '#22B0E0', 1e4, '×10,000']];
+// strong enough that even at luck ×1 a green one is always Epic or better, a golden one Legendary or better, a diamond one Mythic or better (see DEN)
+const CLV = [['g', 'Green clover', '#3FB523', 250, '×250'], ['o', 'Golden clover', '#E0A000', 5e3, '×5,000'], ['d', 'Diamond clover', '#22B0E0', 1e5, '×100,000']], CLMIN = ['Epic', 'Legendary', 'Mythic'];
 const CASES = [{ n: 'Leather', at: 0, b: 1, cap: 10, col: 0x7A4A2A, met: 0 }, { n: 'Aluminium', at: 1, b: 1.5, cap: 25, col: 0xC3CCD6, met: .8 }, { n: 'Gold', at: 3, b: 2, cap: 100, col: 0xFFC928, met: .9 }, { n: 'Diamond', at: 6, b: 3, cap: 300, col: 0x9BEAFF, met: .3 }, { n: 'Wall Street', at: 10, b: 5, cap: 1000, col: 0x1C1C24, met: .6 }];
 // the last level of every upgrade must cost less than the IPO (checked by a simulation): first everything to the max, then ring the bell
 const itemP = l => .04 + .008 * l; // chance of a bonus item per deal
@@ -111,11 +115,18 @@ const ACH = [
   ['coll', 'Complete', 'Find every worker in the index', s => idxFound() >= CORE.length, {}, 'Collector aura'],
   ['lucky', 'Lucky Duck', 'Find your first Diamond clover', s => s.stats.dfound >= 1, { co: 1 }, '1 Golden clover'],
   ['rainbow', 'Rainbow Kid', 'Get your first Rainbow worker', s => s.stats.rainbow >= 1, { rainbow: 1 }, '1 Rainbow Spray'],
+  ['tow20', 'Tower Climber', 'Beat floor 20 of the Rival Tower', s => s.tower.f >= 20, { potion: 2 }, '2 Luck Potions'],
+  ['tow100', 'King of the Tower', 'Beat all 100 floors of the Rival Tower', s => s.tower.f >= 100, { rainbow: 1 }, '1 Rainbow Spray'],
+  ['end30', 'Never Ending', 'Beat wave 30 in Endless', s => s.tower.e >= 30, { dust: 1 }, '1 Diamond Dust'],
+  ['fus1', 'Mad Scientist', 'Find your first fusion', s => fusFound() >= 1, { potion: 1 }, '1 Luck Potion'],
+  ['fusall', 'Professor', 'Find every fusion recipe', s => fusFound() >= FUS.length, { rainbow: 1 }, '1 Rainbow Spray'],
+  ['hr500', 'Head of HR', 'Recruiters make 500 deals', s => s.hr.n >= 500, { lucky: 3 }, '3 Lucky Deals'],
+  ['hold1', 'Tycoon', 'Found your first holding', s => s.hold.n >= 1, { co: 1 }, '1 Golden clover'],
   ['mil', 'Millionaire', 'Earn $1M in total', s => s.earned >= 1e6, { tax: 3 }, '3 Tax Refunds'],
   ['bil', 'Billionaire', 'Earn $1B in total', s => s.earned >= 1e9, { decor: 'cooler' }, 'Golden Water Cooler'],
   ['tril', 'Trillionaire', 'Earn $1T in total', s => s.earned >= 1e12, { cd: 1 }, '1 Diamond clover']];
 // Robux products from the game plan: id, name, effect, price, kind (pass = gamepass, once = one-time, dp = developer product)
-const SHOPP = [['mega', 'Mega-Deal ×10', 'Every deal brings 10 workers (replaces Multi-Deal)', 600, 'pass'], ['vip', 'VIP', 'Income ×1.5, VIP tag, VIP lounge on the plaza', 133, 'pass'], ['luck15', 'Luck ×1.5', 'Permanent ×1.5 luck (within the cap)', 133, 'pass'], ['cash2', '2× Cash', 'Permanent double income', 100, 'pass'], ['charm', '+1 Charm slot', 'A third slot for charms', 66, 'pass'], ['desks5', '+5 Desks', 'Every office starts with 10 desks instead of 5', 66, 'pass'], ['amerge', 'Auto Merge', 'Merges three of a kind for you (locked workers excluded)', 50, 'pass'], ['off2', 'Offline ×2', 'Offline income at 100% instead of 50%', 50, 'pass'], ['fast', 'Fast Deals', 'Wait between deals −30%', 33, 'pass'],
+const SHOPP = [['mega', 'Mega-Deal ×10', 'Every deal brings 10 workers (replaces Multi-Deal)', 600, 'pass'], ['vip', 'VIP', 'Income ×1.5, VIP tag, VIP lounge on the plaza', 133, 'pass'], ['luck15', 'Luck ×1.5', 'Permanent ×1.5 luck (within the cap)', 133, 'pass'], ['cash2', '2× Cash', 'Permanent double income', 100, 'pass'], ['charm', '+1 Charm slot', 'A third slot for charms', 66, 'pass'], ['desks5', '+5 Desks', 'Every office starts with 10 desks instead of 5', 66, 'pass'], ['amerge', 'Auto Merge', 'Merges three of a kind for you (locked workers excluded)', 50, 'pass'], ['off2', 'Offline ×2', 'Offline income at 100% instead of 50%', 50, 'pass'], ['fast', 'Fast Deals', 'Wait between deals −30%', 33, 'pass'], ['hr2', '+2 Recruiter tables', 'Two more recruiters in the HR department (from IPO 1)', 83, 'pass'], ['ipass', 'Invest Pass Premium', 'Second reward row of the Invest Pass, for this season (28 days)', 100, 'pass'],
   ['starter', 'Starter Pack', 'Lucky Cat charm (+10% income), 3 Luck Potions, 5 Coffee and the Founder title. Once, no timer', 33, 'once'], ['potion15', 'Luck Potion', '×2 luck for 15 min', 16, 'dp'], ['sl2', 'Server Luck ×2', '×2 luck for everyone on the server for 15 min', 33, 'dp'], ['sl5', 'Server Luck ×5', '×5 luck for everyone on the server for 30 min', 133, 'dp'], ['cashS', 'Cash Pack S', '30 min of your income', 16, 'dp'], ['cashM', 'Cash Pack M', '2 h of your income', 50, 'dp'], ['cashL', 'Cash Pack L', '8 h of your income', 133, 'dp']];
 // worker abilities (from Epic up, examples from the game plan)
 const ABIL = { 13: ['Free deal', '5% chance that a deal makes the next one ready right away'], 25: ['Big splash', '+10% income for every Leisure worker at a desk'], 28: ['Compound interest', '+10% offline income'], 30: ['Golden touch', '+1% Gold chance on every deal'], 35: ['Invisible hand', 'Your desks ignore bad market news'] };
@@ -137,9 +148,9 @@ const fresh = () => ({
   items: { lucky: 0, coffee: 0, tax: 0, energy: 0, potion: 0, insider: 0, umbrella: 0, paint: 0, dust: 0, star: 0, rainbow: 0 },
   cl: { g: 0, o: 0, d: 0 }, armed: null, luckyArmed: false, pity: 50, pityL: 1000,
   charms: { owned: {}, eq: [] }, decor: {}, ach: {}, title: '', aura: '', xtitles: [],
-  stats: { dfound: 0, rainbow: 0, merges: 0 },
+  stats: { dfound: 0, rainbow: 0, merges: 0, fusions: 0 }, hr: { s: [], t: 10, n: 0, log: [] }, hold: { n: 0, board: [] }, pass: { s: 0, xp: 0, got: [], pgot: [] }, hour: { d: '', t: 0, got: false }, to: { on: false, t: 600, offers: [], ev: null, w: 0, d: 0, l: 0 },
   boost: { coffee: 0, energy: 0, potion: 0, umbrella: 0, star: 0, crash: 0, rush: 0, sl2: 0, sl5: 0, ny: 0 },
-  gp: {}, starter: false, newsHist: [], tower: { f: 0, w: 0, seen: false }, coach: { t: 600, left: 0, n: 0, stock: [], own: {}, hold: '', holdP: 0 },
+  gp: {}, starter: false, newsHist: [], tower: { f: 0, w: 0, seen: false, auto: false, e: 0 }, coach: { t: 600, left: 0, n: 0, stock: [], own: {}, hold: '', holdP: 0 },
   tut: 0, tutEpic: false, taught: {}, autoOn: true, autoSell: {},
   daily: { day: 0, last: '' }, q: { date: '', list: [], prog: {}, got: [], bonus: false, earn0: 0 },
   set: { mus: .4, sfx: .8, anim: 5, animv: 2, skip: false, autoPlace: true, zones: false, time: 'auto', preview: 0, gfx: 'high', gfxTop: 'high' },
@@ -155,13 +166,17 @@ function tidy(d) {
     const o = {}; Object.keys(v).slice(0, 4000).forEach(k => { if (/^[\w|:. -]{1,60}$/.test(k) && k !== '__proto__') o[k] = walk(v[k], n + 1) }); return o };
   const o = walk(d, 0), kind = v => Array.isArray(v) ? 'list' : v === null ? 'null' : typeof v;
   Object.keys(f).forEach(k => { if (k in o && f[k] !== null && kind(o[k]) !== kind(f[k])) delete o[k] });
-  ['up', 'sup', 'items', 'cl', 'boost', 'daily', 'q', 'set', 'stats', 'charms', 'gp', 'tower', 'coach'].forEach(k => { if (o[k]) Object.keys(f[k]).forEach(j => { if (j in o[k] && kind(o[k][j]) !== kind(f[k][j])) delete o[k][j] }) });
+  ['up', 'sup', 'items', 'cl', 'boost', 'daily', 'q', 'set', 'stats', 'charms', 'gp', 'tower', 'coach', 'hr', 'hold', 'pass', 'to', 'hour'].forEach(k => { if (o[k]) Object.keys(f[k]).forEach(j => { if (j in o[k] && kind(o[k][j]) !== kind(f[k][j])) delete o[k][j] }) });
   const okKey = k => { const [a, b, c] = String(k).split('|'); return !!UNITS[+a] && !!MUT[+b] && +c >= 0 && +c <= 3 };
   if (o.inv) Object.keys(o.inv).forEach(k => { if (!okKey(k) || !(o.inv[k] > 0)) delete o.inv[k]; else o.inv[k] = Math.floor(o.inv[k]) });
   if (o.desks) o.desks = o.desks.filter(okKey); if (o.feed) o.feed = o.feed.filter(e => Array.isArray(e) && (TIERS[e[0]] || /^#[0-9a-f]{6}$/i.test(e[0])) && typeof e[1] === 'string');
   if (o.up) UPG.forEach(u => { if (u.id in o.up) o.up[u.id] = clamp(Math.floor(o.up[u.id]), 0, u.id === 'desks' ? 999 : u.max) }); if (o.sup) SUPG.forEach(u => { if (u.id in o.sup) o.sup[u.id] = clamp(Math.floor(o.sup[u.id]), 0, u.max) });
-  ['cash', 'earned', 'deals', 'ipo', 'shares', 'tut'].forEach(k => { if (k in o) o[k] = Math.max(0, o[k]) }); if (o.ipo) o.ipo = Math.floor(o.ipo); if (o.tower) ['f', 'w'].forEach(k => { if (k in o.tower) o.tower[k] = clamp(Math.floor(o.tower[k]), 0, 1e5) }); if (o.last > Date.now()) o.last = Date.now();
+  ['cash', 'earned', 'deals', 'ipo', 'shares', 'tut'].forEach(k => { if (k in o) o[k] = Math.max(0, o[k]) }); if (o.ipo) o.ipo = Math.floor(o.ipo); if (o.tower) [['f', MAXF], ['w', 1e7], ['e', 1e4]].forEach(([k, mx]) => { if (k in o.tower) o.tower[k] = clamp(Math.floor(o.tower[k]), 0, mx) }); if (o.last > Date.now()) o.last = Date.now();
   if (o.coach) { const c = o.coach; if ('t' in c) c.t = clamp(c.t, 0, 600); if ('left' in c) c.left = clamp(c.left, 0, 300); if (c.stock) c.stock = c.stock.filter(q => Array.isArray(q) && (coachBy(q[0]) || BUSG[q[0]]) && q[1] > 0); if (c.own) Object.keys(c.own).forEach(k => { if (!coachBy(k)) delete c.own[k] }); if (c.hold && (!coachBy(c.hold) || !(c.holdP > 0))) { c.hold = ''; c.holdP = 0 } }
+  if (o.hr) { const h = o.hr; if (h.s) h.s = h.s.filter(okKey).slice(0, 6); if (h.log) h.log = h.log.filter(l => Array.isArray(l) && l.length === 3 && typeof l[1] === 'string' && typeof l[2] === 'string').slice(0, 5); if ('t' in h) h.t = clamp(h.t, 0, 10); if ('n' in h) h.n = Math.max(0, h.n) }
+  if (o.hold) { if (o.hold.board) o.hold.board = o.hold.board.filter(okKey).slice(0, 5); if ('n' in o.hold) o.hold.n = clamp(Math.floor(o.hold.n), 0, 50) }
+  if (o.pass) { const lv = l => l.filter(x => x >= 1 && x <= 30); if (o.pass.got) o.pass.got = lv(o.pass.got); if (o.pass.pgot) o.pass.pgot = lv(o.pass.pgot); if ('xp' in o.pass) o.pass.xp = clamp(o.pass.xp, 0, 15000) }
+  if (o.to) { const t = o.to; if (t.offers) t.offers = t.offers.filter(q => q && typeof q === 'object' && UNITS[q.id] && MUT[q.m] && q.price > 0 && typeof q.who === 'string').slice(0, 3); if ('t' in t) t.t = clamp(t.t, 0, 600); const e = t.ev; if (e && !(typeof e === 'object' && okKey(e.k) && typeof e.who === 'string' && e.left > 0 && e.price > 0)) t.ev = null }
   if (o.pos && !(Array.isArray(o.pos) && o.pos.length === 3 && o.pos.every(v => typeof v === 'number' && Math.abs(v) < 500))) o.pos = null;
   return o;
 }
@@ -171,7 +186,7 @@ const readSave = k => { try { return tidy(JSON.parse(localStorage.getItem(k) || 
 function load(data) {
   const d = tidy(data) || readSave(KEY) || readSave(BAK); if (!d) return; hadSave = true;
   const f = fresh(); st = Object.assign(f, d);
-  ['up', 'sup', 'items', 'cl', 'boost', 'daily', 'q', 'set', 'stats', 'charms', 'gp', 'tower', 'coach'].forEach(k => st[k] = Object.assign(fresh()[k], d[k] || {}));
+  ['up', 'sup', 'items', 'cl', 'boost', 'daily', 'q', 'set', 'stats', 'charms', 'gp', 'tower', 'coach', 'hr', 'hold', 'pass', 'to', 'hour'].forEach(k => st[k] = Object.assign(fresh()[k], d[k] || {}));
   st.up.desks = Math.min(st.up.desks, UPG.find(u => u.id === 'desks').max); // only now: the room for desks depends on the loaded IPO
   if (d.mapv !== 2) { st.mapv = 2; st.pos = null } // the map changed: start at your office
   if (!d.tv) { st.tv = 2; st.tut = d.tut >= 6 ? TDONE : Math.min(d.tut || 0, 2) } // saves from the first prototype
@@ -234,15 +249,15 @@ let news = null, newsT = 120, nextNews = null, marketT = 0, market = [], crash =
 function berlin() { try { const p = {}; new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Berlin', weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(new Date()).forEach(x => p[x.type] = x.value); return { wd: p.weekday, h: +p.hour % 24, m: +p.minute } } catch (e) { const d = new Date(); return { wd: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getUTCDay()], h: (d.getUTCHours() + 1) % 24, m: d.getUTCMinutes() } } }
 function rushOn() { if (st.boost.rush > 0) return true; const b = berlin(); return b.wd === 'Sat' && b.h === 19 && b.m < 30 }
 function rushSoon() { const b = berlin(); return b.wd === 'Fri' || (b.wd === 'Sat' && b.h < 19) }
-function luckRaw() { const c = CASES[caseIdx()]; return c.b * (1 + .05 * st.up.luck) * (1 + charm('luck')) * (1 + .05 * idxTiers()) * (st.boost.potion > 0 ? 2 : 1) * (st.gp.luck15 ? 1.5 : 1) }
-function luckCap() { return CASES[caseIdx()].cap }
+function luckRaw() { const c = CASES[caseIdx()]; return c.b * (1 + .05 * st.up.luck) * (1 + charm('luck')) * (1 + .05 * idxTiers()) * (st.boost.potion > 0 ? 2 : 1) * (st.gp.luck15 ? 1.5 : 1) * holdLuck() }
+function luckCap() { return CASES[caseIdx()].cap * holdLuck() }
 function luckNow() { return Math.min(luckRaw(), luckCap()) }
 const serverLuck = () => Math.max(st.boost.star > 0 ? 2 : 1, st.boost.sl2 > 0 ? 2 : 1, st.boost.sl5 > 0 ? 5 : 1);
 function evMult() { let m = 1; if (news && news.k === 'luck') m *= news.m; m *= serverLuck(); if (rushOn()) m *= 10; if (st.boost.ny > 0) m *= 5; return m }
 function secMult(sec) { if (!news || news.k === 'luck' || news.k === 'gold') return 1; if (news.m < 1 && (st.boost.umbrella > 0 || onDeskId(35))) return 1; if (news.k === '*' || sec === 'All' || news.k === sec) return news.m; return 1 }
 const STAR = 4; // every star: ×4 income
 function eff(k, withNews) { const { u, m, s } = parseK(k); return u.inc * MUT[m].m * Math.pow(STAR, s) * (withNews ? secMult(u.sec) : 1) }
-function mult() { return (1 + .1 * st.sup.inc) * (1 + charm('inc')) * (1 + decorInc()) * (1 + coachInc()) * (st.gp.vip ? 1.5 : 1) * (st.gp.cash2 ? 2 : 1) }
+function mult() { return (1 + .1 * st.sup.inc) * (1 + charm('inc')) * (1 + decorInc()) * (1 + coachInc()) * holdInc() * (st.gp.vip ? 1.5 : 1) * (st.gp.cash2 ? 2 : 1) }
 function deskSum(withNews) { const sb = setBonus(), wh = deskKeys().filter(k => +k.split('|')[0] === 25).length * .1; let s = 0; deskKeys().forEach(k => { const u = parseK(k).u; s += eff(k, withNews) * (1 + (sb[u.sec] || 0) + (u.sec === 'Leisure' ? wh : 0)) }); return s * (bullBear() ? 1.5 : 1) }
 function income() { return deskSum(true) * mult() * (st.boost.coffee > 0 ? 2 : 1) * (st.boost.crash > 0 ? .75 : 1) }
 function baseIncome() { return deskSum(false) * mult() }
@@ -266,13 +281,17 @@ function addUnit(u, m) {
   if (m === 3) st.stats.rainbow++;
   if (!isNew && st.autoSell[u.t] && m === 0) { const g = u.inc * 60 * mult(); st.cash += g; return { isNew, sold: g, k: keyOf(u.id, m, 0) } }
   let k = keyOf(u.id, m, 0); st.inv[k] = (st.inv[k] || 0) + 1;
-  const tot = totalUnits(); if (tot >= 400 && !inv80) { inv80 = true; toast('Inventory 80% full: merge or sell workers, or turn on auto-sell in Settings', 'gold') } if (tot > 500) sellWeakest();
+  const tot = totalUnits(); if (tot >= 400 && !inv80) { inv80 = true; toast('Inventory 80% full: merge or sell workers, or turn on auto-sell in Settings', 'gold') } if (tot > 500) trimInv();
   if (st.set.autoPlace) placeNew(k); else if (st.desks.length < deskN()) st.desks.push(k);
   if (st.gp.amerge) k = autoMerge(k) || k;
   return { isNew, k };
 }
-function autoMerge(k) { let cur = k, out = null; while (cur && (st.inv[cur] || 0) >= 3 && !st.locks[cur] && parseK(cur).s < 3) { out = merge(cur, true); cur = out } return out }
-function sellWeakest() { let w = null; Object.keys(st.inv).forEach(k => { const { u } = parseK(k); if (st.locks[k] || u.t > 1) return; if (onDesk(k) >= st.inv[k]) return; if (!w || eff(k) < eff(w)) w = k }); if (w) { removeUnit(w, 1); toast('Inventory full: sold one ' + parseK(w).u.name) } }
+function autoMerge(k) { let cur = k, out = null; while (cur && parseK(cur).s < 3 && !st.locks[cur]) { let nk = null; while ((st.inv[cur] || 0) >= 3) { const x = merge(cur, true); if (!x) break; nk = x } if (!nk) break; cur = out = nk } return out }
+// more than 500 workers: the weakest spare ones are sold for the usual price. Never locked ones, never at a desk, never Mythic or better
+let trimAt = -999; function trimInv(quiet) {
+  let over = totalUnits() - 500, g = 0, n = 0; if (over <= 0) return; const L = Object.keys(st.inv).filter(k => !st.locks[k] && parseK(k).u.t < 6 && st.inv[k] > onDesk(k)).sort((a, b) => eff(a) - eff(b));
+  for (const k of L) { if (over <= 0) break; const c = Math.min(over, st.inv[k] - onDesk(k)); g += eff(k) * 60 * mult() * c; over -= c; n += c; removeUnit(k, c) } st.cash += g; if (n && !quiet && clock - trimAt > 120) { trimAt = clock; toast('Team full: the weakest spare workers are sold. Merge some!', 'gold') }
+}
 function removeUnit(k, n) { st.inv[k] -= n; if (st.inv[k] <= 0) { delete st.inv[k]; delete st.locks[k] } while (onDesk(k) > (st.inv[k] || 0)) { const i = st.desks.lastIndexOf(k); st.desks.splice(i, 1) } }
 function placeNew(k) { const n = deskN(); if (st.desks.length < n) { st.desks.push(k); return } let wi = -1, wv = Infinity; st.desks.forEach((d, i) => { const v = eff(d, false); if (v < wv) { wv = v; wi = i } }); if (eff(k, false) > wv && onDesk(k) < st.inv[k]) st.desks[wi] = k }
 function bestPlace(withNews) { const all = []; Object.keys(st.inv).forEach(k => { for (let i = 0; i < st.inv[k]; i++) all.push(k) }); all.sort((a, b) => eff(b, withNews) - eff(a, withNews)); st.desks = all.slice(0, deskN()); syncDesks() }
@@ -282,11 +301,6 @@ function merge(k, quiet) {
   st.stats.merges++; qProg('merge', 1); if (quiet === 2) return nk; SFX.merge(s); mergeFx(u, m, s + 1); flashK = [nk, '#FFC928']; syncDesks(); checkAch(); if (les === 'merge2') lesGo('lock'); return nk
 }
 // all merges with one tap, locked workers stay as they are
-const mergeCount = () => { const n = Object.assign({}, st.inv); let c = 0; for (let s = 0; s < 3; s++) Object.keys(n).forEach(k => { const p = parseK(k); if (p.s !== s || st.locks[k]) return; const q = Math.floor(n[k] / 3); if (!q) return; c += q; const nk = keyOf(p.u.id, p.m, s + 1); n[nk] = (n[nk] || 0) + q }); return c };
-function mergeAll() {
-  const before = income(); let n = 0, best = null; for (let s = 0; s < 3; s++) Object.keys(st.inv).forEach(k => { if (parseK(k).s !== s) return; while ((st.inv[k] || 0) >= 3) { const nk = merge(k, 2); if (!nk) break; n++; if (!best || eff(nk) > eff(best)) best = nk } });
-  if (!n) return; bestPlace(false); flashK = [best, '#FFC928']; mergeNote = `Merged ${n} time${n === 1 ? '' : 's'}: +$${fmt(Math.max(0, income() - before))}/s. Best: ${parseK(best).u.name} ${'★'.repeat(parseK(best).s)}`; SFX.fan(); syncDesks(); checkAch(); if (les === 'merge2') lesGo('lock')
-}
 let mergeNote = '';
 function sell(k) { if (st.locks[k] || !st.inv[k]) return; const g = eff(k) * 60 * mult(); removeUnit(k, 1); st.cash += g; SFX.coin(); toast('Sold for $' + fmt(g)); syncDesks() }
 function mutate(k, item, to) { const { u, m, s } = parseK(k); if (m >= to || !st.items[item] || !st.inv[k]) return; st.items[item]--; const wasDesk = onDesk(k) >= st.inv[k]; removeUnit(k, 1); const nk = keyOf(u.id, to, s); st.inv[nk] = (st.inv[nk] || 0) + 1; if (to === 3) st.stats.rainbow++; placeNew(nk); if (wasDesk) bestPlace(false); SFX.fan(); syncDesks(); mutateFx(nk, to); checkAch() }
@@ -360,7 +374,7 @@ function doIPO() {
   Object.keys(st.up).forEach(k => st.up[k] = 0); Object.keys(st.items).forEach(k => st.items[k] = 0); st.luckyArmed = false;
   st.boost = { coffee: 0, energy: 0, potion: 0, umbrella: 0, star: 0, crash: 0, rush: 0, sl2: 0, sl5: 0, ny: 0 };
   if (st.charms.eq.length > charmSlots()) st.charms.eq.length = charmSlots(); st.coach.hold = ''; st.coach.holdP = 0;
-  bestPlace(false); closePanel(); checkAch(); drawAll(); save();
+  bestPlace(false); passXP(300); closePanel(); checkAch(); drawAll(); save();
   const cs = CASES[caseIdx()], nl = SIGNS[Math.min(st.ipo, 10)], fl = floorsFor(st.ipo);
   ipoDoneHtml = `<p class="big">IPO ${st.ipo} done!</p>
   <div class="row"><div class="grow"><h3>Office</h3><small>${before.sign} → <b>${nl}</b> · ${before.fl} → ${fl} floor${fl === 1 ? '' : 's'}, new interior</small></div></div>
@@ -386,7 +400,7 @@ function restock() {
   market = []; let tot = 0; MARKET.forEach(p => tot += p[1]); for (let i = 0; i < 6; i++) { let r = Math.random() * tot, p = MARKET[0]; for (const x of MARKET) { r -= x[1]; if (r <= 0) { p = x; break } } market.push({ id: p[0], sec: p[2], sold: false }) } marketT = 300
 }
 const MARKET = [['coffee', 20, 120], ['potion', 18, 600], ['energy', 15, 300], ['tax', 15, 500], ['umbrella', 10, 600], ['paint', 8, 1800], ['dust', 5, 7200], ['c:cat', 3, 3600], ['c:watch', 2, 3600], ['d:aquarium', 1.5, 3600], ['c:coin', 1, 14400], ['d:cooler', 1, 7200], ['d:bull', .4, 28800], ['cg', .1, 3600]];
-function marketName(id) { if (id === 'cg') return ['Green clover', '×100 luck for one deal']; if (id.startsWith('c:')) { const c = CHARMS[id.slice(2)]; return [c[0] + ' (charm)', c[1]] } if (id.startsWith('d:')) { const d = DECOR[id.slice(2)]; return [d[0] + ' (decor)', d[1]] } return ITEMS[id] }
+function marketName(id) { if (id === 'cg') return ['Green clover', CLV[0][4] + ' luck for one deal, always ' + CLMIN[0] + ' or better']; if (id.startsWith('c:')) { const c = CHARMS[id.slice(2)]; return [c[0] + ' (charm)', c[1]] } if (id.startsWith('d:')) { const d = DECOR[id.slice(2)]; return [d[0] + ' (decor)', d[1]] } return ITEMS[id] }
 function cloverTick() {
   const n = Math.min(st.desks.length, deskN()), cm = 1 + .05 * st.sup.clover;
   for (let i = 0; i < n; i++) {
@@ -428,6 +442,10 @@ function questsToday() {
   const ids = QPOOL.map((q, i) => i); const list = []; while (list.length < 3) { seed = (seed * 7919 + 13) % 9973; const i = ids.splice(seed % ids.length, 1)[0]; list.push(i) }
   st.q = { date: today(), list, prog: {}, got: [false, false, false], bonus: false, earn0: baseIncome() * 1800 }
 }
+// one hour in the game on one day (does not have to be in one go) = a free Diamond clover, once a day
+const HOUR = 3600; function hourTick(dt) { const h = st.hour; if (h.d !== today()) st.hour = { d: today(), t: 0, got: false }; const a = st.hour.t; st.hour.t = Math.min(HOUR, a + dt); if (a < HOUR && st.hour.t >= HOUR) { toast('One hour in the game! Free Diamond clover in Quests', 'aqua'); SFX.fan() } }
+const hourReady = () => st.hour.d === today() && st.hour.t >= HOUR && !st.hour.got;
+function hourTake() { if (!hourReady()) return; st.hour.got = true; st.cl.d++; SFX.clover(); drawAll(); save() }
 function qProg(kind, n) { const q = st.q; q.list.forEach(i => { if (QPOOL[i][0] === kind) q.prog[kind] = (q.prog[kind] || 0) + n }) }
 function qVal(i) { const q = QPOOL[i]; if (q[0] === 'earn') return st.q.prog.earn || 0; return Math.min(q[2], st.q.prog[q[0]] || 0) }
 
@@ -829,6 +847,7 @@ const WLOOK = {
   'Stockbroker': { fit: 'suit', hair: 'side', hairc: 5, tie: '#E8432F', pants: '#38415A' }, 'Lawyer Fox': { fit: 'suit', tie: '#1B1B22' }, 'Real Estate Agent': { fit: 'suit', hair: 'long', hairc: 4, girl: 1, tie: '#FF4F8B' }, 'Startup Founder': { fit: 'hoodie', hair: 'short', hairc: 2, pants: '#4A5C7A', shoes: '#FFFFFF' },
   'Banker Cat': { fit: 'suit', tie: '#1C8A14' }, 'Hedge Fund Shark': { fit: 'suit', tie: '#E8432F', pants: '#38415A' }, 'Penguin Auditor': { fit: 'suit', tie: '#0EA5E0' }, 'Yacht Captain': { fit: 'suit', hair: 'short', hairc: 7, tie: '#1F3A5F', pants: '#FFFFFF', shoes: '#FFFFFF' },
   'Oil Baron': { fit: 'suit', hair: 'short', hairc: 7, tie: '#FFC928', pants: '#3B4150' }, 'Gold Rush Grandpa': { fit: 'overall', hair: 'curly', hairc: 7, pants: '#5B4630', shirt: '#C0392B' }, 'The Insider': { fit: 'suit', hair: 'side', hairc: 5, tie: '#1B1B22', pants: '#2E323E' },
+  'Podcast Parrot': { fit: 'hoodie', shirt: '#7A35C9' }, 'Pizza Drone': { fit: 'suit', shirt: '#D9412E', tie: '#FFD24A' }, 'Landlord Fox': { fit: 'suit', shirt: '#7A4A24', tie: '#FFB000' }, 'Hamster Banker': { fit: 'suit', shirt: '#1F3A5F', tie: '#FFC928' }, 'Court Shark': { fit: 'suit', shirt: '#23262E', tie: '#FFFFFF' }, 'Oil Admiral': { fit: 'suit', hair: 'short', hairc: 7, shirt: '#14161D', tie: '#FFC928' }, 'Treasure Golem': { fit: 'overall', pants: '#5B4630', shirt: '#D9A400' }, 'Market Mech': { fit: 'suit', shirt: '#D9A400', tie: '#E8432F' }, 'Dragon Hamster': { fit: 'suit', shirt: '#7A0F22', tie: '#FFC928' },
   'Christmas Elf Accountant': { fit: 'polo', hair: 'none' }, 'Vampire Banker': { fit: 'suit', hair: 'side', hairc: 5, tie: '#C0262E', pants: '#2E323E' }, 'Surf Investor': { fit: 'tee', hair: 'long', hairc: 4, pants: '#22A7C9' }, 'Mercury, God of Trade': { fit: 'tee', hair: 'curly', hairc: 4, pants: '#F4F6F8' }, 'King Midas': { fit: 'suit', hair: 'long', hairc: 7, tie: '#FFC928', pants: '#7A1030' }
 };
 const HSTY = ['short', 'side', 'spiky', 'curly', 'bob', 'long', 'pony', 'bun', 'buzz'], GIRLS = new Set(['bob', 'long', 'pony', 'bun']);
@@ -958,9 +977,11 @@ const GEAR = {
   'The Invisible Hand': k => { const hand = s => { k.b(.62, .66, .26, G('#DCE8F5', .8), 0, 0, 0, { r: .12 });[-.22, -.07, .08, .23].forEach((x, i) => k.b(.13, .52 - Math.abs(i - 1.5) * .07, .18, G('#DCE8F5', .85), x, .52, 0, { r: .06 })); k.b(.15, .42, .18, G('#DCE8F5', .85), s * .42, .08, .02, { z: -s * .75, r: .06 }).b(.72, .2, .34, M(GOLD_), 0, -.42, 0) }; const g = (x, s) => { k.F(); k.g.position.set(x, .55, -.15); k.g.rotation.set(0, 0, s * .2); k.g.scale.setScalar(1.25); hand(s) }; g(-1.75, 1); g(1.75, -1); k.R(1.1).grip(.4, M(GOLD_)).coin(.42, 0, .75, 0).t(.5, .04, G('#FFFFFF', 1.2), 0, .75, 0); k.cape('#E9F1FA', M(GOLD_), 1.5) },
   'Time-Traveling Investor': k => { k.armor(M(RGOLD), G('#7CE8FF')); k.R(1.22).grip(.5, '#5B3A1E', .075).t(.26, .06, M(RGOLD), 0, .4, 0).e([[-.08, 0], [.08, 0], [.08, .95], [.26, 1.05], [0, 1.85], [-.26, 1.05], [-.08, .95]], .1, M('#E6EEF8'), 0, .6, 0).e([[-.03, 0], [.03, 0], [.03, 1], [.11, 1.08], [0, 1.55], [-.11, 1.08], [-.03, 1]], .14, G('#7CE8FF', 1.3), 0, .62, 0); k.L(1.1, .1).c(.72, .72, .13, M(RGOLD), 0, .15, .2, { x: Math.PI / 2, n: 28 }).c(.6, .6, .16, '#FFF6E3', 0, .15, .2, { x: Math.PI / 2, n: 28 }); for (let i = 0; i < 12; i++) { const a = i * .5236; k.b(i % 3 ? .035 : .06, i % 3 ? .09 : .15, .2, INK, Math.sin(a) * .5, .15 + Math.cos(a) * .5, .2, { z: -a }) } k.b(.06, .4, .22, INK, .08, .29, .2, { z: -.5 }).b(.045, .5, .23, G('#7CE8FF'), -.12, .29, .2, { z: .45 }); k.pads(M(RGOLD), G('#7CE8FF'), 1.2).cape('#5B3A1E', M(RGOLD), 1.35).core(G('#7CE8FF', 1.4), M(RGOLD)); k.F(-.8);[0, 2.09, 4.19].forEach((a, q) => { const x = Math.cos(a) * 1.75, z = Math.sin(a) * 1.75, y = .1 + q * .3; k.t(.24, .07, M(q % 2 ? GOLD_ : RGOLD), x, y, z, { y: -a + 1.57 }); for (let i = 0; i < 6; i++) { const b = i * 1.047; k.b(.1, .1, .1, M(q % 2 ? GOLD_ : RGOLD), x + Math.cos(b) * .33 * Math.sin(a), y + Math.sin(b) * .33, z - Math.cos(b) * .33 * Math.cos(a)) } }) },
   'The Megacorp': k => { k.armor(M('#DDE4EC'), G('#FF2BD6')); k.R(1.3).grip(.62, INK, .08).b(.9, .15, .28, M('#DDE4EC'), 0, .4, 0).o(.12, G('#FFFFFF', 1.5), 0, .4, .14).e(bladePts(.27, 1.95), .1, G('#FF2BD6', 1.1), 0, .48, 0).e(bladePts(.15, 1.72), .15, G('#22D3FF', 1.3), 0, .5, 0).e(bladePts(.05, 1.5), .19, G('#FFFFFF', 1.5), 0, .52, 0); k.pads(M('#DDE4EC'), G('#FF2BD6'), 1.35).core(G('#22D3FF', 1.6)).cape('#12002B', G('#FF2BD6'), 1.5); k.wings(.6, s => [[1.7, 1.2, '#FF2BD6'], [1.5, .75, '#FFD24A'], [1.25, .3, '#22D3FF'], [.95, -.1, '#7EE33E']].forEach(([x, y, c], i) => { k.e([[s * .2, 0], [s * (x - .2), y], [s * x, y + .5], [s * (x + .16), y + .1], [s * .5, -.2]], .06, G(c, 1.15), 0, .1 - i * .06, -.04 * i) })); k.F(.55); for (let i = 0; i < 6; i++) { const a = i * 1.047, h = .5 + (i % 3) * .22; k.b(.24, h, .24, M('#51607A'), Math.cos(a) * 1.9, -.3 + h / 2, Math.sin(a) * 1.9, { y: -a }).b(.26, .06, .26, G(['#FF2BD6', '#22D3FF', '#FFD24A'][i % 3], 1.3), Math.cos(a) * 1.9, -.1, Math.sin(a) * 1.9, { y: -a }) } },
+  /* fusions carry the tool of one of their three until the Roblox version gives them their own */
   /* only for rivals in the tower */
   '@wind': k => { k.R(1.1).c(.06, .08, 2, '#FFFFFF', 0, .35, 0).c(.12, .12, .3, M(STEEL), 0, 1.4, .06, { x: Math.PI / 2 }).o(.12, G('#7EE33E'), 0, 1.4, .24);[0, 2.094, 4.189].forEach(a => k.e([[-.05, .08], [.09, .1], [.12, .4], [.02, 1.05], [-.05, .5]], .05, '#FFFFFF', 0, 1.4, .18, { z: a })); k.pads('#3E8E4E', '#FFFFFF').armor('#2F6B3C', G('#7EE33E'), 'al'); k.F(1.6);[0, 2.09, 4.19].forEach(a => k.b(.5, .04, .04, G('#D8FFE0'), Math.cos(a) * 1.5, .2, Math.sin(a) * 1.5, { y: -a + 1.57 })) },
   '@cards': k => { k.R(1.1).grip(.4, INK);[-.5, -.17, .17, .5].forEach((r, i) => k.b(.42, .74, .035, '#FFFDF5', -Math.sin(r) * .72, .3 + Math.cos(r) * .62, i * .04, { z: r }).b(.16, .16, .045, G(i % 2 ? '#1B1F2B' : '#FF2B3E', 1), -Math.sin(r) * .72, .3 + Math.cos(r) * .62, i * .04, { z: r + .785 })); k.L(.66, -.2).c(.66, .66, .12, '#5B1420', 0, .1, .18, { x: Math.PI / 2, n: 24 }).t(.64, .05, M(GOLD_), 0, .1, .2); for (let i = 0; i < 12; i++) { const a = i * .5236; k.b(.15, .2, .16, i % 2 ? '#C0262E' : INK, Math.sin(a) * .48, .1 + Math.cos(a) * .48, .18, { z: -a }) } k.c(.16, .16, .2, M(GOLD_), 0, .1, .18, { x: Math.PI / 2 }).o(.06, '#FFFFFF', .3, .28, .28); k.pads(INK, M(GOLD_), 1.1).cape('#7A0F22', M(GOLD_), 1.3); k.F(.6);[0, 1.57, 3.14, 4.71].forEach((a, i) => k.c(.18, .18, .07, i % 2 ? '#C0262E' : '#2E8BFF', Math.cos(a) * 1.6, .1 + (i % 2) * .4, Math.sin(a) * 1.6, { x: 1.2 }).t(.13, .025, '#FFFFFF', Math.cos(a) * 1.6, .1 + (i % 2) * .4, Math.sin(a) * 1.6, { x: 1.2 + 1.57 })) },
+  '@rocket': k => { k.R(1.15).grip(.4, INK).c(.24, .24, 1.15, '#F4F6F8', 0, .95, 0, { n: 18 }).n(.24, .5, '#E8432F', 0, 1.77, 0, { n: 18 }).c(.25, .25, .1, INK, 0, 1.2, 0, { n: 18 }).c(.1, .1, .06, G('#7CE8FF'), 0, 1.35, .22, { x: Math.PI / 2 }); [0, 2.09, 4.19].forEach(a => k.b(.05, .4, .3, '#E8432F', Math.cos(a) * .3, .5, Math.sin(a) * .3, { y: -a + 1.57 })); k.n(.2, .5, G('#FFB000', 1.3), 0, .2, 0, { x: Math.PI }); k.L(1, .05).c(.03, .03, .1, INK, 0, .02, 0).o(.24, '#C4552D', 0, .3, 0).t(.36, .02, G('#FFB37A'), 0, .3, 0, { x: 1.2 }); k.pads('#F4F6F8', G('#7CE8FF'), 1.1).armor('#E7ECF2', INK, 'a'); k.F(.7); [0, 2.09, 4.19].forEach(a => k.b(.34, .2, .03, G('#7CE8FF'), Math.cos(a) * 1.6, .6, Math.sin(a) * 1.6, { y: -a + 1.57 }).o(.09, '#DDE3EA', Math.cos(a + .6) * 1.6, .3, Math.sin(a + .6) * 1.6)) },
   '@tower': k => { k.R(1.15).c(.09, .09, 1, M(STEEL), 0, .1, 0).b(.62, .14, .62, '#8C96A3', 0, .66, 0).b(.5, 1.15, .5, '#3E5C86', 0, 1.3, 0).b(.34, .3, .34, '#5B7FB0', 0, 2, 0).c(.025, .04, .5, M(STEEL), 0, 2.35, 0).o(.06, G('#FF4A3C'), 0, 2.62, 0); for (let y = 0; y < 5; y++) [-.14, 0, .14].forEach(x => { k.b(.08, .11, .515, G((y + x * 10) % 2 > .5 ? '#FFE27A' : '#FFF3C0', 1.05), x, .9 + y * .2, 0, { r: .005 }).b(.515, .11, .08, G('#FFE27A', 1), 0, .9 + y * .2, x, { r: .005 }) }); k.pads('#7C8794', M('#E8872E'), 1.35).armor(M('#5B6675'), G('#FF9A3C')); k.F(.4);[0, 2.09, 4.19].forEach(a => k.b(.7, .06, .2, M('#E8872E'), Math.cos(a) * 1.7, .2, Math.sin(a) * 1.7, { y: -a }).b(.7, .06, .2, M('#E8872E'), Math.cos(a) * 1.7, .44, Math.sin(a) * 1.7, { y: -a }).b(.7, .24, .05, M('#E8872E'), Math.cos(a) * 1.7, .32, Math.sin(a) * 1.7, { y: -a })) }
 };
 const HOLDP = new Float32Array(3 + 15 * 4);
@@ -985,6 +1006,29 @@ function gearBones(bones, body, lo) {
   if (lo) { add(bones[UT], -.1, .02, -.42).rotation.set(0, 0, -.62); add(bones[UT], .2, .2, -.36).scale.setScalar(.001) } else { add(bones[RH], 0, -.14, .05); add(bones[LH], 0, -.14, .05) }
   add(body, 0, 1.5, 0); add(bones[UT], .2, .5, -.34); add(bones[UT], -.2, .5, -.34)
 }
+
+[['Podcast Parrot', 'Call Center Agent'], ['Pizza Drone', 'Pizza Tycoon'], ['Landlord Fox', 'Real Estate Agent'], ['Hamster Banker', 'Banker Cat'], ['Court Shark', 'Lawyer Fox'], ['Oil Admiral', 'Yacht Captain'], ['Treasure Golem', 'Gold Rush Grandpa'], ['Market Mech', 'Golden Bull'], ['Dragon Hamster', 'Golden Dragon']].forEach(([a, b]) => { GEAR[a] = GEAR[b] });
+
+/* the legends of the tower: parodies with made-up names, you know them by clothes and tool. No brands, no logos */
+const beard = (k, c, full) => { k.to(HD, 0, 0, 0).b(.3, .13, .12, c, 0, .03, .41, { r: .04 }).b(.34, .04, .05, c, 0, .285, .42, { r: .015 }); if (full) k.b(.8, .16, .5, c, 0, .06, .2, { r: .06 }); return k };
+Object.assign(GEAR, {
+  // ukulele and ice cream
+  '@ukulele': k => { const W = '#B5662C'; k.R(1.1).grip(.3, '#5B3414').c(.05, .05, .9, '#5B3414', 0, .5, 0).b(.17, .28, .08, '#3A2010', 0, 0, 0).c(.36, .36, .16, W, 0, 1.12, 0, { x: Math.PI / 2, n: 22 }).c(.29, .29, .16, W, 0, 1.58, 0, { x: Math.PI / 2, n: 22 }).c(.13, .13, .17, '#1B1008', 0, 1.3, .006, { x: Math.PI / 2 }).b(.24, .05, .19, '#3A2010', 0, 1.62, 0);[-.045, -.015, .015, .045].forEach(x => k.b(.01, 1.5, .012, '#FFF3D6', x, .88, .1)); k.L(1.1, .05).n(.17, .42, '#D9A25A', 0, .06, 0, { x: Math.PI }).o(.19, '#FFF1F4', 0, .36, 0).o(.16, '#FF9DBB', 0, .58, 0).o(.05, '#D32D3F', 0, .76, 0); k.to(HD, 0, .6, .44).b(.24, .05, .06, '#DADDE3', -.18, .03, 0, { z: .12 }).b(.24, .05, .06, '#DADDE3', .18, .03, 0, { z: -.12 }); k.F(.8);[0, 1, 2, 3].forEach(i => { const a = i * 1.571; k.coin(.17, Math.cos(a) * 1.35, .3 + (i % 2) * .4, Math.sin(a) * 1.35) }) },
+  // computer mouse on a cable as a flail, floppy disk as a shield
+  '@floppy': k => { k.R().grip(.6, '#D8D2C0').c(.025, .025, .6, INK, .1, .62, 0, { z: -.35 }).c(.025, .025, .5, INK, .33, 1.05, 0, { z: -.6 }).b(.5, .7, .34, '#EFE9DA', .52, 1.42, 0, { r: .15 }).b(.2, .28, .06, '#C9C2AE', .4, 1.56, .16, { r: .03 }).b(.2, .28, .06, '#C9C2AE', .64, 1.56, .16, { r: .03 }); k.L(1.1).b(.95, .95, .09, '#23408F', 0, .1, .2, { r: .03 }).b(.5, .3, .11, M(STEEL), 0, .4, .2, { r: .01 }).b(.1, .22, .12, INK, .12, .4, .2, { r: .01 }).b(.7, .4, .11, '#F7F4EA', 0, -.12, .2, { r: .01 });[0, 1, 2].forEach(i => k.b(.56, .025, .12, '#8FA0C8', 0, -.02 - i * .1, .2, { r: .005 })); k.body(0, 1.99, 0).b(.56, .1, .54, '#FFFFFF', 0, 0, 0, { r: .03 }); k.F().screen(.74, .52, '#4FA8FF', 1.18, .62, .3, -.5, 11).screen(.5, .36, '#4FA8FF', -1.24, .8, -.12, .4, 9) },
+  // surfboard, glasses for another world, gold chain
+  '@surf': k => { k.R(1.05).e([[-.12, -.5], [.12, -.5], [.27, .2], [.27, 1], [.16, 1.6], [0, 1.95], [-.16, 1.6], [-.27, 1], [-.27, .2]], .1, '#F6FAFF', 0, 0, 0).b(.07, 2.1, .125, '#2E8BFF', 0, .62, 0, { r: .01 }).b(.5, .16, .125, '#FF7A3D', 0, .95, 0, { r: .01 }); k.to(HD, 0, .7, .36).b(.86, .3, .24, '#F2F4F7', 0, 0, .06, { r: .09 }).b(.74, .2, .05, G('#6FD6FF', .8), 0, 0, .18, { r: .03 }).b(.96, .09, .7, '#3A3F4A', 0, 0, -.34, { r: .03 }); k.body(0, 1.8, .27).t(.2, .032, M(GOLD_), 0, 0, 0, { x: -.25, s: [1, 1.15, 1] }); k.F(.5);[0, 1, 2, 3, 4].forEach(i => { const a = i * 1.257; k.b(.26, .18, .04, G(['#4FA8FF', '#FFFFFF'][i % 2]), Math.cos(a) * 1.45, .4 + (i % 2) * .4, Math.sin(a) * 1.45, { y: -a + 1.57 }) }) },
+  // parcel hammer, padded vest, parcel drones
+  '@parcel': k => { const C = '#C98F4E', T1 = '#8A5A2B', box = (x, y, z, s) => { k.b(.42 * s, .34 * s, .42 * s, C, x, y, z).b(.44 * s, .05, .1 * s, T1, x, y + .13 * s, z) }; k.R(1.05).c(.06, .06, 1.7, INK, 0, .4, 0).b(.95, .62, .62, C, 0, 1.35, 0).b(.97, .1, .64, T1, 0, 1.35, 0).b(.12, .64, .64, T1, 0, 1.35, 0).b(.3, .2, .03, '#FFFFFF', .28, 1.5, .31); k.body(0, 1.6, 0);[-1, 1].forEach(x => [0, .23, .46].forEach(y => k.b(.44, .21, .66, '#22304A', x * .27, -.33 + y, 0, { r: .08 }))); k.b(.05, .7, .68, M(STEEL), 0, -.1, 0, { r: .01 }).b(.6, .12, .6, '#22304A', 0, .37, 0, { r: .05 }); k.F(.8);[0, 2.09, 4.19].forEach((a, i) => { const x = Math.cos(a) * 1.45, z = Math.sin(a) * 1.45, y = .5 + i * .22; box(x, y, z, .8); k.b(.62, .03, .06, INK, x, y + .24, z).c(.17, .17, .015, G('#BFE9FF', .8), x - .3, y + .28, z).c(.17, .17, .015, G('#BFE9FF', .8), x + .3, y + .28, z) }) },
+  // a glass slab that glows and an idea on a stick
+  '@idea': k => { k.R(1.05).c(.05, .05, 1.3, M('#DDE2E8'), 0, .3, 0).c(.14, .1, .24, M(STEEL), 0, 1.05, 0).o(.32, G('#FFF2B8', 1.2), 0, 1.42, 0).n(.05, .2, G('#FFFFFF'), 0, 1.4, 0);[0, 1, 2, 3, 4, 5].forEach(i => { const a = i * 1.047; k.b(.05, .2, .05, G('#FFE27A'), Math.sin(a) * .56, 1.42 + Math.cos(a) * .56, 0, { z: -a }) }); k.L(1.15).b(.6, 1.05, .08, M('#23262E'), 0, .16, .2, { r: .04 }).b(.52, .95, .09, G('#EAF6FF', .95), 0, .16, .203, { r: .03 });[0, 1, 2, 3, 4, 5, 6, 7, 8].forEach(i => k.b(.11, .11, .1, G(['#FF5C6E', '#FFB000', '#2EBD4F', '#2E8BFF', '#A24CFF', '#22D3FF', '#FF8CB8', '#8A98A6', '#E8872E'][i]), -.15 + (i % 3) * .15, .45 - Math.floor(i / 3) * .19, .205, { r: .02 })); k.body(0, 2, 0).b(.56, .17, .56, '#191B22', 0, 0, 0, { r: .05 }); beard(k, '#A9ACB5') },
+  // graphics card as a sword, leather jacket
+  '@chip': k => { k.R(1.05).grip(.4, INK).b(.56, 1.6, .16, '#22262E', 0, 1.1, 0).b(.6, .06, .2, G('#7EE33E'), 0, .3, 0).b(.05, 1.6, .19, G('#7EE33E', 1.1), .29, 1.1, 0).b(.12, 1.1, .05, M(GOLD_), -.33, 1.15, 0);[.62, 1.1, 1.58].forEach(y => { k.t(.2, .03, M(STEEL), 0, y, .09).c(.05, .05, .05, G('#7EE33E'), 0, y, .1, { x: Math.PI / 2 });[0, 1, 2].forEach(i => k.b(.32, .045, .02, '#59616E', 0, y, .09, { z: i * 1.047 })) }); const L = '#101217', J = M('#2A2D36'); k.on(UT).b(.42, .86, .64, J, -.3, 1.55, 0, { r: .1 }).b(.42, .86, .64, J, .3, 1.55, 0, { r: .1 }).e([[0, 0], [.2, .34], [.05, .4], [-.06, .1]], .06, L, .1, 1.62, .33).e([[0, 0], [-.2, .34], [-.05, .4], [.06, .1]], .06, L, -.1, 1.62, .33).b(.03, .3, .03, M(STEEL), .3, 1.4, .33, { z: .4 }); k.pads(J, null, .95); k.L(1).b(.5, .5, .1, '#1E5B2E', 0, .1, .18).b(.3, .3, .13, M('#3A3F4A'), 0, .1, .18).b(.16, .16, .15, G('#7EE33E'), 0, .1, .18);[-.18, -.06, .06, .18].forEach(x => k.b(.04, .66, .06, M(GOLD_), x, .1, .18)); k.F(.6);[0, 2.09, 4.19].forEach(a => k.b(.22, .22, .05, '#1E5B2E', Math.cos(a) * 1.5, .6, Math.sin(a) * 1.5, { y: -a + 1.57 }).b(.1, .1, .07, G('#7EE33E'), Math.cos(a) * 1.5, .6, Math.sin(a) * 1.5, { y: -a + 1.57 })) },
+  // old New York: an oil tower as a hammer, a bag of money, monocle and a big moustache
+  '@derrick': k => { const S = M('#4A4F5A'); k.R(1.05).grip(.5, '#5B3414').b(.62, .1, .62, '#5B3414', 0, .32, 0);[[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([x, z]) => k.c(.032, .04, 1.55, S, x * .15, 1.1, z * .15, { x: -z * .13, z: x * .13 }));[.6, .95, 1.3, 1.65].forEach((y, i) => { const w = .5 - i * .1; k.b(w, .05, w, S, 0, y, 0) }); k.b(.26, .14, .26, '#8A5A2B', 0, 1.92, 0).o(.12, INK, 0, 2.12, 0).n(.09, .34, INK, 0, 2.3, 0).o(.07, INK, .18, 2.3, 0).o(.06, INK, -.17, 2.22, .06); k.L(1.1).o(.4, '#C9A66B', 0, -.05, .16, { s: [1, 1.05, .85] }).c(.13, .2, .2, '#C9A66B', 0, .38, .16).t(.14, .035, '#7A4A24', 0, .31, .16, { x: Math.PI / 2 }).c(.17, .17, .05, M(GOLD_), 0, -.05, .5, { x: Math.PI / 2 }); k.to(HD, 0, 0, 0).t(.14, .025, M(GOLD_), .18, .47, .45).c(.012, .012, .4, M(GOLD_), .33, .27, .44).b(.24, .09, .1, '#E6E8EC', -.11, .255, .44, { z: .22, r: .04 }).b(.24, .09, .1, '#E6E8EC', .11, .255, .44, { z: -.22, r: .04 }); k.pads('#23262E', M(GOLD_), .95); k.F(.7);[0, 2.09, 4.19].forEach((a, i) => { const x = Math.cos(a) * 1.5, z = Math.sin(a) * 1.5; k.c(.17, .17, .42, '#2B3142', x, .5 + i * .15, z).t(.17, .02, M(GOLD_), x, .6 + i * .15, z, { x: Math.PI / 2 }).t(.17, .02, M(GOLD_), x, .4 + i * .15, z, { x: Math.PI / 2 }) }) },
+  // hot air balloon and a little plane
+  '@balloon': k => { k.R(1.05).c(.045, .045, 1, '#8A5A2B', 0, .3, 0).b(.32, .24, .32, '#8A5A2B', 0, .86, 0);[[-.14, -.14], [.14, -.14], [-.14, .14], [.14, .14]].forEach(([x, z]) => k.c(.012, .012, .4, '#F3E3C0', x, 1.14, z)); k.n(.4, .5, '#E8432F', 0, 1.42, 0, { x: Math.PI, n: 18 }).o(.5, '#E8432F', 0, 1.85, 0, { s: [1, .95, 1] }).t(.49, .05, '#FFFFFF', 0, 1.85, 0, { x: Math.PI / 2 }).t(.4, .04, '#FFD24A', 0, 2.13, 0, { x: Math.PI / 2 }); beard(k, '#E8D6A6'); k.F(.9);[0, 3.14].forEach(a => { const x = Math.cos(a) * 1.5, z = Math.sin(a) * 1.5; k.b(.16, .16, .62, '#F6F8FB', x, .7, z, { r: .07 }).b(.8, .03, .18, '#E8432F', x, .7, z).b(.05, .2, .14, '#E8432F', x, .84, z - .24) }) }
+});
 
 /* ================= CHARACTER ANIMATION =================
    Clips (25-clips.js) are sampled and blended here: a base state (idle, walk to run blend, jump, land, sit, dance),
@@ -2424,7 +2468,7 @@ function ipoCinematic(o) {
   anim((tt, dt) => {
     if (!cine) return false; cine.t = tt;
     ev('ring', .5, () => { playAct(pAv, 'interact', { full: true, sp: 1.3 }); ringBell(); SFX.bell() }); ev('joy', 1.5, () => { playAct(pAv, 'cheer', { full: true }); pAv.mood = 'happy'; pAv.moodT = 2.5 });
-    ev('shares', 1.1, () => { showBanText('IPO ' + o.n + '! +' + o.n + ' share' + (o.n > 1 ? 's' : '') + ' for share upgrades'); const [sx, sy] = toScreen(new T.Vector3(BELL.x, 3.4, BELL.z)); for (let i = 0; i < Math.min(12, 2 + o.n * 2); i++) hudFly('share', 'IR', sx + rnd(-30, 30), sy + rnd(-20, 20), $('[data-open=upgrades]'), i * 70, .4) });
+    ev('shares', 1.1, () => { if (o.hold) { showBanText('Holding ' + o.hold + ' founded! Income ×3, luck +50%'); confetti(); return } showBanText('IPO ' + o.n + '! +' + o.n + ' share' + (o.n > 1 ? 's' : '') + ' for share upgrades'); const [sx, sy] = toScreen(new T.Vector3(BELL.x, 3.4, BELL.z)); for (let i = 0; i < Math.min(12, 2 + o.n * 2); i++) hudFly('share', 'IR', sx + rnd(-30, 30), sy + rnd(-20, 20), $('[data-open=upgrades]'), i * 70, .4) });
     ev('cut', 2.7, () => { teleport(myHome(), true); fadeFlash(); const [cx, cz] = toW(myPlot, 15, 9), [lx, lz] = toW(myPlot, 0, -20); shot(cx, 14 + floorsFor(st.ipo) * 1.2, cz, lx, 5 + floorsFor(st.ipo) * 1.8, lz, .3) });
     if (o.moved) {
       ev('truck', 3.0, () => { truck = buildTruck(); truck.position.set(-80, 0, PLOT_Z - 3.6); truck.rotation.y = Math.PI / 2; SFX.horn() });
@@ -2730,7 +2774,7 @@ function pullOpen() { // the case bursts open
 }
 function pullLit() { // light on: here is your new worker
   const { T: t, lv, av, r, u } = PU, m = r.best.m, TT = TIERS[t]; silhouette(av, false); PU.ph = 'hero'; PU.t = 0; PU.land = false; PU.y0 = av.g.position.y; PU.imp = 0; PU.boom = false; if (lv === 2) { $('#pword').classList.remove('slow'); PU.fl = RM ? .15 : .4; PU.kick = PU.wow ? 1 : .5; PU.ringT = 0; PU.stop = RM ? 0 : .09; SFX.fan(); if (t !== 11) app.classList.remove('glitch'); PB.fx.hit(new T.Vector3(0, 1.1, -.4), PWC[t], PU.wow ? 1.7 : 1.1, { smoke: 0 }); if (PU.wow) { const at = new T.Vector3(0, 1.1, -.6); PB.fx.ring(at, '#FFFFFF', 5.5, { d: .06, l: .6 }); PB.fx.ring(new T.Vector3(0, .05, 0), PWC[t], 7, { o: 2, l: .8 }); if (t === 9) ['#B7A6FF', '#FFB36B', '#FFFFFF'].forEach((c, i) => PB.fx.ring(at, c, 6 + i, { d: .06 * i, l: .8 })) } if (t === 8) PB.beams.visible = true; if (t === 11) { app.classList.add('glitch'); SFX.glitch() } } SFX.pling(t); pullConfetti(lv);
-  pullWord(TT.n, PWC[t], true); const odds = t >= 3 ? '1 in ' + fmt(DEN[t]) : '';
+  pullWord(TT.n, PWC[t], true); const odds = u.season === 99 ? 'Fusion' : t >= 3 ? '1 in ' + fmt(DEN[t]) : '';
   $('#pinfo').innerHTML = `<strong>${esc(u.name)}</strong><span class="ln"><b>+$${fmt(u.inc * MUT[m].m)}/s</b>${m ? `<i class="mu m${m}">${MUT[m].n} ×${MUT[m].m}</i>` : ''}${r.best.isNew ? '<i class="nw">NEW</i>' : ''}${r.best.sold ? '<i class="mu">Sold +$' + fmt(r.best.sold) + '</i>' : ''}${odds ? `<em>${odds}</em>` : ''}</span>`; $('#pull').classList.add('lit');
   if (t === 10) { app.classList.add('timestop'); PU.frz = .9 }
   // more workers from the same deal line up on both sides
@@ -2942,9 +2986,10 @@ function facesTick() {
 
 /* ================= RIVAL TOWER: rules =================
    A skyscraper full of rich rivals, one big investor per floor. Your 5 rarest investors play against them for their
-   capital. Win = one floor up, the loot gets better. Floor 20 is the last named rival, after that the tower never ends
-   and every rival is a little stronger. The fight itself is in 68-battle.js, no numbers are decided there. */
-const TOP = 20, TSEC = { Tech: '#22B8E8', Finance: '#2EBD4F', 'Real estate': '#E8872E', Leisure: '#FF5C93', Energy: '#F2B600', All: '#C54CFF' };
+   capital. Win = one floor up, the loot gets better. The tower has 100 floors: the 20 named rivals come back stronger as
+   II, III, IV and V. Endless mode opens after floor 20: one wave after the other until you lose or stop. AUTO plays by
+   itself (weaker than your own taps). The fight itself is in 68-battle.js, no numbers are decided there. */
+const TOP = 20, MAXF = 100, ENDF = 20, TSEC = { Tech: '#22B8E8', Finance: '#2EBD4F', 'Real estate': '#E8872E', Leisure: '#FF5C93', Energy: '#F2B600', All: '#C54CFF' };
 const BEATS = { Tech: 'Finance', Finance: 'Real estate', 'Real estate': 'Leisure', Leisure: 'Energy', Energy: 'Tech' }; // key is strong against value
 const SKILL = { Tech: 'Hacks: the next attack is weaker', Finance: 'Perfect hits hit harder', 'Real estate': 'Builds a shield', Leisure: 'Heals the team', Energy: 'Fills ALL IN faster', All: 'Strong against everyone' };
 // name, sector, look and clothes (same fields as WLOOK in 30-avatar.js), what they say when you walk in
@@ -2961,25 +3006,39 @@ const RIVALS = [
   ['The Big Bear', 'Finance', { look: 'bear', fit: 'suit', shirt: '#4A1520', tie: '#FFC928', pants: '#2B1015' }, 'The market is falling.'],
   ['Flip the Coin Guy', 'Tech', { look: 'shades', fit: 'tee', hair: 'short', hairc: 4, shirt: '#0EA5E0', pants: '#22252E' }, 'To the moon, bro!'],
   ['Windfall Wilma', 'Energy', { look: 'human', girl: 1, fit: 'vest', hair: 'pony', hairc: 6, shirt: '#3E8E4E', pants: '#46536E' }, 'You feel that breeze?'],
-  ['Casino Cat', 'Leisure', { look: 'cat', fit: 'suit', shirt: '#7A0F22', tie: '#FFC928', pants: '#23262E' }, 'The house always wins.'],
+  ['Fat Cat', 'Leisure', { look: 'cat', fit: 'suit', shirt: '#7A0F22', tie: '#FFC928', pants: '#23262E' }, 'I always land on my feet.'],
   ['Skyscraper Sid', 'Real estate', { look: 'golem', fit: 'suit', shirt: '#4E5866', tie: '#E8872E' }, 'I am the building.'],
   ['Robo Trader 9000', 'Tech', { look: 'robot', fit: 'suit', shirt: '#1B2740', tie: '#22D3FF', pants: '#1B2740' }, 'PROFIT. PROFIT. PROFIT.'],
   ['Baron Blackout', 'Energy', { look: 'vampire', fit: 'suit', hair: 'side', hairc: 5, shirt: '#20242C', tie: '#C0262E', pants: '#20242C' }, 'Lights out for you.'],
   ['Island Collector', 'Leisure', { look: 'whale', fit: 'suit', shirt: '#17608A', tie: '#FFD24A', pants: '#F4F6F8' }, 'I buy one per week.'],
   ['Count Compound', 'Finance', { look: 'wizard', fit: 'suit', hair: 'long', hairc: 7, shirt: '#3A1FC0', tie: '#FFFFFF' }, 'I grow every second.'],
   ['The Auditor', 'Energy', { look: 'penguin', fit: 'suit', shirt: '#0F1218', tie: '#FFFFFF', pants: '#0F1218' }, 'Show me your papers.'],
-  ['The Chairman', 'Finance', { look: 'crown', fit: 'suit', hair: 'long', hairc: 7, shirt: '#D9A400', tie: '#7A1030', pants: '#7A1030' }, 'So you made it to the top.']
+  ['The Chairman', 'Finance', { look: 'crown', fit: 'suit', hair: 'long', hairc: 7, shirt: '#D9A400', tie: '#7A1030', pants: '#7A1030' }, 'So you made it to the top.'],
+  // the legends on their own floors: friendly parodies of famous business people with made-up names, no real photos, no real
+  // brands. No politicians: Roblox does not allow them
+  ['Warren Buffay', 'Finance', { look: 'glasses', fit: 'suit', hair: 'short', hairc: 7, skin: '#F5CBA7', shirt: '#2A3550', tie: '#C0262E', pants: '#2A3550' }, 'First lunch, then your money.'],
+  ['Bill Gaits', 'Tech', { look: 'glasses', fit: 'plain', hair: 'side', hairc: 3, skin: '#F5CBA7', shirt: '#2F6FB5', pants: '#5A5F6B' }, 'Did you try to restart?'],
+  ['Mark Zuckerbot', 'Leisure', { look: 'human', fit: 'tee', hair: 'short', hairc: 2, skin: '#FFE3C4', shirt: '#8A919C', pants: '#2E3A52', shoes: '#FFFFFF' }, 'I am a normal human. Hello.'],
+  ['Jeff Bezoz', 'Real estate', { look: 'human', fit: 'plain', hair: 'none', skin: '#F5CBA7', shirt: '#F4F6F8', pants: '#3A4152' }, 'Your defeat arrives tomorrow.'],
+  ['Elom Nusk', 'Energy', { look: 'human', fit: 'suit', hair: 'side', hairc: 1, skin: '#FFDBAC', shirt: '#14161D', tie: '#14161D', pants: '#14161D' }, 'Buy the tower? I bought Mars.'],
+  ['Richard Bransom', 'Leisure', { look: 'human', fit: 'plain', hair: 'long', hairc: 4, skin: '#F5CBA7', shirt: '#F4F6F8', pants: '#3E5C86' }, 'Fun first. Then I win.'],
+  ['Steve Jabs', 'Tech', { look: 'glasses', fit: 'plain', hair: 'buzz', hairc: 7, skin: '#F5CBA7', shirt: '#191B22', pants: '#4A6A94', shoes: '#DDE2E8' }, 'One more thing: you lose.'],
+  ['Rocky Feller', 'Energy', { look: 'tophat', fit: 'suit', hair: 'short', hairc: 7, skin: '#F5CBA7', shirt: '#23262E', tie: '#7A5A1E', pants: '#3A3F4A' }, 'I built half of New York.'],
+  ['Jensen Huge', 'Tech', { look: 'glasses', fit: 'plain', hair: 'side', hairc: 7, skin: '#F2C08B', shirt: '#101217', pants: '#14161D' }, 'The more you fight, the more I earn.']
 ];
-const RGEAR = ['Bank Teller', 'Real Estate Agent', 'Call Center Agent', 'Yacht Captain', 'Hedge Fund Shark', 'Oil Baron', 'Spreadsheet Nerd', 'Surf Investor', 'Warehouse Worker', 'Bear Boss', 'Hamster Trader', '@wind', '@cards', '@tower', 'Tech Billionaire Bot', 'Vampire Banker', 'The Whale', 'Compound Interest Wizard', 'Black Hole Bank', 'King Midas']; // what they fight with (31-gear.js)
+const LEGEND = { 30: 25, 40: 26, 50: 27, 60: 20, 70: 21, 75: 28, 80: 22, 90: 23, 100: 24 };
+const RGEAR = ['Bank Teller', 'Real Estate Agent', 'Call Center Agent', 'Yacht Captain', 'Hedge Fund Shark', 'Oil Baron', 'Spreadsheet Nerd', 'Surf Investor', 'Warehouse Worker', 'Bear Boss', 'Hamster Trader', '@wind', '@cards', '@tower', 'Tech Billionaire Bot', 'Vampire Banker', 'The Whale', 'Compound Interest Wizard', 'Black Hole Bank', 'King Midas', '@ukulele', '@floppy', '@surf', '@parcel', '@rocket', '@balloon', '@idea', '@derrick', '@chip']; // what they fight with (31-gear.js)
 const bigFloor = f => f % 5 === 0;
-function rivalAt(f) { const i = (f - 1) % TOP, r = RIVALS[i], n = Math.floor((f - 1) / TOP); return { f, i, name: r[0] + (n ? ' ' + ['II', 'III', 'IV', 'V'][Math.min(n, 4) - 1] : ''), sec: r[1], look: r[2], say: n ? 'Not you again!' : r[3], big: bigFloor(f), pw: rivalPower(f) } }
-// up to floor 20 every rival is 30 % stronger than the one below, in the endless part 6 %
-function rivalPower(f) { return 40 * Math.pow(1.3, Math.min(f, TOP) - 1) * Math.pow(1.06, Math.max(0, f - TOP)) * (bigFloor(f) ? 1.12 : 1) }
+function rivalAt(f, end) { const lg = end ? (f % 25 ? 0 : TOP + (f / 25 - 1) % (RIVALS.length - TOP)) : LEGEND[f] || 0, i = lg || (end ? (f * 7 + 5) % TOP : (f - 1) % TOP), r = RIVALS[i], n = end || lg ? 0 : Math.floor((f - 1) / TOP); return { f, i, name: r[0] + (n ? ' ' + ['II', 'III', 'IV', 'V'][Math.min(n, 4) - 1] : ''), sec: r[1], look: r[2], say: n ? ['Not you again!', 'I got richer since then.', 'This time I am prepared.', 'Nobody gets past me now.'][Math.min(n, 4) - 1] : r[3], big: bigFloor(f), pw: end ? endPower(f) : rivalPower(f) } }
+// up to floor 20 every rival is 12 % stronger than the one below, then 6.8 %. Floor 100 needs a team of Cosmic and Eternal workers with stars
+function rivalPower(f) { return 40 * Math.pow(1.12, Math.min(f, TOP) - 1) * Math.pow(1.068, Math.max(0, f - TOP)) * (bigFloor(f) ? 1.12 : 1) }
+// endless: every wave 13 % stronger. A run starts at half of your record, so strong teams do not wait for a real rival
+const endPower = w => 30 * Math.pow(1.13, w - 1) * (bigFloor(w) ? 1.12 : 1), endStart = () => 1 + Math.floor(st.tower.e / 2), nextFloor = () => Math.min(MAXF, st.tower.f + 1);
 const TPOW = t => 10 * Math.pow(1.9, t - 1), MPOW = [1, 1.25, 1.6, 2.2];
 const power = k => { const { u, m, s } = parseK(k); return TPOW(u.t) * MPOW[m] * Math.pow(1.35, s) };
 // the 5 rarest investors, every one a different person
 function towerTeam() {
-  const best = {}; Object.keys(st.inv).forEach(k => { if (!(st.inv[k] > 0)) return; const id = parseK(k).u.id; if (!best[id] || power(k) > power(best[id])) best[id] = k });
+  const best = {}; Object.keys(st.inv).concat(st.hr.s, st.hold.board).forEach(k => { const id = parseK(k).u.id; if (!best[id] || power(k) > power(best[id])) best[id] = k });
   return Object.values(best).sort((a, b) => parseK(b).u.t - parseK(a).u.t || power(b) - power(a) || parseK(b).u.inc - parseK(a).u.inc).slice(0, 5)
 }
 const secMul = (a, b) => a === 'All' || BEATS[a] === b ? 1.5 : 1;
@@ -2988,28 +3047,36 @@ const teamPower = (keys, sec) => keys.reduce((s, k) => s + power(k) * (sec ? sec
 function chance(keys, r) { const q = teamPower(keys, r.sec) / r.pw; return q > 1.7 ? ['Easy', '#2EBD4F'] : q > 1.05 ? ['Good odds', '#62CB2B'] : q > .72 ? ['Hard, use your timing', '#F29A00'] : q > .5 ? ['Very hard', '#E8432F'] : ['Too strong for now', '#C0262E'] }
 /* loot: money grows with the floor (minutes of your income), items get rarer the higher you are. No clovers here: those only come from workers at desks */
 const TL_LOW = ['lucky', 'coffee', 'tax', 'energy'], TL_MID = ['potion', 'insider', 'umbrella', 'energy'], TL_HI = ['paint', 'star', 'potion'];
-function towerLoot(f) {
+function towerLoot(f) { // only for the first win on a floor
   const items = {}, add = (k, n) => { items[k] = (items[k] || 0) + n }, p = (a, q) => a[(f * 7 + q * 3) % a.length];
-  if (f === 5) add('paint', 1); else if (f === 10) { add('dust', 1); add('potion', 2) } else if (f === 15) { add('dust', 2); add('star', 1) } else if (f === TOP) add('rainbow', 1);
-  else if (f > TOP) { if (f % 25 === 0) add('rainbow', 1); else if (bigFloor(f)) { add('dust', 1); add('star', 1) } else { add(p(TL_HI, 0), 1); add(p(TL_MID, 1), 1) } }
-  else if (f < 5) add(p(TL_LOW, 0), 2); else if (f < 10) { add(p(TL_MID, 0), 1); add(p(TL_LOW, 1), 2) } else if (f < 15) add(p(TL_MID, 0), 3); else { add(p(TL_HI, 0), 1); add(p(TL_MID, 1), 2) }
-  return { items, min: 3 + Math.min(f, 40) * .5 }
+  if (f === MAXF) { add('rainbow', 2); add('star', 2) } else if (f === 50 || f === 75) { add('rainbow', 1); add('star', 1) } else if (f === 25) { add('dust', 2); add('star', 1) }
+  else if (f % 10 === 0) { add('dust', 1); add(f < 40 ? 'potion' : 'star', 1) } else if (bigFloor(f)) add('paint', 1); else add(p(f < 20 ? TL_LOW : f < 50 || f % 3 ? TL_MID : TL_HI, 0), 1);
+  return { items, min: 1.5 + f * .05 }
 }
-// farming: the last beaten rival can be fought again as often as you like. One item for sure, better ones by luck
-const RLOOT = [['paint', 10, .05], ['star', 12, .05], ['dust', 15, .02], ['rainbow', TOP, .004]];
-function reLoot(f) { const items = {}, l = f < 8 ? TL_LOW : Math.random() < .5 ? TL_LOW : TL_MID; items[l[Math.floor(Math.random() * l.length)]] = 1; RLOOT.forEach(([k, from, p]) => { if (f >= from && Math.random() < p) items[k] = (items[k] || 0) + 1 }); return { items, min: .4 + Math.min(f, 40) * .015 } }
+// farming (floors) and endless waves: money every win, items by luck. Only small items without tax refunds, so AUTO cannot print money
+const FARM = ['lucky', 'coffee', 'energy', 'lucky', 'coffee', 'umbrella', 'insider', 'potion'];
+const RLOOT = [['paint', 10, .015], ['star', 20, .012], ['dust', 30, .005], ['rainbow', 50, .001]]; // from which floor, chance per win
+function luckLoot(p, lv, k) { const items = {}; if (Math.random() < p) items[pick(FARM)] = 1; RLOOT.forEach(([id, from, q]) => { if (lv >= from && Math.random() < q * k) items[id] = (items[id] || 0) + 1 }); return items }
+const farmP = f => .25 + Math.min(f, 100) * .001, reLoot = f => ({ items: luckLoot(farmP(f), f, 1), min: .2 + Math.min(f, 100) * .003 });
+const endLoot = w => ({ items: bigFloor(w) ? luckLoot(1, w, 3) : luckLoot(.15, w, 1), min: .1 + Math.min(w, 100) * .004 }); // every 5th wave is a big rival with a sure item
 function giveLoot(l) { grant(l.items); const g = Math.max(100, baseIncome() * 60 * l.min); st.cash += g; st.earned += g; return g }
 const lootHTML = (l, cash) => `<span class="lt"><i class="coin">$</i>${cash ? '+$' + fmt(cash) : '$' + fmt(Math.max(100, baseIncome() * 60 * l.min))}</span>` + Object.keys(l.items).map(k => `<span class="lt" title="${ITEMS[k][0]}">${icon(k)}${l.items[k]}× ${ITEMS[k][0]}</span>`).join('');
 const secTag = (s, on) => `<b class="sec${on ? ' on' : ''}" style="--sc:${TSEC[s]}">${s}</b>`;
+const pct = p => (p * 100 < 1 ? (p * 100).toFixed(1) : Math.round(p * 1000) / 10) + '%';
+const rareTxt = (lv, k) => RLOOT.filter(x => lv >= x[1]).map(x => ITEMS[x[0]][0] + ' ' + pct(x[2] * k)).join(', ');
 function towerHTML() {
-  const f = st.tower.f + 1, r = rivalAt(f), team = towerTeam(), odds_ = chance(team, r), L = towerLoot(f), weak = Object.keys(BEATS).find(k => BEATS[k] === r.sec), P0 = teamPower(team, r.sec);
-  let h = `<div class="tw"><div class="twr" style="--sc:${TSEC[r.sec]}"><div class="pw">${rivalFace(r.i)}</div><div><small>${f > TOP ? 'Endless, floor ' + f : 'Floor ' + f + ' of ' + TOP}${r.big ? ', big rival' : ''}</small><h3>${esc(r.name)}</h3>${secTag(r.sec)}<small>Weak against ${weak}</small></div></div>
-  <div class="twv"><div class="vs"><span><small>Your 5</small><b>${fmt(P0 * 10)}</b></span><i>vs</i><span><small>Rival</small><b>${fmt(r.pw * 10)}</b></span></div><span class="odd" style="background:${odds_[1]}">${odds_[0]}</span><button class="btn lime" data-act="fight" ${team.length ? '' : 'disabled'}>Go to floor ${f}</button></div></div>
-  <div class="tw5">${team.map(k => { const { u, m, s } = parseK(k), str = secMul(u.sec, r.sec) > 1; return `<div class="${str ? 'str' : ''}" style="--rc:${TIERS[u.t].c}"><div class="pw">${faceHTML(u.id, m)}</div><b>${esc(u.name)}${s ? ' ' + '★'.repeat(s) : ''}</b>${secTag(u.sec, str)}${str ? '<em>STRONG</em>' : ''}</div>` }).join('')}</div>
-  <div class="row"><div class="grow"><h3>Loot for floor ${f}</h3><div class="lts">${lootHTML(L)}</div></div></div>`;
+  const end = tab.tw === 'end', open = st.tower.f >= ENDF, f = end ? endStart() : nextFloor(), top = !end && st.tower.f >= MAXF, r = rivalAt(f, end), team = towerTeam(), odds_ = chance(team, r), weak = Object.keys(BEATS).find(k => BEATS[k] === r.sec), P0 = teamPower(team, r.sec);
+  let h = tabsH('tw', [['fl', 'Floors'], ['end', 'Endless']]);
+  if (end && !open) return h + `<div class="row"><div class="grow"><h3>Endless opens after floor ${ENDF}</h3><small>One rival after the other until you lose or stop. You are at floor ${st.tower.f}.</small></div></div>`;
+  h += `<div class="tw"><div class="twr" style="--sc:${TSEC[r.sec]}"><div class="pw">${rivalFace(r.i)}</div><div><small>${end ? 'Endless, starts at wave ' + f : top ? 'You beat all ' + MAXF + ' floors!' : 'Floor ' + f + ' of ' + MAXF}${r.big ? ', big rival' : ''}</small><h3>${esc(r.name)}</h3>${secTag(r.sec)}<small>Weak against ${weak}</small></div></div>
+  <div class="twv"><div class="vs"><span><small>Your 5</small><b>${fmt(P0 * 10)}</b></span><i>vs</i><span><small>Rival</small><b>${fmt(r.pw * 10)}</b></span></div><span class="odd" style="background:${odds_[1]}">${odds_[0]}</span><button class="btn lime" data-act="${end ? 'endless' : top ? 'rematch' : 'fight'}" ${team.length ? '' : 'disabled'}>${end ? 'Start the run' : top ? 'Fight again' : 'Go to floor ' + f}</button></div></div>
+  <div class="row"><div class="grow"><h3>AUTO</h3><small>${end ? 'Your team fights alone and starts a new run when it loses.' : 'Your team fights alone and climbs. When a rival is too strong, it farms the last floor and tries again.'} Your own taps hit harder. Keep the game open.</small></div><button class="btn ${st.tower.auto ? 'lime' : 'g'}" data-act="tauto" aria-pressed="${!!st.tower.auto}">${st.tower.auto ? 'On' : 'Off'}</button></div>
+  <div class="tw5">${team.map(k => { const { u, m, s } = parseK(k), str = secMul(u.sec, r.sec) > 1; return `<div class="${str ? 'str' : ''}" style="--rc:${TIERS[u.t].c}"><div class="pw">${faceHTML(u.id, m)}</div><b>${esc(u.name)}${s ? ' ' + '★'.repeat(s) : ''}</b>${secTag(u.sec, str)}${str ? '<em>STRONG</em>' : ''}</div>` }).join('')}</div>`;
+  if (end) { const q = rareTxt(99, 3); return h + `<div class="row"><div class="grow"><small>Your record</small><div class="big">${st.tower.e ? 'Wave ' + st.tower.e : 'None yet'}</div></div></div><p class="note">Every wave is 13% stronger. Between two waves your team gets 35% of its capital back. You keep all loot, also when you lose. Every wave pays money and has a 15% chance for an item, every 5th wave gives one for sure. Rare items on every 5th wave: ${q} (the best ones from wave 20, 30 and 50 on).</p>` }
+  if (!top) h += `<div class="row"><div class="grow"><h3>Loot for floor ${f}</h3><div class="lts">${lootHTML(towerLoot(f))}</div></div></div>`;
   h += `<p class="note">Your 5 rarest investors take part on their own. Tap when the ring closes: harder hits, better blocks. You never lose a worker. Auto-Invest waits while you are in the tower.</p>`;
-  h += '<div class="row"><div class="grow"><h3>Coming up</h3><div class="ups">' + [1, 2, 3, 4, 5].map(i => { const q = rivalAt(f + i), l = Object.keys(towerLoot(f + i).items); return `<div class="${q.big ? 'big' : ''}"><small>${f + i}</small>${l.map(icon).join('')}<span>${esc(q.name)}</span></div>` }).join('') + '</div></div></div>';
-  if (st.tower.f) { const c = RLOOT.filter(x => st.tower.f >= x[1]); h += `<div class="row"><div class="grow"><h3>Farm floor ${st.tower.f}: ${esc(rivalAt(st.tower.f).name)}</h3><small>1 item every win${c.length ? ', sometimes ' + c.map(x => ITEMS[x[0]][0]).join(', ') : '. Better items from floor 10 on'}</small></div><button class="btn aqua" data-act="rematch">Fight again</button></div>` }
+  const up = [1, 2, 3, 4, 5].filter(i => f + i <= MAXF); if (up.length) h += '<div class="row"><div class="grow"><h3>Coming up</h3><div class="ups">' + up.map(i => { const q = rivalAt(f + i), l = Object.keys(towerLoot(f + i).items); return `<div class="${q.big ? 'big' : ''}"><small>${f + i}</small>${l.map(icon).join('')}<span>${esc(q.name)}</span></div>` }).join('') + '</div></div></div>';
+  if (st.tower.f && !top) { const c = rareTxt(st.tower.f, 1); h += `<div class="row"><div class="grow"><h3>Farm floor ${st.tower.f}: ${esc(rivalAt(st.tower.f).name)}</h3><small>Money every win, an item with ${pct(farmP(st.tower.f))} chance${c ? '. Rare: ' + c : '. Rare items from floor 10 on'}</small></div><button class="btn aqua" data-act="rematch">Fight again</button></div>` }
   return h + `<div class="row"><div class="grow"><h3>Leaderboards</h3><small>Deals, rarest worker, richest, playtime, highest floor</small></div><button class="btn gold" data-act="goranks">Open</button></div>`
 }
 
@@ -3053,7 +3120,7 @@ bake('rthrow', 1.6, 60, false, 0, (p, u) => poseKeys(p, u, [[0, 0, GUARD], [.38,
 const ZONES = [ // sky top, sky bottom, sun colour, sun power, sky light, ground light, sky light power, glow of the city windows, accent
   ['#1F74D2', '#BFE2FF', 0xFFEFD2, 3, 0xE4F2FF, 0x8C8070, 1.35, .1, '#E0B040'], ['#35408F', '#FFA868', 0xFFB878, 2.7, 0xFFDCC0, 0x6E5F78, 1.35, .75, '#FF9A3C'],
   ['#040922', '#2C4688', 0xB4CAFF, 2.4, 0xC4D3FF, 0x545074, 1.75, 1.5, '#38BDF8'], ['#3A1A52', '#FFC46E', 0xFFCB8A, 2.8, 0xFFE4CC, 0x74566A, 1.4, .9, '#F5C542'], ['#03020D', '#4A1E8E', 0xD6B8FF, 2.2, 0xD8CCFF, 0x5A5080, 2, 1.7, '#C54CFF']];
-const zoneOf = f => f > TOP ? 4 : Math.floor((f - 1) / 5);
+const zoneOf = f => Math.floor((f - 1) / 5) % ZONES.length;
 function buildArena() {
   BS = new T.Scene(); BC = new T.PerspectiveCamera(40, 1, .1, 400); BF = new Vfx(BS, 6); BSH = new Shake(); BS.environment = null;
   BA.hemi = new T.HemisphereLight(0xffffff, 0x888888, 1.5); BA.sun = new T.DirectionalLight(0xffffff, 2.6); BA.sun.position.set(-5, 11, -7); const c = BA.sun.shadow.camera; c.left = -12; c.right = 12; c.top = 10; c.bottom = -8; c.near = 1; c.far = 34; BA.sun.shadow.mapSize.set(1024, 1024); BA.sun.shadow.bias = -.0012; BA.sun.shadow.normalBias = .03;
@@ -3092,7 +3159,7 @@ void main(){float y=clamp(v.y*1.7+.12,0.,1.);vec3 c=mix(b,a,pow(y,.7));vec2 q=ve
   BA.folk = [[8.4, -3.9, -1.35], [8.4, 4.6, -1.75]].map(([x, z, r], i) => { const a = makeAvatar({ key: 'guard' + i, look: 'shades', fit: 'suit', hair: i ? 'buzz' : 'side', hairc: HAIRC[5], skin: SKINS[i ? 3 : 1], shirt: '#1B1F2A', pants: '#1B1F2A', tie: '#1B1F2A' }); a.g.position.set(x, 0, z); a.g.rotation.y = r; BS.add(a.g); const b = blobShadow(.8); b.position.set(x, .02, z); BS.add(b); return a })
 }
 function arenaLook(f) {
-  const [a, b, sc, sp, hs, hg, hp, wg, ac] = ZONES[zoneOf(f)]; BA.sky.uniforms.a.value.set(a); BA.sky.uniforms.b.value.set(b); BA.sky.uniforms.s.value = wg > .6 ? 1 : 0; BA.sun.color.set(sc); BA.hemi.color.set(hs); BA.hemi.groundColor.set(hg); BA.L = [sp, hp, 1.25]; BA.tow.emissiveIntensity = wg; BA.tow.color.set(wg > 1 ? 0x59657F : 0xffffff); BA.acc.color.set(ac); BA.acc.emissive.set(ac); BA.city.position.y = -Math.min(f, 30) * 1.15; BA.sun.castShadow = !lowGfx
+  const [a, b, sc, sp, hs, hg, hp, wg, ac] = ZONES[zoneOf(f)]; BA.sky.uniforms.a.value.set(a); BA.sky.uniforms.b.value.set(b); BA.sky.uniforms.s.value = wg > .6 ? 1 : 0; BA.sun.color.set(sc); BA.hemi.color.set(hs); BA.hemi.groundColor.set(hg); BA.L = [sp, hp, 1.25]; BA.tow.emissiveIntensity = wg; BA.tow.color.set(wg > 1 ? 0x59657F : 0xffffff); BA.acc.color.set(ac); BA.acc.emissive.set(ac); BA.city.position.y = -Math.min(34, 1.15 * Math.min(f, 15) + .2 * f); BA.sun.castShadow = !lowGfx
 }
 function btChart(v) {
   const L = BT.price; if (v !== undefined) L.push(v); const g = BA.cc.getContext('2d'), W = 640, H = 300; g.fillStyle = '#070B16'; g.fillRect(0, 0, W, H); g.strokeStyle = 'rgba(120,160,220,.16)'; g.lineWidth = 2; for (let y = 90; y < H; y += 48) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke() }
@@ -3104,25 +3171,37 @@ function rivalAvatar(i) { const r = RIVALS[i], o = r[2]; return makeAvatar(Objec
 /* ---------- start and end ---------- */
 const HOME = [[-2.7, 0], [-3.5, 2.15], [-3.5, -2.15], [-4.9, 3.6], [-4.9, -3.6]], RX = 3.6, OHIT = .72, OLEN = 1.14, RHIT = .99;
 const btEl = id => $('#bt' + id), btSay = (t, c) => { const e = btEl('C'); e.className = c || ''; e.innerHTML = t; void e.offsetWidth; e.classList.add('on'); BT.sayT = 1.1 }, btCap = v => '$' + fmt(Math.max(0, v) * 1000);
-function btOpen(f) {
+function btOpen(f, end) {
   if (cine || PU.on || BT.on || !ok3d) return; const keys = towerTeam(); if (!keys.length) { toast('Hire a worker first', 'pink'); return } closePanel(); hideLoot(); $('#hugo').hidden = true; stopAct(pAv); P.vx = P.vz = 0;
-  cine = { cp: new T.Vector3(), lp: new T.Vector3(), cut: false, drift: 0, hold: true, battle: true }; app.classList.add('cine', 'fighting'); $('#bt').hidden = false; Object.assign(BT, { on: true, from: Math.max(0, f - 1), keys, tap: 0 }); btShut(f)
+  cine = { cp: new T.Vector3(), lp: new T.Vector3(), cut: false, drift: 0, hold: true, battle: true }; app.classList.add('cine', 'fighting'); $('#bt').hidden = false; Object.assign(BT, { on: true, end: !!end, run: { n: 0, cash: 0, items: {} }, farm: 0, hpK: 1, autoT: -1, from: Math.max(0, f - 1), keys, tap: 0 }); btAwake(true); btShut(f)
 }
+const btGo = f => { BT.from = BT.f; BT.keys = towerTeam(); BT.autoT = -1; btShut(f) };
+// AUTO: the team plays alone. Phones keep the screen on while it runs
+let awake = null; function btAwake(on) { try { if (on && st.tower.auto && !awake && navigator.wakeLock) navigator.wakeLock.request('screen').then(l => { if (!BT.on || !st.tower.auto) l.release(); else { awake = l; l.addEventListener('release', () => { if (awake === l) awake = null }) } }, () => 0); else if (awake && !(on && st.tower.auto)) { awake.release(); awake = null } } catch (e) { } }
+document.addEventListener('visibilitychange', () => { if (!document.hidden && BT.on) btAwake(true) });
+function btAutoUI() { const b = btEl('U'), on = !!st.tower.auto; b.setAttribute('aria-pressed', on); b.textContent = on ? 'AUTO on' : 'AUTO off' }
+function btAuto() { st.tower.auto = !st.tower.auto; SFX.click(); btAutoUI(); btAwake(true); if (!st.tower.auto) { BT.autoT = -1; btCount() } else if (!btEl('R').hidden) BT.autoT = 4; save() }
+// what comes next when nobody taps
+function btNextUp() {
+  if (BT.end) return BT.won ? BT.f + 1 : endStart(); if (BT.won) { if (BT.first) return BT.f < MAXF ? BT.f + 1 : BT.f; BT.farm++; if (BT.farm >= 10 && st.tower.f < MAXF) { BT.farm = 0; return st.tower.f + 1 } return BT.f } return st.tower.f || 1
+}
+function btRunOn() { const f = btNextUp(); if (BT.end && !BT.won) { BT.run = { n: 0, cash: 0, items: {} }; BT.hpK = 1 } btGo(f) }
+const btCount = () => { const e = $('#btcd'); if (e) e.textContent = BT.autoT > 0 ? 'AUTO goes on in ' + Math.ceil(BT.autoT) : '' };
 function btShut(f) { btEl('R').hidden = true; $('#bt').classList.remove('done'); BT.f = f; btPh('shut'); btEl('D').classList.add('shut'); btEl('Dn').textContent = BT.from || 'L'; SFX.clunk(1) }
 function btPh(p) { BT.ph = p; BT.t = 0; BT.did = {} }
 const btOnce = (k, at, f) => { if (BT.t >= at && !BT.did[k]) { BT.did[k] = 1; f() } };
 function btClear() { if (BT.team) BT.team.forEach(m => { BS.remove(m.av.g, m.sh); dropAvatar(m.av); m.sh.geometry.dispose(); m.sh.material.dispose() }); if (BT.riv) { BS.remove(BT.riv.av.g, BT.riv.sh); dropAvatar(BT.riv.av); BT.riv.sh.geometry.dispose(); BT.riv.sh.material.dispose() } BT.team = BT.riv = null; if (BF) BF.clear() }
 function btSetup() {
-  if (!BS) buildArena(); btClear(); const r = BT.r = rivalAt(BT.f); arenaLook(BT.f);
+  if (!BS) buildArena(); btClear(); const r = BT.r = rivalAt(BT.f, BT.end); arenaLook(BT.f);
   BT.team = BT.keys.map((k, i) => { const { u } = parseK(k), av = workerAvatar(k), sh = blobShadow(.8); BS.add(av.g, sh); const m = { k, u, av, sh, hx: HOME[i][0], hz: HOME[i][1], pw: power(k), sec: u.sec, x: HOME[i][0], y: 0, z: HOME[i][1], ry: Math.PI / 2, a: null, kn: 0 }; av.g.rotation.y = m.ry; return m });
   const sc = r.big ? 2.2 : 1.85, av = rivalAvatar(r.i), sh = blobShadow(1.5); av.g.scale.setScalar(sc); BS.add(av.g, sh); BT.riv = { av, sh, sc, x: RX, y: 0, kn: 0, vk: 0, h: 3 * sc }; av.g.rotation.y = -Math.PI / 2; av.g.position.set(RX, 0, 0);
   const sum = BT.team.reduce((s, m) => s + m.pw, 0); Object.assign(BT, { sum, hp: sum * 4, hpM: sum * 4, rp: r.pw * (r.big ? 7.4 : 6.6), rpM: r.pw * (r.big ? 7.4 : 6.6), sup: 0, sh: 0, ord: 0, rn: 0, hs: 0, slow: 1, dim: 0, kick: 0, price: [1], tapAt: -9, grade: 0, want: false, combo: 0, best: 0, hits: 0, sayT: 0, cx: 0, lite: null });
-  BT.cp = null; btChart(); btEl('N').textContent = r.name; btEl('S').style.setProperty('--sc', TSEC[r.sec]); btEl('Sec').innerHTML = secTag(r.sec, true); btEl('F').textContent = (BT.f > TOP ? 'Endless ' : 'Floor ') + BT.f; btBars(true); btEl('H').textContent = ''; btEl('O').className = ''; btEl('G').className = ''; btEl('Gt').textContent = '…';
+  BT.cp = null; btChart(); btEl('N').textContent = r.name; btEl('S').style.setProperty('--sc', TSEC[r.sec]); btEl('Sec').innerHTML = secTag(r.sec, true); BT.hp = BT.hpM * Math.min(1, BT.hpK); btEl('F').textContent = BT.end ? 'Wave ' + BT.f + (st.tower.e ? ', best ' + st.tower.e : '') : 'Floor ' + BT.f + ' of ' + MAXF; btAutoUI(); btBars(true); btEl('H').textContent = ''; btEl('O').className = ''; btEl('G').className = ''; btEl('Gt').textContent = '…';
   view.scene = BS; view.cam = BC; btCam(1); updBattle0(.016); try { drawFrame(); keepShaders() } catch (e) { oops('battle picture', e) }
 }
 function btLeave() { if (!BT.on || BT.ph === 'leave') return; btEl('R').hidden = true; btPh('leave'); btEl('D').classList.add('shut'); btEl('Dn').textContent = 'L'; SFX.clunk(0) }
 function btEnd() {
-  btClear(); view.scene = view.cam = null; cine = null; BT.on = false; BT.ph = ''; app.classList.remove('cine', 'fighting'); applySky(); drawAll(); save(); setTimeout(() => { btEl('D').classList.remove('shut') }, 30); setTimeout(() => { if (!BT.on) $('#bt').hidden = true }, 520)
+  btClear(); view.scene = view.cam = null; cine = null; BT.on = false; BT.ph = ''; app.classList.remove('cine', 'fighting'); btAwake(false); if (BT.end && BT.run.n) toast(`Endless run: ${BT.run.n} wave${BT.run.n > 1 ? 's' : ''}, +$${fmt(BT.run.cash)}`, 'gold'); applySky(); drawAll(); save(); setTimeout(() => { btEl('D').classList.remove('shut') }, 30); setTimeout(() => { if (!BT.on) $('#bt').hidden = true }, 520)
 }
 
 /* ---------- taps ---------- */
@@ -3147,14 +3226,14 @@ const btChest = () => new T.Vector3(BT.riv.x - .75 * BT.riv.sc, BT.riv.h * .52, 
 function btStop(t) { BT.hs = Math.max(BT.hs, RM ? 0 : t) }
 // one of your people hits. extra: the tap came just after the hit, add only what the tap is worth
 function btStrike(m, extra) {
-  const g = BT.grade, q = [.8, .8, 1.25, 1.6][g] * (g === 3 && m.sec === 'Finance' ? 1.2 : 1), str = secMul(m.sec, BT.r.sec), dmg = m.pw * str * (extra ? q - .8 : q) * rnd(.96, 1.04), p = btChest(), c = TSEC[m.sec], P_ = extra ? .5 : [.6, .6, .85, 1.15][g] + (str > 1 ? .12 : 0);
+  const g = BT.grade, q0 = st.tower.auto ? 1 : .8, q = [q0, .8, 1.25, 1.6][g] * (g === 3 && m.sec === 'Finance' ? 1.2 : 1), str = secMul(m.sec, BT.r.sec), dmg = m.pw * str * (extra ? q - q0 : q) * rnd(.96, 1.04), p = btChest(), c = TSEC[m.sec], P_ = extra ? .5 : [.6, .6, .85, 1.15][g] + (str > 1 ? .12 : 0);
   if (!extra) {
     if (m.sec === 'Finance') { BF.slash(p, '#FFE27A', 2.1 * P_, rnd(-.9, -.3)); BF.cubes(p, '#FFC928', 10, P_) } if (m.sec === 'Leisure') BF.slash(p, '#FF9CC2', 2.2 * P_, rnd(.3, .9));
     if (m.sec === 'Tech') { const h = new T.Vector3(m.x + 1, 2, m.z); BF.bolt(h, p, '#7CE8FF', .9); BF.bolt(h, p, '#FFFFFF', .5, { d: .04 }) } if (m.sec === 'Real estate' || m.sec === 'All') { BF.ring(new T.Vector3(p.x, .06, .4), c, 4.2, { o: 2, l: .5 }); BF.smoke(new T.Vector3(p.x, .3, .8), 0xB7A894, 6, 1.1); BF.cubes(p, '#C96A3A', 12, 1) }
   }
   BF.hit(p, c, P_, { ground: 0, c2: m.sec === 'Finance' ? '#FFC928' : c }); btHurt(dmg, P_, str > 1, g === 3); if (extra) return;
   if (m.sec === 'Leisure') { const h = Math.min(BT.hpM - BT.hp, BT.hpM * (g > 1 ? .035 : .02)); if (h > 0) { BT.hp += h; BT.team.forEach(o => BF.rise(new T.Vector3(o.x, .3, o.z), '#6CF08A', 4, .6)); btNum('+' + btCap(h), -4, 3.4, 0, '#7CF59A') } }
-  if (m.sec === 'Tech') BT.sh = Math.min(.5, BT.sh + (g > 1 ? .25 : .12)); if (m.sec === 'Real estate') BT.sh = Math.min(.5, BT.sh + (g > 1 ? .28 : .14));
+  if (m.sec === 'Tech') BT.sh = Math.min(.5, BT.sh + (g > 1 ? .25 : .12)); if (m.sec === 'Real estate') BT.sh = Math.min(.5, BT.sh + (g > 1 ? .28 : .14)); if (!g && st.tower.auto) BT.sup = Math.min(1, BT.sup + .05);
   if (g > 1) { BT.sup = Math.min(1, BT.sup + (g === 3 ? .16 : .1) + (m.sec === 'Energy' ? .07 : 0)); BT.combo++; BT.best = Math.max(BT.best, BT.combo); BT.hits++ } if (g === 3) btWord('PERFECT' + (BT.combo > 2 ? ' ×' + BT.combo : ''), '#FFE14A'); else if (g === 2) btWord('GOOD', '#8CF06A')
 }
 function btHurt(dmg, P_, str, crit) {
@@ -3164,7 +3243,7 @@ function btHurt(dmg, P_, str, crit) {
   if (BT.rp <= 0 && BT.ph !== 'win') btWin()
 }
 function btGuard(dmg, big) {
-  const g = BT.grade, sv = BT.sh, k = g === 3 ? .12 : g === 2 ? .42 : 1, d = dmg * k * (1 - sv); BT.sh = 0; BA.shd.userData.t = sv > 0 || g > 1 ? .5 : 0; const c = g === 3 ? '#7CE8FF' : g === 2 ? '#8CB8FF' : '#FF4A3C', mid = new T.Vector3(-2.2, 1.7, .3);
+  const g = BT.grade, sv = BT.sh, k = g === 3 ? .12 : g === 2 ? .42 : !g && st.tower.auto ? .75 : 1, d = dmg * k * (1 - sv); BT.sh = 0; BA.shd.userData.t = sv > 0 || g > 1 ? .5 : 0; const c = g === 3 ? '#7CE8FF' : g === 2 ? '#8CB8FF' : '#FF4A3C', mid = new T.Vector3(-2.2, 1.7, .3);
   BF.hit(mid, c, g > 1 ? .9 : big ? 1.6 : 1.15, { ground: 0 }); if (g < 2) BF.smoke(new T.Vector3(-3, .3, .5), 0x9A8F88, 7, 1.3); BT.hp = Math.max(0, BT.hp - d); BSH.add(g > 1 ? .28 : big ? .85 : .6); btStop(g === 3 ? .12 : g === 2 ? .05 : .1); BT.kick = .5;
   BT.team.forEach((m, i) => { m.kn = g === 3 ? .15 : g === 2 ? .5 : big ? 2 : 1.2; if (g > 1) playAct(m.av, 'blockp', { full: true, from: .1, sp: 1, fade: .04 }); else playAct(m.av, 'ouch', { full: true, sp: .85, fade: .05 }); m.av.squash = .16; m.av.mood = g > 1 ? 'focus' : 'sad'; m.av.moodT = .9 });
   if (g > 1) { tone(g === 3 ? 1046 : 660, .25, 'triangle', .12); noise(.08, 3600, .25, 'highpass'); BT.combo++; BT.best = Math.max(BT.best, BT.combo); BT.hits++; BT.sup = Math.min(1, BT.sup + (g === 3 ? .14 : .08)) } else { noise(.35, 420, .4, 'lowpass'); tone(80, .4, 'sine', .4, 0, 30); BT.combo = 0 }
@@ -3173,14 +3252,16 @@ function btGuard(dmg, big) {
 }
 function btWin() {
   BT.face = app.clientHeight > app.clientWidth ? .5 : .75; const f = BT.f, R_ = BT.riv, p = btChest(); btPh('win'); btEl('O').className = ''; btStop(.17); BT.slow = .24; BSH.add(1); BT.kick = 1.3; BF.hit(p, '#FFD24A', 2, { ground: 0 }); BF.ring(p, '#FFFFFF', 7, { l: .6 }); for (let i = 0; i < 3; i++) BF.cubes(p, ['#FFC928', '#FFE27A', '#37E07A'][i], 14, 1.5, { d: i * .05 }); playAct(R_.av, 'ko', { full: true, fade: .08 }); R_.ko = true; BA.coin.visible = false; SFX.boom(); $('#flash').classList.contains('on') || fadeFlash();
-  const first = f > st.tower.f, l = first ? towerLoot(f) : reLoot(f); BT.loot = l; BT.first = first; if (first) { st.tower.f = f; st.tower.w++ } else st.tower.w++; btEl('H').textContent = ''; BT.cash = giveLoot(l); checkAch(); save()
+  const first = !BT.end && f > st.tower.f, l = BT.end ? endLoot(f) : first ? towerLoot(f) : reLoot(f); BT.loot = l; BT.first = first; BT.won = true; BT.hpK = BT.end ? BT.hp / BT.hpM + .35 : 1; if (first) { st.tower.f = f; passXP(25) } st.tower.w++; btEl('H').textContent = ''; BT.cash = giveLoot(l);
+  if (BT.end) { BT.rec = f > st.tower.e; st.tower.e = Math.max(st.tower.e, f); const q = BT.run; q.n++; q.cash += BT.cash; Object.keys(l.items).forEach(k => { q.items[k] = (q.items[k] || 0) + l.items[k] }) } checkAch(); save()
 }
-function btLose() { btPh('lose'); btEl('H').textContent = ''; btEl('O').className = ''; BT.slow = .5; BA.coin.visible = false; SFX.dark(); BT.team.forEach(m => { playAct(m.av, 'ko', { full: true, sp: 1.1, fade: .1 }); m.ko = true; m.av.mood = 'sad'; m.av.moodT = 9 }) }
+function btLose() { btPh('lose'); BT.won = false; btEl('H').textContent = ''; btEl('O').className = ''; BT.slow = .5; BA.coin.visible = false; SFX.dark(); BT.team.forEach(m => { playAct(m.av, 'ko', { full: true, sp: 1.1, fade: .1 }); m.ko = true; m.av.mood = 'sad'; m.av.moodT = 9 }) }
 function btResult(win) {
   const r = BT.r, e = btEl('R'), left = Math.round(BT.rp / BT.rpM * 100), weak = Object.keys(BEATS).find(k => BEATS[k] === r.sec), nx = BT.f + 1;
-  e.innerHTML = win ? `<h2>${BT.first ? (BT.f === TOP ? 'Top of the tower!' : 'Floor ' + BT.f + ' cleared') : 'Floor ' + BT.f + ' beaten again'}</h2><p>${esc(r.name)} is broke.${BT.best > 2 ? ' Best combo ×' + BT.best + '.' : ''}</p><div class="lts">${lootHTML(BT.loot, BT.cash)}</div><div class="rb"><button class="btn g" data-b="out">Leave</button>${BT.first ? `<button class="btn lime" data-b="next">Up to floor ${nx}</button>` : '<button class="btn lime" data-b="again">Fight again</button>'}</div>`
-    : `<h2 class="no">${esc(r.name)} wins</h2><p>${left}% of the capital was left. ${BT.hits < 6 ? 'Tap when the ring closes: it hits up to twice as hard and blocks damage.' : `${weak} workers are strong here. Rarer workers, stars and Gold, Diamond or Rainbow make your 5 stronger.`}</p><div class="rb"><button class="btn g" data-b="out">Leave</button>${st.tower.f && BT.f > st.tower.f ? `<button class="btn aqua" data-b="farm">Farm floor ${st.tower.f}</button>` : ''}<button class="btn lime" data-b="again">Try again</button></div>`;
-  e.hidden = false; $('#bt').classList.add('done'); if (win) { SFX.fan(); setTimeout(() => SFX.coin(), 350) }
+  const cd = '<p id="btcd" class="cd"></p>'; if (BT.end) e.innerHTML = `<h2${BT.run.n ? '' : ' class="no"'}>${BT.run.n ? 'You reached wave ' + BT.f : esc(r.name) + ' wins'}</h2><p>${BT.run.n && st.tower.e === BT.f - 1 && BT.rec ? '<b>New record!</b> ' : 'Record: wave ' + st.tower.e + '. '}${BT.run.n} rival${BT.run.n === 1 ? '' : 's'} beaten in this run.</p>${BT.run.n ? `<div class="lts">${lootHTML(BT.run, BT.run.cash)}</div>` : ''}${cd}<div class="rb"><button class="btn g" data-b="out">Leave</button><button class="btn lime" data-b="on">New run</button></div>`;
+  else e.innerHTML = win ? `<h2>${BT.first ? (BT.f === MAXF ? 'Top of the tower!' : 'Floor ' + BT.f + ' cleared') : 'Floor ' + BT.f + ' beaten again'}</h2><p>${BT.first && BT.f === ENDF ? '<b>Endless mode is open now!</b>' : esc(r.name) + ' is broke.' + (BT.best > 2 ? ' Best combo ×' + BT.best + '.' : '')}</p><div class="lts">${lootHTML(BT.loot, BT.cash)}</div>${cd}<div class="rb"><button class="btn g" data-b="out">Leave</button>${BT.first && nx <= MAXF ? `<button class="btn lime" data-b="next">Up to floor ${nx}</button>` : '<button class="btn lime" data-b="again">Fight again</button>'}</div>`
+    : `<h2 class="no">${esc(r.name)} wins</h2><p>${left}% of the capital was left. ${BT.hits < 6 ? 'Tap when the ring closes: it hits up to twice as hard and blocks damage.' : `${weak} workers are strong here. Rarer workers, stars and Gold, Diamond or Rainbow make your 5 stronger.`}</p>${cd}<div class="rb"><button class="btn g" data-b="out">Leave</button>${st.tower.f && BT.f > st.tower.f ? `<button class="btn aqua" data-b="farm">Farm ${st.tower.f}</button>` : ''}<button class="btn lime" data-b="again">Try again</button></div>`;
+  e.hidden = false; BT.autoT = st.tower.auto ? (win ? 3 : 5) : -1; btCount(); $('#bt').classList.add('done'); if (win) { SFX.fan(); setTimeout(() => SFX.coin(), 350) }
 }
 
 /* ---------- every frame ---------- */
@@ -3216,12 +3297,12 @@ function btCam(k) {
 function updBattle(dt0) {
   if (!BT.on) return; const ph = BT.ph;
   if (ph === 'shut') { BT.t += dt0; if (BT.t > .5) { btSetup(); btPh('count') } return }
-  if (ph === 'count') { BT.t += dt0; const n = Math.round(lerp(BT.from, BT.f, ease01(clamp(BT.t / .65, 0, 1)))); if (String(n || 'L') !== btEl('Dn').textContent) { btEl('Dn').textContent = n || 'L'; SFX.tick(n) } if (BT.t > .8) { BT.introT = BT.from === BT.f ? 1.2 : 2.5; BT.from = BT.f; btPh('intro'); btEl('D').classList.remove('shut'); SFX.ding() } return }
+  if (ph === 'count') { BT.t += dt0; const n = Math.round(lerp(BT.from, BT.f, ease01(clamp(BT.t / .65, 0, 1)))); if (String(n || 'L') !== btEl('Dn').textContent) { btEl('Dn').textContent = n || 'L'; SFX.tick(n) } if (BT.t > .8) { BT.introT = BT.from === BT.f || (BT.from && (st.tower.auto || BT.end)) ? 1.2 : 2.5; BT.from = BT.f; btPh('intro'); btEl('D').classList.remove('shut'); SFX.ding() } return }
   if (ph === 'leave') { BT.t += dt0; if (BT.t > .5) btEnd(); return }
   let dt = dt0; if (BT.hs > 0) { BT.hs -= dt0; dt = dt0 * .05 } else dt = dt0 * BT.slow; BT.t += dt; const t = BT.t, R_ = BT.riv; BT.kick = Math.max(0, BT.kick - dt0 * 3.2); if (BT.sayT > 0) { BT.sayT -= dt0; if (BT.sayT <= 0) btEl('C').classList.remove('on') }
   let cx = 0, dim = 0;
   if (ph === 'intro') {
-    btOnce('n', .1, () => { btEl('C').className = ''; btEl('C').innerHTML = `<small>${BT.f > TOP ? 'Endless, floor ' : 'Floor '}${BT.f}</small><b>${esc(BT.r.name)}</b><i>${esc(BT.r.say)}</i>`; btEl('C').className = 'n on'; BT.sayT = BT.introT - .5; playAct(R_.av, BT.r.big ? 'power' : 'bossy', { full: true, loop: BT.introT - .5, fade: .3 }); if (BT.introT > 2) { SFX.gong(0); R_.av.mood = 'talk'; R_.av.moodT = 1.3 } });
+    btOnce('n', .1, () => { btEl('C').className = ''; btEl('C').innerHTML = `<small>${BT.end ? 'Wave ' : 'Floor '}${BT.f}</small><b>${esc(BT.r.name)}</b><i>${esc(BT.r.say)}</i>`; btEl('C').className = 'n on'; BT.sayT = BT.introT - .5; playAct(R_.av, BT.r.big ? 'power' : 'bossy', { full: true, loop: BT.introT - .5, fade: .3 }); if (BT.introT > 2) { SFX.gong(0); R_.av.mood = 'talk'; R_.av.moodT = 1.3 } });
     if (BT.introT > 2) btOnce('st', .55, () => { BSH.add(BT.r.big ? .7 : .35); BF.ring(new T.Vector3(R_.x, .06, 0), TSEC[BT.r.sec], 5, { o: 2, l: .6 }); BF.smoke(new T.Vector3(R_.x - .5, .2, .8), 0xA9AEBB, 6, 1.4); noise(.4, 300, .4, 'lowpass') });
     btOnce('c', BT.introT - .8, () => BT.team.forEach((m, i) => { if (i % 2 === 0) playAct(m.av, 'power', { full: true, loop: .7, fade: .15 }) })); if (t >= BT.introT) { btSay('<b>GO!</b>', 'w'); SFX.bell(); btNext() }
   }
@@ -3243,9 +3324,10 @@ function updBattle(dt0) {
   }
   if (ph === 'win') {
     if (t > .32) BT.slow = 1; btOnce('d', .62, () => { BSH.add(.6); BF.smoke(new T.Vector3(R_.x + 1, .2, .6), 0xA9AEBB, 10, 1.8); BF.ring(new T.Vector3(R_.x + 1, .06, 0), '#FFFFFF', 6, { o: 2, l: .6 }); noise(.4, 260, .5, 'lowpass') }); btOnce('ch', .7, () => { BT.team.forEach((m, i) => { m.a = null; stopAct(m.av); playAct(m.av, ['cheer', 'raise', 'cheer', 'dance', 'cheer'][i], { full: true, loop: 60, fade: .2 }); m.av.mood = 'happy'; m.av.moodT = 60 }) });
-    for (let i = 0; i < 5; i++) btOnce('co' + i, .8 + i * .22, () => BF.cubes(new T.Vector3(rnd(-6, -1), 6.5, rnd(-2, 2)), pick(['#FFC928', '#FF5C93', '#37E07A', '#38BDF8']), 14, 1, { g: 5, l: 1.7 })); btOnce('r', 1.75, () => btResult(true))
+    for (let i = 0; i < 5; i++) btOnce('co' + i, .8 + i * .22, () => BF.cubes(new T.Vector3(rnd(-6, -1), 6.5, rnd(-2, 2)), pick(['#FFC928', '#FF5C93', '#37E07A', '#38BDF8']), 14, 1, { g: 5, l: 1.7 })); if (BT.end) btOnce('r', 1.9, () => btGo(BT.f + 1)); else btOnce('r', 1.75, () => btResult(true)); if (BT.end && BT.ph === 'win') btOnce('lt', .75, () => btSay(`<b style="color:#FFD24A">+$${fmt(BT.cash)}</b>${Object.keys(BT.loot.items).map(k => icon(k)).join('')}`, 'w lo'))
   }
   if (ph === 'lose') { if (t > .4) BT.slow = 1; btOnce('l', .5, () => { stopAct(R_.av); playAct(R_.av, 'cheer', { full: true, loop: 3.4, fade: .2 }); R_.av.mood = 'happy'; R_.av.moodT = 6; R_.y = 0; BA.glow.intensity = 0 }); btOnce('r', 1.7, () => btResult(false)) }
+  if (st.tower.auto && BT.sup >= 1 && !BT.want) btAll(); if (BT.autoT > 0 && !btEl('R').hidden) { const o = Math.ceil(BT.autoT); BT.autoT -= dt0; if (BT.autoT <= 0) { btRunOn(); return } if (Math.ceil(BT.autoT) !== o) btCount() }
   if (BT.ph === 'win' || BT.ph === 'lose') { btRing(null); BA.glow.intensity = 0; if (BT.ph === 'win') R_.y = Math.max(0, R_.y - dt * 6) }
   BT.cx = lerp(BT.cx, cx, 1 - Math.exp(-dt0 * 4)); BT.dim = lerp(BT.dim, dim, 1 - Math.exp(-dt0 * 12)); updBattle0(dt); btCam(1 - Math.exp(-dt0 * 7)); BSH.apply(BC, dt0, 1.1); btBars()
 }
@@ -3257,7 +3339,7 @@ function btNext() {
   if (hint && BT.rn > 2) { st.tower.seen = true; btEl('H').textContent = '' }
 }
 $('#bt').addEventListener('pointerdown', e => { const b = e.target.closest('button'); if (b && b.id !== 'btG') return; e.preventDefault(); btTap() });
-$('#bt').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.id === 'btS') btAll(); if (b.id === 'btX') { SFX.click(); btLeave() } const a = b.dataset.b; if (!a || BT.ph === 'shut') return; SFX.click(); if (a === 'out') btLeave(); if (a === 'next') { BT.from = BT.f; BT.keys = towerTeam(); btShut(BT.f + 1) } if (a === 'again') { BT.from = BT.f; BT.keys = towerTeam(); btShut(BT.f) } if (a === 'farm') { BT.from = BT.f; btShut(st.tower.f) } });
+$('#bt').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.id === 'btS') btAll(); if (b.id === 'btU') btAuto(); if (b.id === 'btX') { SFX.click(); btLeave() } const a = b.dataset.b; if (!a || BT.ph === 'shut') return; SFX.click(); if (a === 'out') btLeave(); if (a === 'next') btGo(BT.f + 1); if (a === 'again') btGo(BT.f); if (a === 'farm') btGo(st.tower.f); if (a === 'on') btRunOn() });
 addEventListener('keydown', e => { if (!BT.on || e.repeat) return; if (e.code === 'Space' || e.code === 'Enter') { if (e.target.closest && e.target.closest('#btR')) return; e.preventDefault(); btTap() } if (e.code === 'KeyE') btAll(); if (e.code === 'Escape') btLeave() });
 
 /* ================= COACH BUS =================
@@ -3277,7 +3359,7 @@ const COACHES = [
 ];
 const coachBy = id => COACHES.find(c => c[0] === id);
 // rare goods on the bus: id, name, what it does, seconds of income, part of the IPO goal, weight for the last shelf
-const BUSG = { cg: ['Green clover', '×100 luck for one deal', 3600, .002], co: ['Golden clover', '×1,000 luck for one deal', 36000, .15], cd: ['Diamond clover', '×10,000 luck for one deal', 144000, 1, 40], rainbow: ['Rainbow Spray', 'Turns one worker rainbow (×10)', 43200, .2, 40], star: ['Server Luck Star', '×2 luck for everyone on the server for 5 min', 7200, .01, 20] };
+const BUSG = { cg: ['Green clover', CLV[0][4] + ' luck for one deal, always ' + CLMIN[0] + ' or better', 3600, .002], co: ['Golden clover', CLV[1][4] + ' luck for one deal, always ' + CLMIN[1] + ' or better', 36000, .15], cd: ['Diamond clover', CLV[2][4] + ' luck for one deal, always ' + CLMIN[2] + ' or better', 144000, 1, 40], rainbow: ['Rainbow Spray', 'Turns one worker rainbow (×10)', 43200, .2, 40], star: ['Server Luck Star', '×2 luck for everyone on the server for 5 min', 7200, .01, 20] };
 const BUSW = [0, 30, 24, 18, 12, 8, 6, 5]; // chance weights of the seats by rarity
 function coachInc() { let v = 0; COACHES.forEach(c => { if (st.coach.own[c[0]]) v += c[3] }); return v }
 const coachN = () => COACHES.filter(c => st.coach.own[c[0]]).length;
@@ -3291,7 +3373,7 @@ function busStock() {
 }
 function busCall() { const C = st.coach; if (busHere()) return; C.n++; C.stock = busStock(); C.left = BUS_STAY; C.t = BUS_EVERY; showBanText('The coach bus stops at your office!'); SFX.horn(); setTimeout(() => SFX.horn(), 260); busShow(true); drawEvent() }
 function coachTick(dt) {
-  const C = st.coach; if (st.tut < TDONE) return;
+  const C = st.coach; if (st.tut < TDONE || BT.on) return; // the bus waits while you are in the tower
   if (busHere()) { C.left -= dt; if (C.left <= 0) { C.left = 0; C.stock = []; busLeave(); drawEvent(); if (cur === 'coach') render('coach') } return }
   C.t -= dt; if (C.t > 0) return; C.t = BUS_EVERY; if (C.n === 0 || Math.random() < BUS_CHANCE) busCall()
 }
@@ -3390,6 +3472,120 @@ function coachMoveIn(id) { // from the bus into the office on foot
   const loc = (x, z) => myPlot.rot ? [myPlot.cx - x, myPlot.cz - z] : [x - myPlot.cx, z - myPlot.cz], to = [q.av.g.position.x, q.av.g.position.z]; q.walk = { k: 0, s: 0, p: [loc(bx, bz), loc(-17, 100.5), [0, -9.5], [to[0] * .75, -11.2], to] }; q.av.g.position.set(q.walk.p[0][0], .26, q.walk.p[0][1])
 }
 
+/* ================= HR DEPARTMENT AND FUSION LAB (tabs in the Team window) =================
+   Recruiters: a worker leaves the desk and makes deals of their own, with your luck times their own luck, every 10
+   seconds, also while you are away. They only bring Rare or better, the rest is paid out as money.
+   Fusion: three certain workers become one that no briefcase has. A wrong mix costs nothing and says how many fit. */
+const HR_T = 10, HRL = [0, 1, 1.3, 1.7, 2.3, 3, 5, 8, 12, 18, 30, 50], HR_AT = [1, 3, 6, 9]; // own luck by rarity, IPOs that open a table
+const hrN = () => HR_AT.filter(i => st.ipo >= i || st.hold.n).length + (st.gp.hr2 && (st.ipo >= 1 || st.hold.n) ? 2 : 0);
+const hrLuck = k => { const { u, s } = parseK(k); return HRL[u.t] * (1 + .25 * s) }, hrOn = () => st.hr.s.slice(0, hrN());
+function hrPut(k) { if (!(st.inv[k] > 0) || st.hr.s.length >= hrN() || st.locks[k]) return; removeUnit(k, 1); st.hr.s.push(k); if (st.set.autoPlace) bestPlace(false); else syncDesks(); SFX.lvl(); teamReact('wave', 1.6); drawAll(); save() }
+function hrBack(i) { const k = st.hr.s[i]; if (!k) return; st.hr.s.splice(i, 1); st.inv[k] = (st.inv[k] || 0) + 1; placeNew(k); syncDesks(); SFX.click(); drawAll(); save() }
+const rollMut = () => { const mb = 1 + .05 * st.sup.mut, r = Math.random(); return r < MUT[3].p * mb ? 3 : r < (MUT[2].p + MUT[3].p) * mb ? 2 : r < (MUT[1].p + MUT[2].p + MUT[3].p) * mb ? 1 : 0 };
+function hrTick(dt) {
+  const L = hrOn(); if (!L.length || BT.on || cine) return; st.hr.t -= dt; if (st.hr.t > 0) return; st.hr.t = Math.max(0, st.hr.t + HR_T);
+  L.forEach(k => {
+    const t = rollTier(luckNow() * hrLuck(k)), u = pick(pool(t)), m = rollMut(); st.hr.n++; if (t < 3 && !m) { const g = u.inc * 60 * mult(); st.cash += g; st.earned += g; return }
+    const o = addUnit(u, m), e = { u, m, isNew: o.isNew, k: o.k, sold: o.sold || 0 }, r = { best: e, all: [e], item: null, deskI: -1 }; st.hr.log.unshift([t, u.name, parseK(k).u.name]); st.hr.log.length = Math.min(5, st.hr.log.length); if (!e.sold && pullWorthy(r)) pullLater(r)
+  }); syncDesks(); checkAch(); if (cur === 'workers' && tab.wk === 'hr') render('workers')
+}
+// everything the recruiters did while the game was closed: counted first, handed in at the end
+function hrAway(sec) {
+  const L = hrOn(), n = Math.floor(sec / HR_T); if (!L.length || n < 1) return ''; const by = {}, tc = {}; let cash = 0, best = null;
+  L.forEach(k => { const lu = luckNow() * hrLuck(k); for (let i = 0; i < n; i++) { const t = rollTier(lu), u = pick(pool(t)), m = rollMut(); if ((t < 3 && !m) || (st.autoSell[t] && !m && st.idx[u.id])) { cash += u.inc * 60 * mult(); continue } const q = keyOf(u.id, m, 0); by[q] = (by[q] || 0) + 1; tc[t] = (tc[t] || 0) + 1; if (!best || t > best.u.t || (t === best.u.t && m > best.m)) best = { u, m, k: q } } });
+  if (best) best.isNew = !st.idx[best.u.id]; Object.keys(by).forEach(q => { st.inv[q] = (st.inv[q] || 0) + by[q]; const u = parseK(q).u; st.idx[u.id] = true; if (u.t > st.best) st.best = u.t; if (parseK(q).m === 3) st.stats.rainbow += by[q]; if (st.gp.amerge) autoMerge(q) });
+  st.hr.n += n * L.length; st.cash += cash; st.earned += cash; if (st.set.autoPlace) bestPlace(false); trimInv(true);
+  if (best && best.u.t >= 5 && ok3d && !st.set.skip) { best.sold = 0; pullLater({ best, all: [best], item: null, deskI: -1 }) }
+  const txt = Object.keys(tc).sort((a, b) => b - a).slice(0, 4).map(t => tc[t] + ' ' + TIERS[t].n).join(', '); return `<p>Your recruiters made ${fmt(n * L.length)} deals${txt ? ' and hired ' + txt : ''}.</p>`
+}
+let hrPick = false;
+function hrHTML() {
+  if (!hrN()) return `<div class="row"><div class="grow"><h3>The HR department opens with your first IPO</h3><small>Recruiters hire new workers for you, also while you are away.</small></div></div>`;
+  const N = hrN(), nx = HR_AT.find(i => st.ipo < i && !st.hold.n);
+  let h = `<p class="note">A recruiter does not earn money. They make a deal of their own every ${HR_T} seconds with <b>your luck times their own luck</b>, also while you are away. They bring Rare workers or better, the rest is paid out as money.${nx ? ` The next table opens at IPO ${nx}.` : ''}</p><div class="cards">`;
+  for (let i = 0; i < N; i++) { const k = st.hr.s[i]; if (k) { const { u, m, s } = parseK(k); h += `<div class="card wk on" style="--rc:${TIERS[u.t].c}"><div class="pw">${faceHTML(u.id, m)}</div><div class="wi"><h3>${esc(u.name)}${s ? ' <span class="st">' + '★'.repeat(s) + '</span>' : ''}</h3><span class="in">Own luck ×${+hrLuck(k).toFixed(1)}</span><small><span class="ti">${TIERS[u.t].n}</span></small></div><div class="cb"><button class="btn g sm" data-act="hrback" data-i="${i}">Back to the team</button></div></div>` } else h += `<div class="card"><h3>Free table</h3><small>Pick somebody below</small></div>` }
+  h += '</div>'; if (st.hr.log.length) h += `<p class="note">Last hired: ${st.hr.log.map(l => `<b>${esc(l[1])}</b> by ${esc(l[2])}`).join(', ')}. ${fmt(st.hr.n)} deals in total.</p>`;
+  if (st.hr.s.length < N) h += H3('Who should recruit?') + '<div class="cards">' + Object.keys(st.inv).filter(k => !st.locks[k]).sort((a, b) => hrLuck(b) - hrLuck(a)).slice(0, 18).map(k => { const { u, m, s } = parseK(k); return `<div class="card wk" style="--rc:${TIERS[u.t].c}"><div class="pw">${faceHTML(u.id, m)}<b>×${st.inv[k]}</b></div><div class="wi"><h3>${esc(u.name)}${s ? ' <span class="st">' + '★'.repeat(s) + '</span>' : ''}</h3><span class="in">Own luck ×${+hrLuck(k).toFixed(1)}</span><small>${onDesk(k) >= st.inv[k] ? 'At a desk, earns $' + fmt(eff(k)) + '/s' : 'Not at a desk'}</small></div><div class="cb"><button class="btn lime sm" data-act="hrput" data-k="${k}">Make recruiter</button></div></div>` }).join('') + '</div>';
+  return h
+}
+/* ---------- fusion ---------- */
+// result (in UNITS, season 99), the three workers, the hint in the recipe book
+const FUS = [['Podcast Parrot', [0, 5, 10], 'Fresh coffee, a headset and a beak'], ['Pizza Drone', [1, 9, 11], 'Somebody delivers, somebody codes, somebody bakes'], ['Landlord Fox', [7, 13, 14], 'A good talker, a clever lawyer and a house key'], ['Hamster Banker', [8, 12, 16], 'Something small that trades, a broker and a purr'], ['Court Shark', [13, 17, 18], 'A lawyer, sharp teeth and a man in black and white'], ['Oil Admiral', [6, 19, 20], 'Heavy boxes, a ship and a lot of oil'], ['Treasure Golem', [2, 22, 27], 'One cleans, one digs, one guards'], ['Market Mech', [21, 23, 24], 'Two old rivals climb into one machine'], ['Dragon Hamster', [8, 30, 31], 'Something tiny between a king and a fire']].map(([n, ids, hint]) => ({ u: UNITS.find(u => u.name === n), ids, hint }));
+const FUS_AT = 2, fusOpen = () => st.ipo >= FUS_AT || st.hold.n > 0, fusFound = () => FUS.filter(r => st.idx[r.u.id]).length;
+let fusSel = [], fusMsg = '';
+const fusBest = id => Object.keys(st.inv).filter(k => +k.split('|')[0] === id && st.inv[k] > 0 && !st.locks[k]).sort((a, b) => eff(a) - eff(b)); // weakest first, so nothing good is lost by accident
+function fusToggle(k) { fusMsg = ''; const i = fusSel.indexOf(k), id = k.split('|')[0]; if (i >= 0) fusSel.splice(i, 1); else { fusSel = fusSel.filter(x => x.split('|')[0] !== id); if (fusSel.length >= 3) fusSel.shift(); fusSel.push(k) } SFX.click() }
+function fuse() {
+  fusSel = fusSel.filter(k => st.inv[k] > 0 && !st.locks[k]); if (fusSel.length !== 3 || !fusOpen()) return null; const ps = fusSel.map(parseK), ids = ps.map(p => p.u.id), hit = r => r.ids.filter(i => ids.includes(i)).length, r = FUS.find(x => hit(x) === 3);
+  if (!r) { const b = Math.max(...FUS.map(hit)); fusMsg = b === 2 ? 'Bubbles! Two of the three belong together.' : 'Nothing happens. No two of them belong together.'; SFX.no(); return null }
+  const m = Math.min(...ps.map(p => p.m)), s = Math.min(...ps.map(p => p.s)), isNew = !st.idx[r.u.id], nk = keyOf(r.u.id, m, s); fusSel.forEach(k => removeUnit(k, 1)); st.inv[nk] = (st.inv[nk] || 0) + 1; st.idx[r.u.id] = true; if (r.u.t > st.best) st.best = r.u.t; st.stats.fusions++; placeNew(nk); if (st.set.autoPlace) bestPlace(false); else syncDesks(); passXP(100); fusSel = []; fusMsg = '';
+  checkAch(); drawAll(); save(); const e = { u: r.u, m, isNew, k: nk, sold: 0 }; closePanel(); if (ok3d && !st.set.skip && !PU.on && !cine) pullStart({ best: e, all: [e], item: null, deskI: -1 }); else { showCard(r.u, m, isNew); SFX.fan() } return nk
+}
+function fusHTML() {
+  if (!fusOpen()) return `<div class="row"><div class="grow"><h3>The Fusion Lab opens at IPO ${FUS_AT}</h3><small>Three certain workers become one that no briefcase has.</small></div></div>`;
+  fusSel = fusSel.filter(k => st.inv[k] > 0 && !st.locks[k]); const face = k => { const { u, m } = parseK(k); return `<button class="fs" data-act="fsel" data-k="${k}" style="--rc:${TIERS[u.t].c}"><span class="pw">${faceHTML(u.id, m)}</span><b>${esc(u.name)}</b></button>` }, seen = {};
+  const list = Object.keys(st.inv).filter(k => { const p = parseK(k); return !st.locks[k] && p.u.season !== 99 }).sort((a, b) => parseK(b).u.t - parseK(a).u.t || eff(a) - eff(b)).filter(k => { const id = k.split('|')[0], m = k; if (seen[id]) return false; seen[id] = m; return true });
+  let h = `<p class="note">Put in three different workers. The right three become one <b>new worker that no briefcase has</b>. A wrong mix costs nothing. If all three are Gold (or have a star), the new one is too.</p><div class="fsl">${[0, 1, 2].map(i => fusSel[i] ? face(fusSel[i]) : '<span class="fs no">?</span>').join('<i>+</i>')}<button class="btn gold" data-act="fuse" ${fusSel.length === 3 ? '' : 'disabled'}>Fuse</button></div>${fusMsg ? `<p class="mnote" role="status">${fusMsg}</p>` : ''}`;
+  h += H3('Your workers') + `<div class="fsg">${list.map(k => { const { u, m } = parseK(k); return `<button class="fs${fusSel.some(x => x.split('|')[0] === String(u.id)) ? ' on' : ''}" data-act="fsel" data-k="${k}" style="--rc:${TIERS[u.t].c}"><span class="pw">${faceHTML(u.id, m)}</span><b>${esc(u.name)}</b></button>` }).join('')}</div>`;
+  return h + H3(`Recipes ${fusFound()} of ${FUS.length}`) + '<div class="cards">' + FUS.map((r, i) => { const got = st.idx[r.u.id], can = got && r.ids.every(id => fusBest(id).length); return `<div class="card wk${got ? ' on' : ''}" style="--rc:${TIERS[r.u.t].c}"><div class="pw">${faceHTML(r.u.id, 0, !got)}</div><div class="wi"><h3>${got ? esc(r.u.name) : '????'}</h3>${got ? `<span class="in">$${fmt(r.u.inc)}/s</span>` : ''}<small><span class="ti">${TIERS[r.u.t].n}</span><br>${got ? r.ids.map(id => esc(UNITS[id].name)).join(' + ') : r.hint}</small></div>${got ? `<div class="cb"><button class="btn aqua sm" data-act="ffill" data-i="${i}" ${can ? '' : 'disabled'}>${can ? 'Put them in' : 'Somebody is missing'}</button></div>` : ''}</div>` }).join('') + '</div>'
+}
+
+/* ================= INVEST PASS, HOLDING, HOSTILE TAKEOVER ================= */
+/* ---------- Invest Pass: 30 levels in 28 days, a free row and a premium row ---------- */
+const PASS_D = 28, PASS_N = 30, PASS_XP = 500, passSeason = () => Math.floor(Date.now() / 864e5 / PASS_D), passLeft = () => (passSeason() + 1) * PASS_D - Math.floor(Date.now() / 864e5);
+const passLv = () => Math.min(PASS_N, Math.floor(st.pass.xp / PASS_XP));
+// [free, premium] of a level: items, clovers (cg, co) or a title (tt)
+function passRew(l) {
+  const F = { 5: { paint: 1 }, 10: { cg: 1 }, 15: { dust: 1 }, 20: { cg: 2 }, 25: { star: 1 }, 30: { co: 1, tt: 'Season Finisher' } }, Q = { 1: { tt: 'Pass Holder' }, 5: { paint: 2 }, 10: { dust: 1 }, 15: { paint: 2, tt: 'Dealmaker' }, 20: { dust: 2 }, 25: { rainbow: 1 }, 30: { rainbow: 1, tt: 'Wall Street Legend' } }, i = l % 4;
+  return [F[l] || [{ lucky: 2 }, { coffee: 2 }, { energy: 1 }, { tax: 1 }][i], Q[l] || [{ potion: 1 }, { lucky: 3 }, { tax: 2 }, { energy: 2 }][i]]
+}
+const rewTxt = r => Object.keys(r).map(k => k === 'tt' ? 'Title “' + r[k] + '”' : r[k] + ' ' + (k === 'cg' ? 'Green clover' : k === 'co' ? 'Golden clover' : ITEMS[k][0]) + (r[k] > 1 && k !== 'coffee' ? 's' : '')).join(', ');
+function passCheck() { const s = passSeason(); if (st.pass.s !== s) { if (st.pass.s) st.gp.ipass = false; st.pass = { s, xp: 0, got: [], pgot: [] } } } // premium counts for one season
+function passXP(n) { passCheck(); const a = passLv(); st.pass.xp = Math.min(PASS_N * PASS_XP, st.pass.xp + n); const b = passLv(); if (b > a && st.tut >= TDONE) toast('Invest Pass level ' + b + '! Pick up your reward in Quests', 'gold') }
+let passT = 0; function passTick(dt) { passT += dt; if (passT < 20) return; passT -= 20; passXP(1) } // playing gives 180 per hour, quests give the most
+const passOpen = () => { let n = 0; for (let l = 1; l <= passLv(); l++) { if (!st.pass.got.includes(l)) n++; if (st.gp.ipass && !st.pass.pgot.includes(l)) n++ } return n };
+function passTake() { passCheck(); let n = 0; const get = r => { const o = Object.assign({}, r); if (o.tt) { if (!st.xtitles.includes(o.tt)) st.xtitles.push(o.tt); delete o.tt } grant(o); n++ }; for (let l = 1; l <= passLv(); l++) { const [f, p] = passRew(l); if (!st.pass.got.includes(l)) { st.pass.got.push(l); get(f) } if (st.gp.ipass && !st.pass.pgot.includes(l)) { st.pass.pgot.push(l); get(p) } } if (!n) return; SFX.fan(); toast(n + ' pass reward' + (n > 1 ? 's' : '') + ' picked up', 'gold'); drawAll(); save() }
+function passHTML() {
+  passCheck(); const lv = passLv(), xp = st.pass.xp - lv * PASS_XP, n = passOpen();
+  return `<div class="row"><div class="grow"><h3>Level ${lv} of ${PASS_N}</h3><span class="bar gn" style="display:block;margin:6px 0"><b style="width:${lv >= PASS_N ? 100 : xp / PASS_XP * 100}%"></b></span><small>${lv >= PASS_N ? 'Finished!' : fmt(xp) + ' / ' + PASS_XP + ' XP'}. ${passLeft()} day${passLeft() === 1 ? '' : 's'} left. Quest 100 XP, all three 200, first win on a tower floor 25, fusion 100, IPO 300, playing 180 per hour.</small></div><button class="btn lime" data-act="ptake" ${n ? '' : 'disabled'}>${n ? 'Take ' + n : 'Nothing yet'}</button></div>
+  ${st.gp.ipass ? '' : '<div class="row"><div class="grow"><h3>Premium row</h3><small>A second reward on every level. Levels you already have count at once. No worker and no luck is locked behind it.</small></div><button class="btn pink" data-act="buyr" data-id="ipass">100 R$, test it free</button></div>'}
+  <div class="pgr"><b>Level</b><b>Free</b><b>Premium</b>${Array.from({ length: PASS_N }, (_, i) => { const l = i + 1, [f, p] = passRew(l), c = (r, got, on) => `<span class="${got ? 'got' : l <= lv && on ? 'can' : ''}">${rewTxt(r)}${got ? ' ✓' : ''}</span>`; return `<b class="${l <= lv ? 'can' : ''}">${l}</b>${c(f, st.pass.got.includes(l), true)}${c(p, st.pass.pgot.includes(l), st.gp.ipass)}` }).join('')}</div>`
+}
+/* ---------- Holding: after 10 IPOs a deeper restart with bigger, lasting bonuses ---------- */
+const HOLD_AT = 10, holdInc = () => Math.pow(3, st.hold.n), holdLuck = () => 1 + .5 * st.hold.n;
+let holdArm = false;
+function doHolding() {
+  if (st.ipo < HOLD_AT || cine || BT.on) return; const board = towerTeam(), f = fresh(), hn = st.hr.n;
+  ['cash', 'ipo', 'shares', 'goal0', 'up', 'sup', 'inv', 'locks', 'desks', 'items', 'boost', 'pity', 'pityL', 'hr'].forEach(k => { st[k] = f[k] }); st.luckyArmed = false; st.armed = null; st.coach.hold = ''; st.coach.holdP = 0; st.hold.n++; st.hold.board = board; st.to.on = false; st.to.ev = null; PU.wait.length = 0; st.hr.n = hn;
+  if (st.charms.eq.length > charmSlots()) st.charms.eq.length = charmSlots(); curFloor = 0; st.floor = 0; [4, 5, 9].forEach(i => { st.inv[keyOf(i, 0, 0)] = 1; st.idx[i] = true }); bestPlace(false); closePanel(); checkAch(); drawAll(); save();
+  ipoDoneHtml = `<p class="big">Holding ${st.hold.n} founded!</p><div class="row"><div class="grow"><h3>Income ×${fmt(holdInc())} and luck ×${holdLuck()} forever</h3><small>The luck cap of every briefcase grows too.</small></div></div><div class="row"><div class="grow"><h3>Your board of directors</h3><small>${board.map(k => esc(parseK(k).u.name)).join(', ')} fight for you in the Rival Tower. They do not sit at desks any more.</small></div></div><div class="row"><div class="grow"><h3>All HR tables are open</h3><small>From the first minute, and the Fusion Lab too.</small></div></div><button class="btn lime" data-act="close">Let's go!</button>`;
+  if (ok3d) ipoCinematic({ n: 0, hold: st.hold.n, moved: true, grow: true }); else openPanel('ipodone')
+}
+function holdHTML() {
+  if (st.ipo < 8 && !st.hold.n) return ''; const ok = st.ipo >= HOLD_AT;
+  return H3('Holding') + `<div class="row"><div class="grow"><h3>${st.hold.n ? 'You own ' + st.hold.n + ' holding' + (st.hold.n > 1 ? 's' : '') + ': income ×' + fmt(holdInc()) + ', luck ×' + holdLuck() : 'Found a holding'}</h3><small>${ok ? '' : `Possible from IPO ${HOLD_AT}. `}You start again in the garage at IPO 0, without your workers, shares and share upgrades. Each holding gives <b>income ×3 and luck +50% forever</b> (the cap grows too) and opens all HR tables. You keep the index, recipes, coaches, charms, decor, clovers, titles, tower floors and passes. Your 5 rarest investors become the board and keep fighting in the tower.</small></div>${ok ? `<button class="btn pink" data-act="holding">${holdArm ? 'Press again to confirm' : 'Found holding ' + (st.hold.n + 1)}</button>` : ''}</div>`
+}
+/* ---------- Hostile takeover: only for players who switch it on. In the prototype the others are sample players ---------- */
+const TO_AT = 2, TO_T = 600, toOpen = () => st.ipo >= TO_AT || st.hold.n > 0;
+// three different people, better than what your own deals bring (luck ×60). Price: 30 minutes of what they earn, at least 2 minutes of your income
+function toOffers() { const L = []; for (let i = 0; L.length < 3 && i < 60; i++) { const t = clamp(Math.max(rollTier(luckNow() * 60), st.best - 3), 3, 9), u = pick(pool(t)); if (L.some(o => o.id === u.id)) continue; const m = Math.random() < .06 ? 1 : 0; L.push({ who: BOTS[Math.floor(Math.random() * BOTS.length)][0], id: u.id, m, price: Math.ceil(Math.max(5000, baseIncome() * 120, u.inc * MUT[m].m * 1800 * mult())), done: 0 }) } st.to.offers = L }
+const TO_P = .55; // chance that the worker says yes. No: half of the money comes back
+function toTry(i) { const o = st.to.offers[i]; if (!st.to.on || !o || o.done || st.cash < o.price) return; st.cash -= o.price; if (Math.random() < TO_P) { o.done = 1; st.to.w++; const u = UNITS[o.id], a = addUnit(u, o.m), e = { u, m: o.m, isNew: a.isNew, k: a.k, sold: a.sold || 0 }; syncDesks(); checkAch(); toast(u.name + ' leaves ' + o.who + ' and works for you now', 'lime'); SFX.fan(); if (!e.sold && u.t >= 5 && ok3d && !st.set.skip) pullLater({ best: e, all: [e], item: null, deskI: -1 }) } else { o.done = 2; st.cash += o.price / 2; toast(UNITS[o.id].name + ' stays with ' + o.who + '. Half of your money is back', 'pink'); SFX.no() } drawAll(); save() }
+// somebody wants one of yours: never locked ones, never your 3 best, never above Mythic
+function toTarget() { const top = Object.keys(st.inv).sort((a, b) => eff(b) - eff(a)).slice(0, 3); const L = Object.keys(st.inv).filter(k => { const u = parseK(k).u; return !st.locks[k] && !top.includes(k) && u.t >= 2 && u.t <= 6 && u.season !== 99 }); return L.length ? pick(L) : null }
+function toTick(dt) {
+  const O = st.to; if (!O.on || !toOpen() || BT.on || cine) return; if (O.ev) { O.ev.left -= dt; if (O.ev.left <= 0) toAnswer(false); return }
+  O.t -= dt; if (O.t > 0) return; O.t = TO_T; toOffers(); if (cur === 'workers' && tab.wk === 'to') render('workers'); const k = toTarget(); if (!k) return; O.ev = { who: BOTS[Math.floor(Math.random() * BOTS.length)][0], k, left: 40, price: Math.ceil(eff(k) * 300 * mult()) }; SFX.news(); drawEvent()
+}
+function toAnswer(keep) { const O = st.to, e = O.ev; if (!e) return; if (keep) { if (st.cash < e.price) { toast('Not enough money', 'pink'); return } st.cash -= e.price; O.d++; toast(parseK(e.k).u.name + ' stays with you', 'lime'); SFX.coin() } else if (st.inv[e.k] > 0) { removeUnit(e.k, 1); const g = eff(e.k) * 900 * mult(); st.cash += g; O.l++; if (st.set.autoPlace) bestPlace(false); else syncDesks(); toast(parseK(e.k).u.name + ' went to ' + e.who + '. You got $' + fmt(g), 'gold'); SFX.coin() } O.ev = null; drawAll(); drawEvent(); save(); if (cur === 'workers') render('workers') }
+const toBar = () => { const e = st.to.ev, u = parseK(e.k).u; return `<div class="pink evbox to">${esc(e.who)} wants your ${esc(u.name)}! ${e.left > 20 ? '40' : e.left > 10 ? '20' : '10'} s<span class="acts"><button class="btn lime sm" data-to="1">Keep, $${fmt(e.price)}</button><button class="btn g sm" data-to="0">Let go, +$${fmt(eff(e.k) * 900 * mult())}</button></span></div>` };
+function toHTML() {
+  if (!toOpen()) return `<div class="row"><div class="grow"><h3>Hostile takeover opens at IPO ${TO_AT}</h3><small>Poach workers from other players. Only for players who switch it on.</small></div></div>`; const O = st.to; if (O.on && !O.offers.length) toOffers();
+  let h = `<div class="row"><div class="grow"><h3>Hostile takeover</h3><small>Off: nobody can touch your team. On: you can poach workers from other players, and about every 10 minutes somebody wants one of yours. You can always pay to keep them, or let them go for 15 minutes of their income. Locked workers, your 3 best and everybody above Mythic are safe.</small></div><button class="btn ${O.on ? 'lime' : 'g'}" data-act="toon" aria-pressed="${O.on}">${O.on ? 'On' : 'Off'}</button></div>`;
+  if (!O.on) return h; h += H3('For grabs') + '<div class="cards">' + O.offers.map((o, i) => { const u = UNITS[o.id]; return `<div class="card wk" style="--rc:${TIERS[u.t].c}"><div class="pw">${faceHTML(u.id, o.m)}</div><div class="wi"><h3>${esc(u.name)}</h3><span class="in">$${fmt(u.inc * MUT[o.m].m)}/s</span><small><span class="ti">${TIERS[u.t].n}</span>${o.m ? ' <b class="mu m' + o.m + '">' + MUT[o.m].n + '</b>' : ''}<br>works for ${esc(o.who)}</small></div><div class="cb">${o.done ? `<span class="btn g dis">${o.done === 1 ? 'Works for you now' : 'Said no'}</span>` : `<button class="btn lime sm" data-act="totry" data-i="${i}" data-cost="${o.price}">Offer $${fmt(o.price)}</button>`}</div></div>` }).join('') + '</div>';
+  return h + `<p class="note">They say yes in ${Math.round(TO_P * 100)}% of all cases. If not, half of your money comes back. New names in ${fmtT(O.t)}. Poached: ${O.w}, defended: ${O.d}, lost: ${O.l}. The other players are samples in this prototype.</p>`
+}
+
 /* ================= HUD ================= */
 function toast(msg, cls) { const d = document.createElement('div'); d.className = 'toast ' + (cls || 'g'); d.textContent = msg; const t = $('#toasts'); t.appendChild(d); while (t.children.length > 2) t.firstChild.remove(); setTimeout(() => d.remove(), 2800) }
 let cardT = 0, banT = 0, ipoTold = false, hugoT = 0, lastL = 0;
@@ -3417,9 +3613,10 @@ function drawEvent() {
   const e = $('#ev'); let h = '';
   if (tax) h = `<button class="pink sm" id="evtax">Tax inspector! Tap to send him away · ${Math.ceil(tax.left)}s</button>`;
   else if (crash) h = `<div class="g evbox">STOP THE CRASH · $${fmt(crash.got)} / $${fmt(crash.goal)} · ${fmtT(crash.left)}<span class="bar gn"><b style="width:${Math.min(100, crash.got / crash.goal * 100)}%"></b></span></div>`;
+  else if (st.to.ev && !cine) h = toBar();
   else if (busHere() && !cine) h = `<button class="gold sm" id="evbus">The coach bus is here! Open · ${st.coach.left > 60 ? Math.ceil(st.coach.left / 60) + ' min' : Math.ceil(st.coach.left) + 's'}</button>`;
   else if (rushOn()) h = `<div class="gold evbox">WALL STREET RUSH · ×10 LUCK${st.boost.rush ? ' (' + fmtT(st.boost.rush) + ')' : ''}</div>`;
-  if (e.dataset.h !== h) { e.dataset.h = h; e.innerHTML = h; const b = $('#evtax'); if (b) b.onclick = shooTax; const q = $('#evbus'); if (q) q.onclick = () => openPanel('coach') }
+  if (e.dataset.h !== h) { e.dataset.h = h; e.innerHTML = h; const b = $('#evtax'); if (b) b.onclick = shooTax; const q = $('#evbus'); if (q) q.onclick = () => openPanel('coach'); e.querySelectorAll('[data-to]').forEach(t => { t.onclick = () => toAnswer(t.dataset.to === '1') }) }
 }
 const signText = () => (SIGNS[Math.min(st.ipo, 10)] + (curFloor ? ' · ' + floorName(curFloor) : '')).replaceAll(' · ', ' – ');
 function drawStatic() { $('#sign').textContent = signText(); $('#lc').textContent = 'max ×' + luckCap(); app.classList.toggle('zones', !!st.set.zones); updVip() }
@@ -3435,8 +3632,8 @@ function tickHud() {
   let aff = 0; UPG.forEach(u => { if (st.up[u.id] < u.max && st.cash >= cost(u)) aff++ }); SUPG.forEach(u => { if (st.sup[u.id] < u.max && st.shares >= scost(u)) aff++ }); const bu = $('#bdu'); bu.hidden = !aff; bu.textContent = aff;
   let it = 0; Object.values(st.items).forEach(v => it += v); const bi = $('#bdi'); bi.hidden = !it; bi.textContent = it;
   let mg = 0; Object.keys(st.inv).forEach(k => { if (st.inv[k] >= 3 && parseK(k).s < 3 && !st.locks[k]) mg++ }); const bw = $('#bdw'); bw.hidden = !mg; bw.textContent = mg;
-  const tt = towerTeam(), nx = rivalAt(st.tower.f + 1); $('#bdt').hidden = !(tt.length && teamPower(tt, nx.sec) > nx.pw * 1.05); // strong enough for the next rival
-  $('#dd').hidden = st.daily.last === today(); const qd = st.q.list.filter((i, j) => !st.q.got[j] && qVal(i) >= QPOOL[i][2]).length; $('#qd').hidden = !qd; $('#qs').textContent = st.q.got.filter(Boolean).length + '/3';
+  const tt = towerTeam(), nx = rivalAt(nextFloor()); $('#bdt').hidden = !(tt.length && st.tower.f < MAXF && teamPower(tt, nx.sec) > nx.pw * 1.05); // strong enough for the next rival
+  $('#dd').hidden = st.daily.last === today(); const qd = st.q.list.filter((i, j) => !st.q.got[j] && qVal(i) >= QPOOL[i][2]).length; $('#qd').hidden = !(qd || hourReady() || passOpen()); $('#qs').textContent = st.q.got.filter(Boolean).length + '/3';
   $('#nt').textContent = news ? fmtT(news.left) : st.tut < TDONE ? '' : fmtT(newsT); $('#go').classList.toggle('cool', cool > 0);
   if (ok3d) bellRing.visible = st.cash >= rq;
   if (cur) refreshCosts(); drawBoosts(); drawEvent()
@@ -3454,7 +3651,7 @@ const TUT = [
   { t: () => cur === 'workers' ? 'Tap PLACE BEST: your top team sits down.' : 'Open your TEAM.', at: () => cur === 'workers' ? '#wb [data-act=best]' : '[data-open=workers]' },
   { t: 'Keep investing! The Epic is coming…', at: () => '#go' },
   { t: () => st.cash >= 1000 ? (cur === 'upgrades' ? 'Buy AUTO-INVEST!' : 'You have $1,000! Open UPGRADES.') : 'EPIC! Now save $1,000 for AUTO-INVEST.', at: () => st.cash >= 1000 ? (cur === 'upgrades' ? '#wb [data-act=up][data-id=auto]' : '[data-open=upgrades]') : '#go' },
-  { t: () => st.armed ? 'Now INVEST with ×100 luck!' : 'A lucky clover for you! Tap it.', at: () => st.armed ? '#go' : '#clovers .cl' },
+  { t: () => st.armed ? 'Now INVEST with ' + CLV[0][4] + ' luck!' : 'A lucky clover for you! Tap it.', at: () => st.armed ? '#go' : '#clovers .cl' },
   { t: () => cur === 'workers' ? 'Tap PLACE BEST, quick!' : 'BREAKING: Tech ×2 just for you! Open your TEAM.', at: () => cur === 'workers' ? '#wb [data-act=best]' : '[data-open=workers]' },
   { t: 'Workers at their desks sometimes find a clover. Rarer worker = better chance!', next: 'Cool' },
   { seq: [['Daily gift: free stuff every day.', '[data-open=daily]'], ['Quests: 3 new ones every day.', '[data-open=quests]'], ['Battle: beat rich rivals in the tower for loot!', '[data-open=tower]'], ["You're ready, boss! Here's a lucky Horseshoe.", null]] }];
@@ -3514,24 +3711,27 @@ $('#tipS').addEventListener('click', () => { if (les) { lesGo(''); return } if (
 /* ================= PANELS ================= */
 const UI_ = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
 const UICON = { auto: UI_('<path d="M4 12a8 8 0 0 1 14-5l2 2"/><path d="M20 4v5h-5"/><path d="M20 12a8 8 0 0 1-14 5l-2-2"/><path d="M4 20v-5h5"/>'), luck: UI_('<circle cx="8" cy="8" r="3.5"/><circle cx="16" cy="8" r="3.5"/><circle cx="8" cy="16" r="3.5"/><circle cx="16" cy="16" r="3.5"/>'), speed: UI_('<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>'), desks: UI_('<path d="M3 10h18"/><path d="M5 10v10M19 10v10"/><rect x="8" y="4" width="8" height="6" rx="1"/>'), multi: UI_('<rect x="3" y="11" width="8" height="7" rx="1"/><rect x="13" y="11" width="8" height="7" rx="1"/><rect x="8" y="4" width="8" height="6" rx="1"/>'), pity: UI_('<path d="M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>'), item: UI_('<rect x="3" y="9" width="18" height="12" rx="1"/><path d="M3 13h18M12 9v12"/><path d="M12 9c-2-4-6-4-6-1s4 1 6 1c2 0 6 2 6-1s-4-3-6 1"/>'), off: UI_('<path d="M20 14a8 8 0 1 1-10-10 7 7 0 0 0 10 10z"/>'), inc: UI_('<path d="M12 2v20M17 6H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>'), clover: UI_('<circle cx="8" cy="8" r="3.5"/><circle cx="16" cy="8" r="3.5"/><circle cx="8" cy="16" r="3.5"/><circle cx="16" cy="16" r="3.5"/>'), mut: UI_('<path d="M6 3h12l3 6-9 12L3 9z"/>'), start: UI_('<path d="M5 19L19 5"/><path d="M9 5h10v10"/>') };
-let cur = null, tab = { ranks: 'deals', up: 'cash', idx: 'all', it: 'items' }, resetArm = false, awayHtml = '';
+let cur = null, tab = { ranks: 'deals', up: 'cash', idx: 'all', it: 'items', tw: 'fl', wk: 'team', qu: 'q' }, resetArm = false, awayHtml = '';
 const IPHONE = /iPhone|iPod/.test(navigator.userAgent), FRAMED = window.top !== window.self, STANDALONE = navigator.standalone === true || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
 const SHARE = '<svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px"><path d="M12 15V3M8 6.5L12 3l4 3.5M7 10H5v11h14V10h-2"/></svg>';
 const TITLES = { ipodone: 'IPO complete', subway: 'Subway', elevator: 'Elevator', workers: 'Your team', upgrades: 'Upgrades', items: 'Items and charms', index: 'Index', ranks: 'Leaderboards', tower: 'Rival Tower', coach: 'The coach bus', shop: 'Shop', daily: 'Daily reward', quests: 'Daily quests', settings: 'Settings', odds: 'Luck and odds', market: "Hugo's Hot Dogs & Deals", ipo: 'IPO bell', away: 'Welcome back', fs: 'Full screen', move: 'Your progress' };
-function openPanel(id) { if (cine || PU.on) return; hideLoot(); cur = id; app.classList.add('panel'); $('#layer').hidden = false; $('#wt').textContent = TITLES[id]; $('.win').dataset.w = id; const ic = document.querySelector(`#hud [data-open=${id}] svg.i`); $('#wi').innerHTML = ic ? ic.outerHTML : ''; render(id); tickHud(); SFX.click(); if (!TOUCH) setTimeout(() => $('#wx').focus(), 0) }
-function closePanel() { cur = null; mergeNote = ''; app.classList.remove('panel'); $('#layer').hidden = true; resetArm = false; cv.focus() }
+function openPanel(id) { if (cine || PU.on) return; hideLoot(); cur = id; app.classList.add('panel'); $('#layer').hidden = false; $('#wt').textContent = TITLES[id]; $('.win').dataset.w = id; const ic = document.querySelector(`#hud [data-open=${id}] svg.i`); $('#wi').innerHTML = ic ? ic.outerHTML : ''; render(id); $('#wb').scrollTop = 0; tickHud(); SFX.click(); if (!TOUCH) setTimeout(() => $('#wx').focus(), 0) }
+function closePanel() { cur = null; mergeNote = ''; holdArm = false; fusMsg = ''; app.classList.remove('panel'); $('#layer').hidden = true; resetArm = false; cv.focus() }
 $('#wx').addEventListener('click', closePanel); $('#scrim').addEventListener('click', closePanel);
 function refreshCosts() { document.querySelectorAll('#wb [data-cost]').forEach(b => { b.disabled = (b.dataset.cur === 'sh' ? st.shares : st.cash) < +b.dataset.cost }) }
 const H3 = t => `<h3 class="f sub">${t}</h3>`;
 const tabsH = (key, list) => `<div class="tabs">${list.map(([k, n]) => `<button class="g" data-act="tab" data-g="${key}" data-t="${k}" aria-pressed="${tab[key] === k}">${n}</button>`).join('')}</div>`;
+const QUT = () => [['q', 'Quests'], ['pass', 'Invest Pass' + (passOpen() ? ' (' + passOpen() + ')' : '')]];
+const WKT = [['team', 'Team'], ['hr', 'Recruiters'], ['fus', 'Fusion Lab'], ['to', 'Takeover']];
 function render(id) {
   const wb = $('#wb'), sc = wb.scrollTop; let h = '';
-  if (id === 'workers') {
+  if (id === 'workers' && tab.wk !== 'team') h = tabsH('wk', WKT) + (tab.wk === 'hr' ? hrHTML() : tab.wk === 'fus' ? fusHTML() : toHTML());
+  else if (id === 'workers') {
     const keysAll = Object.keys(st.inv).sort((a, b) => eff(b, false) - eff(a, false));
     const muts = [['paint', 1, 'Gold'], ['dust', 2, 'Diamond'], ['rainbow', 3, 'Rainbow']].filter(x => st.items[x[0]]);
     const sb = setBonus(), SB = Object.keys(sb).map(k => k + ' +20%'); if (bullBear()) SB.push('Bull & Bear +50%');
-    h = `<div class="bar2"><div class="stat"><small>Income</small><b>$${fmt(income())}/s</b></div><div class="stat"><small>Desks · room ${deskCap()}</small><b>${Math.min(st.desks.length, deskN())}/${deskN()}</b></div>${floorsFor(st.ipo) ? `<div class="stat"><small>Floors</small><b>${floorsFor(st.ipo) + 1}</b></div>` : ''}<div class="stat"><small>Team</small><b>${totalUnits()}/500</b></div><button class="btn lime" data-act="best">Place best</button>${mergeCount() > 1 ? `<button class="btn gold" data-act="mergeall">Merge all (${mergeCount()})</button>` : ''}</div>
-  ${mergeNote ? `<p class="mnote" role="status">${esc(mergeNote)}</p>` : ''}<p class="note">${SB.length ? 'Set bonus: ' + SB.join(' · ') : '5 workers of one sector at desks give +20% for that sector.'}${muts.length ? ' Tap Gold, Diamond or Rainbow on a worker to use your items.' : ''}<br><b>Merge</b> turns 3 the same into one ★ that earns ×${STAR}. <b>Lock</b> keeps a worker safe from selling and merging. <b>Sell</b> pays 1 minute of income.</p><div class="cards">` +
+    h = (st.ipo || st.hold.n ? tabsH('wk', WKT) : '') + `<div class="bar2"><div class="stat"><small>Income</small><b>$${fmt(income())}/s</b></div><div class="stat"><small>Desks · room ${deskCap()}</small><b>${Math.min(st.desks.length, deskN())}/${deskN()}</b></div>${floorsFor(st.ipo) ? `<div class="stat"><small>Floors</small><b>${floorsFor(st.ipo) + 1}</b></div>` : ''}<div class="stat"><small>Team</small><b>${totalUnits()}/500</b></div><button class="btn lime" data-act="best">Place best</button>${st.gp.amerge ? '<div class="stat"><small>Auto Merge</small><b>On</b></div>' : `<button class="btn pink am" data-act="buyr" data-id="amerge">Auto Merge, ${SHOPP.find(x => x[0] === 'amerge')[3]} R$</button>`}</div>
+  ${mergeNote ? `<p class="mnote" role="status">${esc(mergeNote)}</p>` : ''}<p class="note">${SB.length ? 'Set bonus: ' + SB.join(' · ') + '.' : '5 workers of one sector at desks give +20% for that sector.'}${muts.length ? ' Tap Gold, Diamond or Rainbow on a worker to use your items.' : ''}<br><b>Merge</b> turns 3 the same into one ★ that earns ×${STAR}. ${st.gp.amerge ? 'Auto Merge does it for you.' : '<b>Auto Merge</b> does it for you, forever (free to test here).'} <b>Lock</b> keeps a worker safe from selling and merging. <b>Sell</b> pays 1 minute of income.</p><div class="cards">` +
       (keysAll.map(k => { const { u, m, s } = parseK(k); const od = onDesk(k), n = st.inv[k], lk = !!st.locks[k], c = TIERS[u.t].c;
         return `<div class="card wk${od ? ' on' : ''}" data-w="${k}" style="--rc:${c}"><div class="pw">${faceHTML(u.id, m)}<b>×${n}</b></div><div class="wi"><h3>${esc(u.name)}${s ? ' <span class="st">' + '★'.repeat(s) + '</span>' : ''}</h3><span class="in">$${fmt(eff(k))}/s</span><small><span class="ti">${TIERS[u.t].n}</span>${m ? ' <b class="mu m' + m + '">' + MUT[m].n + '</b>' : ''}${od ? ', ' + od + ' at desk' + (od > 1 ? 's' : '') : ''}<br>${ABIL[u.id] ? '★ ' + ABIL[u.id][0] : 'IR:' + u.tk + ', ' + u.sec}</small></div>
         <div class="cb">${n >= 3 && s < 3 && !lk ? `<button class="btn gold sm" data-act="merge" data-k="${k}">Merge 3 → ★ ×${STAR}</button>` : ''}${muts.filter(x => x[1] > m).map(x => `<button class="btn aqua sm" data-act="mut" data-k="${k}" data-i="${x[0]}" data-to="${x[1]}">${x[2]}</button>`).join('')}<button class="btn g sm" data-act="lock" data-k="${k}" aria-pressed="${lk}" >${lk ? 'Locked' : 'Lock'}</button>${!lk ? `<button class="btn g sm" data-act="sell" data-k="${k}">Sell $${fmt(eff(k) * 60 * mult())}</button>` : ''}</div></div>` }).join('') || '<p>No workers yet. Press INVEST!</p>') + '</div>'
@@ -3548,13 +3748,13 @@ function render(id) {
     h = tabsH('it', [['items', 'Items'], ['charms', 'Charms'], ['clovers', 'Clovers'], ['craft', 'Workshop']]);
     if (tab.it === 'items') h += '<div class="cards">' + Object.keys(ITEMS).map(k => { const n = st.items[k], rc = RARC[itemRar(k)] === '#FFFFFF' ? '#BFE3F5' : RARC[itemRar(k)]; return `<div class="card${n ? '' : ' off'}"><div class="ch"><span class="itc" style="--rc:${rc}">${icon(k)}</span><div><h3>${ITEMS[k][0]} <span class="cnt">×${n}</span></h3><small>${ITEMS[k][1]}</small></div></div><button class="btn aqua" data-act="use" data-id="${k}" ${n ? '' : 'disabled'}>${k === 'lucky' ? (st.luckyArmed ? 'Put away' : 'Get ready') : ['paint', 'dust', 'rainbow'].includes(k) ? 'Pick a worker' : 'Use'}</button></div>` }).join('') + `</div><p class="note">Drop odds: ${(() => { let tot = 0; DROPS.forEach(d => tot += d[1]); return DROPS.map(d => ITEMS[d[0]][0] + ' ' + (d[1] / tot * 100).toFixed(1) + '%').join(', ') })()}.</p>`;
     if (tab.it === 'charms') h += `<p class="note">${charmSlots()} slot${charmSlots() > 1 ? 's' : ''} (one more at IPO 3). Charms and decor stay after an IPO.</p><div class="cards">` + Object.keys(CHARMS).map(k => { const c = CHARMS[k], own = st.charms.owned[k], on = st.charms.eq.includes(k); return `<div class="card${own ? '' : ' off'}"><h3>${c[0]}</h3><small>${c[1]}${own ? '' : ' · not found yet'}</small>${own ? `<button class="btn ${on ? 'lime' : 'g'}" data-act="charm" data-id="${k}" aria-pressed="${on}">${on ? 'Equipped' : 'Equip'}</button>` : ''}</div>` }).join('') + Object.keys(DECOR).map(k => `<div class="card${st.decor[k] ? '' : ' off'}"><h3>${DECOR[k][0]}</h3><small>Office decor · ${DECOR[k][1]}${st.decor[k] ? ' · in your office' : ' · not found yet'}</small></div>`).join('') + '</div>';
-    if (tab.it === 'clovers') h += `<p class="note">Only workers at desks find clovers, and only rarely: the rarer the worker, the better the chance. Tap a clover next to your luck to use it. Clovers stay after an IPO.</p><div class="cards">` + CLV.map(c => `<div class="card"><div class="ch"><span class="itc" style="--rc:${c[2]}"><svg viewBox="0 0 18 20"><g fill="${c[2]}"><circle cx="5.5" cy="5.5" r="4"/><circle cx="12.5" cy="5.5" r="4"/><circle cx="5.5" cy="12.5" r="4"/><circle cx="12.5" cy="12.5" r="4"/></g></svg></span><div><h3>${c[1]} <span class="cnt">×${st.cl[c[0]]}</span></h3><small>${c[4]} luck for one deal, above the cap</small></div></div></div>`).join('') + '</div>';
+    if (tab.it === 'clovers') h += `<p class="note">Only workers at desks find clovers, and only rarely: the rarer the worker, the better the chance. Tap a clover next to your luck to use it. Clovers stay after an IPO.</p><div class="cards">` + CLV.map((c, i) => `<div class="card"><div class="ch"><span class="itc" style="--rc:${c[2]}"><svg viewBox="0 0 18 20"><g fill="${c[2]}"><circle cx="5.5" cy="5.5" r="4"/><circle cx="12.5" cy="5.5" r="4"/><circle cx="5.5" cy="12.5" r="4"/><circle cx="12.5" cy="12.5" r="4"/></g></svg></span><div><h3>${c[1]} <span class="cnt">×${st.cl[c[0]]}</span></h3><small>${c[4]} luck for one deal, above the cap. Always ${CLMIN[i]} or better</small></div></div></div>`).join('') + '</div>';
     if (tab.it === 'craft') h += '<div class="cards">' + [['10 Lucky Deals', '1 Green clover', st.items.lucky >= 10], ['10 Green clovers', '1 Golden clover', st.cl.g >= 10], ['10 Golden clovers', '1 Diamond clover', st.cl.o >= 10], ['3 Gold Paint', '1 Diamond Dust', st.items.paint >= 3], ['5 Diamond Dust', '1 Rainbow Spray', st.items.dust >= 5]].map(([a, b, ok], i) => `<div class="card${ok ? '' : ' off'}"><h3>${a}</h3><small>→ ${b}</small><button class="btn lime" data-act="craft" data-i="${i}" ${ok ? '' : 'disabled'}>Craft</button></div>`).join('') + '</div>';
   }
   if (id === 'index') {
-    const done = idxTiers(); h = tabsH('idx', [['all', 'Workers'], ['season', 'Seasonal'], ['ach', 'Achievements']]);
+    const done = idxTiers(); h = tabsH('idx', [['all', 'Workers'], ['season', 'Special'], ['ach', 'Achievements']]);
     if (tab.idx === 'all') h += `<div class="row"><div class="grow"><small>Found</small><div class="big">${idxFound()} / ${CORE.length}</div></div><div class="grow"><small>Full rarities</small><div class="big">${done} (luck +${done * 5}%)</div></div></div><div class="grid">` + CORE.map(u => st.idx[u.id] ? `<div class="ix" style="--rc:${TIERS[u.t].c}"><div class="pw">${faceHTML(u.id)}</div><b>${esc(u.name)}</b><small><span class="ti">${TIERS[u.t].n}</span><br>IR:${u.tk}, $${fmt(u.inc)}/s<br>${ABIL[u.id] ? '★ ' + ABIL[u.id][0] : u.sec}</small></div>` : `<div class="ix no" style="--rc:${TIERS[u.t].c}"><div class="pw">${faceHTML(u.id, 0, true)}</div><b>????</b><small><span class="ti">${TIERS[u.t].n}</span></small></div>`).join('') + '</div>';
-    if (tab.idx === 'season') h += `<p class="note">Seasonal workers are only in briefcases during their month and come back every year. They give no luck bonus, so missing one costs you nothing.</p><div class="grid">` + UNITS.filter(u => u.season).map(u => `<div class="ix${st.idx[u.id] ? '' : ' no'}" style="--rc:${TIERS[u.t].c}"><div class="pw">${faceHTML(u.id, 0, !st.idx[u.id])}</div><b>${st.idx[u.id] ? esc(u.name) : '????'}</b><small>${TIERS[u.t].n} · ${['', 'January', 'February', 'March', 'April', 'May', 'June', 'July and August', 'August', 'September', 'October', 'November', 'December'][u.season]}${inSeason(u) ? ' · in briefcases now' : ''}</small></div>`).join('') + '</div>';
+    if (tab.idx === 'season') h += `<p class="note">Seasonal workers are only in briefcases during their month and come back every year. They give no luck bonus, so missing one costs you nothing.</p><div class="grid">` + UNITS.filter(u => u.season && u.season !== 99).map(u => `<div class="ix${st.idx[u.id] ? '' : ' no'}" style="--rc:${TIERS[u.t].c}"><div class="pw">${faceHTML(u.id, 0, !st.idx[u.id])}</div><b>${st.idx[u.id] ? esc(u.name) : '????'}</b><small>${TIERS[u.t].n} · ${['', 'January', 'February', 'March', 'April', 'May', 'June', 'July and August', 'August', 'September', 'October', 'November', 'December'][u.season]}${inSeason(u) ? ' · in briefcases now' : ''}</small></div>`).join('') + '</div>' + H3('Fusions, only from the Fusion Lab') + '<div class="grid">' + FUS.map(({ u }) => `<div class="ix${st.idx[u.id] ? '' : ' no'}" style="--rc:${TIERS[u.t].c}"><div class="pw">${faceHTML(u.id, 0, !st.idx[u.id])}</div><b>${st.idx[u.id] ? esc(u.name) : '????'}</b><small>${TIERS[u.t].n}${st.idx[u.id] ? '<br>$' + fmt(u.inc) + '/s' : ''}</small></div>`).join('') + '</div>';
     if (tab.idx === 'ach') h += `<p class="note">Pick a title to show above your head. Auras from Immortal, Megacorp Boss and Complete glow around you.</p>` + st.xtitles.map(t => `<div class="row"><div class="grow"><h3>${esc(t)}</h3><small>Shop title</small></div><button class="btn ${st.title === t ? 'lime' : 'g'}" data-act="title" data-t="${esc(t)}">${st.title === t ? 'Shown' : 'Show title'}</button></div>`).join('') + ACH.map(a => { const got = st.ach[a[0]], au = AURAS[a[0]]; return `<div class="row"${got ? '' : ' style="opacity:.6"'}><div class="grow"><h3>${a[1]}</h3><small>${a[2]} · Reward: ${a[5]}</small></div>${got ? `<div class="acts">${au ? `<button class="btn ${st.aura === a[0] ? 'lime' : 'g'}" data-act="aura" data-t="${a[0]}">${st.aura === a[0] ? 'Aura on' : 'Show aura'}</button>` : ''}<button class="btn ${st.title === a[1] ? 'lime' : 'g'}" data-act="title" data-t="${esc(a[1])}">${st.title === a[1] ? 'Shown' : 'Show title'}</button></div>` : '<span class="note">Locked</span>'}</div>` }).join('')
   }
   if (id === 'tower') h = towerHTML();
@@ -3566,7 +3766,7 @@ function render(id) {
   if (id === 'shop') { const cardS = p => { const on = p[4] === 'pass' ? !!st.gp[p[0]] : p[4] === 'once' ? st.starter : false; return `<div class="card sh${on ? ' own' : ''}"><div class="ch"><div><h3>${esc(p[1])}</h3><small>${esc(p[2])}</small></div><span class="rbx">${p[3]} R$</span></div><button class="btn ${on ? 'lime' : 'pink'}" data-act="buyr" data-id="${p[0]}" ${p[4] === 'once' && on ? 'disabled' : ''}>${on ? (p[4] === 'pass' ? 'Owned · tap to remove' : 'Owned') : 'Test it free'}</button></div>` };
     h = `<p class="note">Prototype: every purchase can be tested for free.</p>` + H3('Gamepasses') + '<div class="cards">' + SHOPP.filter(p => p[4] === 'pass').map(cardS).join('') + '</div>' + H3('Boosts and packs') + '<div class="cards">' + SHOPP.filter(p => p[4] !== 'pass').map(cardS).join('') + '</div>' }
   if (id === 'daily') { const can = st.daily.last !== today(); h = `<div class="days">${DAILY.map((d, i) => `<div class="${i === st.daily.day ? 'now' : i < st.daily.day ? 'done' : ''}"><b>Day ${i + 1}</b>${d[0]}</div>`).join('')}</div><p class="note">Missing a day only pauses your streak.</p><button class="btn lime" data-act="daily" ${can ? '' : 'disabled'}>${can ? 'Claim day ' + (st.daily.day + 1) : 'Come back tomorrow'}</button>` }
-  if (id === 'quests') h = st.q.list.map((qi, j) => { const q = QPOOL[qi], v = qVal(qi), done = v >= q[2]; return `<div class="row"><div class="grow"><h3>${q[1]}</h3><small>${q[0] === 'earn' ? (done ? 'Done' : '$' + fmt(st.q.prog.earnAmt || 0) + ' / $' + fmt(st.q.earn0)) : v + ' / ' + q[2]} · Reward: ${q[4]}</small><span class="bar gn" style="display:block;margin-top:6px"><b style="width:${q[0] === 'earn' ? Math.min(100, (st.q.prog.earnAmt || 0) / st.q.earn0 * 100) : v / q[2] * 100}%"></b></span></div><button class="btn lime" data-act="quest" data-i="${j}" ${done && !st.q.got[j] ? '' : 'disabled'}>${st.q.got[j] ? 'Claimed' : 'Claim'}</button></div>` }).join('') + `<div class="row"><div class="grow"><h3>All three done</h3><small>Bonus: 1 Green clover</small></div><button class="btn lime" data-act="qbonus" ${st.q.got.every(Boolean) && st.q.got.length === 3 && !st.q.bonus ? '' : 'disabled'}>${st.q.bonus ? 'Claimed' : 'Claim'}</button></div><p class="note">New quests every day.</p>`;
+  if (id === 'quests' && tab.qu === 'pass') h = tabsH('qu', QUT()) + passHTML(); else if (id === 'quests') h = tabsH('qu', QUT()) + `<div class="row"><div class="grow"><h3>Play for 1 hour today</h3><small>${st.hour.got ? 'Done, comes back tomorrow' : Math.floor(st.hour.t / 60) + ' / 60 min'} · Reward: 1 Diamond clover</small><span class="bar gn" style="display:block;margin-top:6px"><b style="width:${st.hour.t / HOUR * 100}%"></b></span></div><button class="btn aqua" data-act="hour" ${hourReady() ? '' : 'disabled'}>${st.hour.got ? 'Claimed' : 'Claim'}</button></div>` + st.q.list.map((qi, j) => { const q = QPOOL[qi], v = qVal(qi), done = v >= q[2]; return `<div class="row"><div class="grow"><h3>${q[1]}</h3><small>${q[0] === 'earn' ? (done ? 'Done' : '$' + fmt(st.q.prog.earnAmt || 0) + ' / $' + fmt(st.q.earn0)) : v + ' / ' + q[2]} · Reward: ${q[4]}</small><span class="bar gn" style="display:block;margin-top:6px"><b style="width:${q[0] === 'earn' ? Math.min(100, (st.q.prog.earnAmt || 0) / st.q.earn0 * 100) : v / q[2] * 100}%"></b></span></div><button class="btn lime" data-act="quest" data-i="${j}" ${done && !st.q.got[j] ? '' : 'disabled'}>${st.q.got[j] ? 'Claimed' : 'Claim'}</button></div>` }).join('') + `<div class="row"><div class="grow"><h3>All three done</h3><small>Bonus: 1 Green clover</small></div><button class="btn lime" data-act="qbonus" ${st.q.got.every(Boolean) && st.q.got.length === 3 && !st.q.bonus ? '' : 'disabled'}>${st.q.bonus ? 'Claimed' : 'Claim'}</button></div><p class="note">New quests every day.</p>`;
   if (id === 'odds') { const L = luckNow() * evMult(), o = odds(L); h = `<div class="row"><div class="grow"><small>Your luck</small><div class="big">×${L < 100 ? L.toFixed(2) : fmt(L)}</div><small>${CASES[caseIdx()].n} briefcase, cap ×${luckCap()}. Clovers, server luck and events go above the cap.</small></div></div>` + [...Array(11)].map((_, i) => 11 - i).map(t => `<div class="row" style="padding:8px 12px"><span class="sw3" style="background:${TIERS[t].c}"></span><div class="grow"><h3 style="font-size:16px">${TIERS[t].n}</h3></div><b>${o[t] >= .0005 ? (o[t] * 100).toFixed(2) + '%' : ''}${o[t] < .01 ? (o[t] >= .0005 ? ', ' : '') + '1 in ' + fmt(1 / o[t]) : ''}</b></div>`).join('') + `<p class="note">Odds add up to 100% and update live with boosts.</p>` }
   if (id === 'settings') {
     const sel = (sid, opts, v) => `<select id="${sid}">${opts.map(([a, b]) => `<option value="${a}" ${String(v) === String(a) ? 'selected' : ''}>${b}</option>`).join('')}</select>`;
@@ -3584,7 +3784,7 @@ function render(id) {
   <div class="row"><div class="grow"><h3>Next deal rarity</h3><small>To preview every animation</small></div>${sel('spv', [[0, 'By the odds']].concat(TIERS.slice(1).map((t, i) => [i + 1, t.n])), st.set.preview)}</div>
   <div class="row"><div class="grow"><h3>Add things</h3></div><div class="acts"><button class="btn lime" data-act="cheat" data-v="m">+$1M</button><button class="btn lime" data-act="cheat" data-v="c">+3 green clovers</button><button class="btn gold" data-act="cheat" data-v="co">+3 golden clovers</button><button class="btn aqua" data-act="cheat" data-v="cd">+1 diamond clover</button><button class="btn lime" data-act="cheat" data-v="i">+1 of each item</button></div></div>
   <div class="row"><div class="grow"><h3>Add things</h3></div><div class="acts"><button class="btn lime" data-act="cheat" data-v="ipo">Money for the next IPO</button></div></div>
-  <div class="row"><div class="grow"><h3>Start an event now</h3></div><div class="acts"><button class="btn gold" data-act="cheat" data-v="bus">Coach bus</button><button class="btn gold" data-act="cheat" data-v="rush">Wall Street Rush</button><button class="btn gold" data-act="cheat" data-v="crash">Big crash</button><button class="btn gold" data-act="cheat" data-v="tax">Tax inspector</button><button class="btn gold" data-act="cheat" data-v="news">Market news</button><button class="btn gold" data-act="cheat" data-v="ny">New Year ball drop (20 s)</button></div></div>
+  <div class="row"><div class="grow"><h3>Start an event now</h3></div><div class="acts"><button class="btn gold" data-act="cheat" data-v="bus">Coach bus</button><button class="btn gold" data-act="cheat" data-v="to">Takeover offer</button><button class="btn gold" data-act="cheat" data-v="xp">+2 pass levels</button><button class="btn gold" data-act="cheat" data-v="hour">Skip to 1 hour played</button><button class="btn gold" data-act="cheat" data-v="rush">Wall Street Rush</button><button class="btn gold" data-act="cheat" data-v="crash">Big crash</button><button class="btn gold" data-act="cheat" data-v="tax">Tax inspector</button><button class="btn gold" data-act="cheat" data-v="news">Market news</button><button class="btn gold" data-act="cheat" data-v="ny">New Year ball drop (20 s)</button></div></div>
   <div class="row"><div class="grow"><h3>Your progress</h3><small>${saveBad ? 'This browser blocks saving. Copy your code.' : 'Saved on this device. Move it to another phone or into the iPhone icon with a code'}</small></div><button class="btn aqua" data-act="gomove">Save code</button></div>
   <div class="row"><div class="grow"><h3>Game version</h3><small>${VER === 'dev' ? 'Local copy' : VER}${verDate ? ', built ' + verDate : ''}. New versions load by themselves.${errLast ? '<br>Last problem: ' + esc(errLast.slice(0, 160)) : ''}</small></div>${VER === 'dev' ? '' : '<button class="btn g" data-act="ver">Check now</button>'}</div>
   <div class="row"><div class="grow"><h3>Start over</h3><small>Deletes your progress in this browser</small></div><button class="btn pink" data-act="reset">${resetArm ? 'Press again to confirm' : 'Reset'}</button></div>`
@@ -3598,7 +3798,7 @@ function render(id) {
   <div class="kv"><div class="row"><div class="grow"><h3>You keep</h3><small>All workers with mutations and stars, all clovers, charms and decor, shares and share upgrades, briefcase tier, building, index, achievements, leaderboard values</small></div></div><div class="row"><div class="grow"><h3>You lose</h3><small>Money, all money upgrades (desks and Auto-Invest too), consumable items. New upgrade prices ×${IPO_PRICE}</small></div></div></div>
   ${lost.length ? `<div class="row" style="box-shadow:0 0 0 2.5px var(--pink)"><div class="grow"><h3>These items will be lost</h3><small>${lost.join(', ')}. Use them now?</small></div><button class="btn aqua" data-act="goitems">Open items</button></div>` : ''}
   <p class="note">After the IPO: ${lobbyBase() + FREE_DESKS * floorsFor(st.ipo + 1)} desks are ready, ${floorsFor(st.ipo + 1) > floorsFor(st.ipo) ? 'some of them on your new floor. Y' : 'y'}our best workers sit down on their own.</p>
-  <button class="btn gold" data-act="ipo" ${ok ? '' : 'disabled'}>${ok ? 'Ring the bell' : 'Not enough money yet'}</button>` }
+  <button class="btn gold" data-act="ipo" ${ok ? '' : 'disabled'}>${ok ? 'Ring the bell' : 'Not enough money yet'}</button>` + holdHTML() }
   if (id === 'subway') h = `<p class="note">Every plot has a stop. Pick where to ride.</p>` + SUBWAY.slice().sort((a, b) => (b.id === 'plaza') - (a.id === 'plaza') || (b.me - a.me)).map(d => { const here = Math.hypot(P.x - d.x, P.z - d.z) < 6; return `<div class="row"><div class="grow"><h3>${esc(d.name)}</h3><small>${d.id === 'plaza' ? 'The Exchange, IPO bell, leaderboards, hot dog stand' : d.me ? 'Your desks and the deal briefcase' : 'Visit another office'}</small></div>${here ? '<span class="note">You are here</span>' : `<button class="btn ${d.id === 'plaza' ? 'gold' : d.me ? 'lime' : 'aqua'}" data-act="ride" data-id="${d.id}">Ride</button>`}</div>` }).join('');
   if (id === 'elevator') { const nf = floorsFor(st.ipo); h = `<p class="note">Your best workers sit in the lobby, the next ones go upstairs. Deals open in the lobby.</p>`;
     for (let f = nf; f >= 0; f--) { const d = floorDesks(f); let b = null; d.ids.forEach(i => { if (!st.desks[i] || i >= deskN()) return; const u = parseK(st.desks[i]).u; if (!b || u.t > b.t) b = u });
@@ -3637,34 +3837,36 @@ $('#wb').addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b || b.disabled) return; const a = b.dataset.act; saveT = 9; // save right after every press
   if (a === 'up') buyUp(b.dataset.id); if (a === 'sup') buySup(b.dataset.id); if (a === 'use') useItem(b.dataset.id);
   if (a === 'best') { bestPlace(true); if (news && news.m !== 1) qProg('news', 1); SFX.coin(); toast('Best workers placed'); render('workers'); if (st.tut === 4) tutGo(5); if (st.tut === 8 && news && news.practice) { news = null; drawNews(); updNewsMarks(); tutGo(9) } }
-  if (a === 'merge') { mergeNote = ''; const k = b.dataset.k, y0 = b.getBoundingClientRect().top; merge(k); render('workers'); const c = document.querySelector(`#wb .wk[data-w="${k}"]`), b2 = c && c.querySelector('[data-act=merge]'); if (c) { c.classList.add('took'); if (b2) $('#wb').scrollTop += b2.getBoundingClientRect().top - y0 } } if (a === 'mergeall') { mergeAll(); render('workers') } if (a === 'sell') { sell(b.dataset.k); render('workers') }
-  if (a === 'lock') { const k = b.dataset.k; if (st.locks[k]) delete st.locks[k]; else st.locks[k] = true; SFX.click(); render('workers') }
+  if (a === 'merge') { mergeNote = ''; const k = b.dataset.k, y0 = b.getBoundingClientRect().top; merge(k); render('workers'); const c = document.querySelector(`#wb .wk[data-w="${k}"]`), b2 = c && c.querySelector('[data-act=merge]'); if (c) { c.classList.add('took'); if (b2) $('#wb').scrollTop += b2.getBoundingClientRect().top - y0 } } if (a === 'sell') { sell(b.dataset.k); render('workers') }
+  if (a === 'lock') { const k = b.dataset.k; if (st.locks[k]) { delete st.locks[k]; if (st.gp.amerge && autoMerge(k)) syncDesks() } else st.locks[k] = true; SFX.click(); render('workers') }
   if (a === 'mut') { mutate(b.dataset.k, b.dataset.i, +b.dataset.to); render('workers') }
   if (a === 'craft') craft(+b.dataset.i); if (a === 'charm') equipCharm(b.dataset.id);
-  if (a === 'tab') { tab[b.dataset.g] = b.dataset.t; render(cur) }
+  if (a === 'tab') { tab[b.dataset.g] = b.dataset.t; render(cur); $('#wb').scrollTop = 0 }
   if (a === 'title') { st.title = b.dataset.t; updTag(); render('index') }
   if (a === 'daily') { grant(DAILY[st.daily.day][1]); toast('Claimed: ' + DAILY[st.daily.day][0], 'lime'); toast('Tomorrow: ' + DAILY[(st.daily.day + 1) % 7][0], 'g'); st.daily.day = (st.daily.day + 1) % 7; st.daily.last = today(); SFX.coin(); drawAll(); render('daily') }
-  if (a === 'quest') { const j = +b.dataset.i; st.q.got[j] = true; grant(QPOOL[st.q.list[j]][3]); SFX.coin(); drawAll(); render('quests') }
-  if (a === 'qbonus') { st.q.bonus = true; st.cl.g++; SFX.clover(); drawAll(); render('quests') }
+  if (a === 'quest') { const j = +b.dataset.i; st.q.got[j] = true; grant(QPOOL[st.q.list[j]][3]); SFX.coin(); passXP(100); drawAll(); render('quests') }
+  if (a === 'qbonus') { st.q.bonus = true; st.cl.g++; passXP(200); SFX.clover(); drawAll(); render('quests') }
   if (a === 'set') { st.set[b.dataset.k] = !st.set[b.dataset.k]; drawStatic(); render('settings') }
   if (a === 'asell') { const t = +b.dataset.t; st.autoSell[t] = !st.autoSell[t]; render('settings') }
-  if (a === 'cheat') { const v = b.dataset.v; if (v === 'm') st.cash += 1e6; if (v === 'c') st.cl.g += 3; if (v === 'co') st.cl.o += 3; if (v === 'cd') st.cl.d += 1; if (v === 'i') Object.keys(st.items).forEach(k => st.items[k]++); if (v === 'bus') busCall(); if (v === 'rush') st.boost.rush = 180; if (v === 'crash') crashT = 0; if (v === 'tax') taxT = 0; if (v === 'news') { if (news) news.left = 0; newsT = 0; if (st.tut < TDONE) { toast('Market news starts after the tutorial'); } } if (v === 'ipo') st.cash = Math.max(st.cash, ipoReq()); if (v === 'ny') { nyTest = 20; drawStage() } SFX.coin(); drawAll(); if (['crash', 'tax', 'news', 'rush', 'ny'].includes(v)) closePanel() }
+  if (a === 'cheat') { const v = b.dataset.v; if (v === 'm') st.cash += 1e6; if (v === 'c') st.cl.g += 3; if (v === 'co') st.cl.o += 3; if (v === 'cd') st.cl.d += 1; if (v === 'i') Object.keys(st.items).forEach(k => st.items[k]++); if (v === 'bus') busCall(); if (v === 'to') { st.to.on = true; st.to.t = .1 } if (v === 'xp') passXP(1000); if (v === 'hour') { hourTick(0); st.hour.got = false; st.hour.t = HOUR - 5 } if (v === 'rush') st.boost.rush = 180; if (v === 'crash') crashT = 0; if (v === 'tax') taxT = 0; if (v === 'news') { if (news) news.left = 0; newsT = 0; if (st.tut < TDONE) { toast('Market news starts after the tutorial'); } } if (v === 'ipo') st.cash = Math.max(st.cash, ipoReq()); if (v === 'ny') { nyTest = 20; drawStage() } SFX.coin(); drawAll(); if (['crash', 'tax', 'news', 'rush', 'ny'].includes(v)) closePanel() }
   if (a === 'reset') { if (!resetArm) { resetArm = true; render('settings'); return } resetArm = false; noSave = true; try { localStorage.removeItem(KEY); localStorage.removeItem(BAK) } catch (err) { } location.reload() }
   if (a === 'ver') { b.disabled = true; verCheck(true) }
   if (a === 'gomove') openPanel('move'); if (a === 'copycode') copyCode(); if (a === 'pastecode') { const f = $('#cin'); navigator.clipboard?.readText ? navigator.clipboard.readText().then(t => { f.value = t.slice(0, 400000); loadCode(false) }, () => f.focus()) : f.focus() } if (a === 'loadcode') loadCode(true)
+  if (a === 'hour') { hourTake(); render('quests') } if (a === 'hrput') { hrPut(b.dataset.k); render('workers') } if (a === 'hrback') { hrBack(+b.dataset.i); render('workers') } if (a === 'fsel') { fusToggle(b.dataset.k); render('workers') } if (a === 'fuse') { if (!fuse() && cur) { render('workers'); $('#wb').scrollTop = 0 } } if (a === 'ffill') { fusSel = FUS[+b.dataset.i].ids.map(id => fusBest(id)[0]).filter(Boolean); fusMsg = ''; SFX.click(); render('workers'); $('#wb').scrollTop = 0 }
+  if (a === 'toon') { st.to.on = !st.to.on; if (!st.to.on) st.to.ev = null; SFX.click(); drawEvent(); save(); render('workers') } if (a === 'totry') { toTry(+b.dataset.i); if (cur) render('workers') } if (a === 'ptake') { passTake(); render('quests') } if (a === 'holding') { if (holdArm) { holdArm = false; doHolding() } else { holdArm = true; render('ipo') } }
   if (a === 'coach') coachBuy(b.dataset.id); if (a === 'chold') coachHold(b.dataset.id); if (a === 'busg') busBuy(b.dataset.id); if (a === 'gobus') openPanel('coach');
   if (a === 'buym') { const o = market[+b.dataset.i], c = +b.dataset.cost; if (st.cash < c || o.sold) return; st.cash -= c; o.sold = true; if (o.id === 'cg') st.cl.g++; else if (o.id.startsWith('c:')) st.charms.owned[o.id.slice(2)] = true; else if (o.id.startsWith('d:')) { st.decor[o.id.slice(2)] = true; buildDecor() } else st.items[o.id]++; SFX.coin(); drawAll(); render('market') }
-  if (a === 'fight') btOpen(st.tower.f + 1); if (a === 'rematch') btOpen(st.tower.f); if (a === 'goranks') openPanel('ranks'); if (a === 'ipo') doIPO(); if (a === 'close') closePanel(); if (a === 'goitems') openPanel('items'); if (a === 'goups') { tab.up = 'cash'; openPanel('upgrades') } if (a === 'ride') rideSubway(b.dataset.id); if (a === 'floor') rideElevator(+b.dataset.f); if (a === 'seefloor') { teleport({ x: toW(myPlot, 5, ELEV.z)[0], z: toW(myPlot, 5, ELEV.z)[1], face: 0 }, true); rideElevator(floorsFor(st.ipo)) } if (a === 'goshares') { tab.up = 'shares'; openPanel('upgrades') }
+  if (a === 'fight') btOpen(nextFloor()); if (a === 'rematch') btOpen(st.tower.f); if (a === 'endless') btOpen(endStart(), true); if (a === 'tauto') { st.tower.auto = !st.tower.auto; SFX.click(); save(); render('tower') } if (a === 'goranks') openPanel('ranks'); if (a === 'ipo') doIPO(); if (a === 'close') closePanel(); if (a === 'goitems') openPanel('items'); if (a === 'goups') { tab.up = 'cash'; openPanel('upgrades') } if (a === 'ride') rideSubway(b.dataset.id); if (a === 'floor') rideElevator(+b.dataset.f); if (a === 'seefloor') { teleport({ x: toW(myPlot, 5, ELEV.z)[0], z: toW(myPlot, 5, ELEV.z)[1], face: 0 }, true); rideElevator(floorsFor(st.ipo)) } if (a === 'goshares') { tab.up = 'shares'; openPanel('upgrades') }
   if (a === 'aura') { st.aura = st.aura === b.dataset.t ? '' : b.dataset.t; updAura(); render('index') }
   if (a === 'buyr') testBuy(b.dataset.id);
 });
 // prototype: test Robux purchases for free so their effects can be checked
 function testBuy(id) {
   const p = SHOPP.find(x => x[0] === id); if (!p) return; const inc = baseIncome();
-  if (p[4] === 'pass') { st.gp[id] = !st.gp[id]; if (id === 'desks5') { bestPlace(false); buildDesks() } if (id === 'amerge' && st.gp.amerge) Object.keys(st.inv).forEach(k => autoMerge(k)); if (id === 'vip') { updTag(); updVip() } toast(p[1] + (st.gp[id] ? ' is on (test)' : ' removed'), st.gp[id] ? 'lime' : 'g') }
+  if (p[4] === 'pass') { st.gp[id] = !st.gp[id]; if (id === 'desks5') { bestPlace(false); buildDesks() } if (id === 'amerge' && st.gp.amerge) { const n0 = totalUnits(), i0 = income(); Object.keys(st.inv).forEach(k => autoMerge(k)); if (st.set.autoPlace) bestPlace(false); else syncDesks(); const n = (n0 - totalUnits()) / 2; if (n) mergeNote = `Merged ${n} time${n === 1 ? '' : 's'}: +$${fmt(Math.max(0, income() - i0))}/s`; checkAch() } if (id === 'vip') { updTag(); updVip() } if (id === 'hr2') while (st.hr.s.length > hrN()) hrBack(st.hr.s.length - 1); toast(p[1] + (st.gp[id] ? ' is on (test)' : ' removed'), st.gp[id] ? 'lime' : 'g') }
   else if (id === 'starter') { if (st.starter) return; st.starter = true; st.charms.owned.cat = true; st.items.potion += 3; st.items.coffee += 5; if (!st.xtitles.includes('Founder')) st.xtitles.push('Founder'); toast('Starter Pack: Lucky Cat, 3 Luck Potions, 5 Coffee, title Founder', 'lime') }
   else { if (id === 'potion15') st.boost.potion += 900; if (id === 'sl2') { st.boost.sl2 += 900; showBanText('You started Server Luck ×2 for everyone (15 min)') } if (id === 'sl5') { st.boost.sl5 += 1800; showBanText('You started Server Luck ×5 for everyone (30 min)') } const cp = { cashS: 1800, cashM: 7200, cashL: 28800 }[id]; if (cp) { const g = inc * cp; st.cash += g; st.earned += g; toast(p[1] + ': +$' + fmt(g), 'lime') } }
-  SFX.coin(); drawAll(); render('shop')
+  SFX.coin(); drawAll(); render(['quests', 'workers'].includes(cur) ? cur : 'shop')
 }
 document.querySelectorAll('[data-open]').forEach(b => b.addEventListener('click', () => openPanel(b.dataset.open)));
 $('#hud').addEventListener('click', e => { const c = e.target.closest('.cl'); if (!c) return; const id = c.dataset.cl; if (st.cl[id] > 0) { st.armed = st.armed === id ? null : id; SFX.click(); drawClovers() } });
@@ -3749,7 +3951,7 @@ function step(dt) {
   if (hugoT > 0) { hugoT -= dt; if (hugoT <= 0) $('#hugo').hidden = true } lesTick(); if (st.tut < TDONE || les) spotTick()
   nyTick(dt); stageT += dt; if (stageT > 1) { stageT = 0; drawStage(); rushTell() }
   clT += dt; if (clT >= 60) { clT = 0; cloverTick() }
-  newsTick(dt); crashTick(dt); taxTick(dt); coachTick(dt);
+  newsTick(dt); crashTick(dt); taxTick(dt); coachTick(dt); hrTick(dt); hourTick(dt); toTick(dt); passTick(dt);
   marketT -= dt; if (marketT <= 0) { restock(); if (cur === 'market') render('market') }
   if (st.set.time === 'auto') { st.tod = (st.tod + dt / 1200) % 1; todT += dt; if (todT > 1) { todT = 0; applySky() } }
   if (cardT > 0) { cardT -= dt; if (cardT <= 0) $('#card').classList.remove('on') }
@@ -3821,7 +4023,7 @@ function start(data) {
   if (away > 60 && st.desks.length) {
     const rate = (st.gp.off2 ? 1 : .5) * (onDeskId(28) ? 1.1 : 1), g = baseIncome() * away * rate; st.cash += g; st.earned += g; const found = [0, 0, 0], mins = away / 60;
     st.desks.slice(0, deskN()).forEach(k => { CLCH[parseK(k).u.t].forEach((c, j) => { const mean = c * mins * (1 + .05 * st.sup.clover); found[j] += Math.floor(mean) + (Math.random() < mean % 1 ? 1 : 0) }) }); st.cl.g += found[0]; st.cl.o += found[1]; st.cl.d += found[2];
-    awayHtml = `<p class="big">+$${fmt(g)}</p><p>While you were away for ${fmtH(away)}, your workers earned money at ${Math.round(rate * 100)}% speed${found.some(Boolean) ? ' and found ' + [found[0] && found[0] + ' green', found[1] && found[1] + ' golden', found[2] && found[2] + ' diamond'].filter(Boolean).join(', ') + ' clovers' : ''}.</p><button class="btn lime" data-act="close">Back to work</button>`; setTimeout(() => openPanel('away'), 500)
+    awayHtml = `<p class="big">+$${fmt(g)}</p><p>While you were away for ${fmtH(away)}, your workers earned money at ${Math.round(rate * 100)}% speed${found.some(Boolean) ? ' and found ' + [found[0] && found[0] + ' green', found[1] && found[1] + ' golden', found[2] && found[2] + ' diamond'].filter(Boolean).join(', ') + ' clovers' : ''}.</p>${hrAway(away * (st.gp.off2 ? 1 : .5))}<button class="btn lime" data-act="close">Back to work</button>`; setTimeout(() => openPanel('away'), 500)
   }
   if (!st.daily.last && st.daily.day === 0 && st.deals === 0) { grant(DAILY[0][1]); st.daily.day = 1; st.daily.last = today() } // progress never starts at zero
   restock(); if (moreDesks) { bestPlace(false); setTimeout(() => hugoPop('New: every floor comes with ' + FREE_DESKS + ' free desks. Your team already sits there!', 8), 2500) } else syncDesks(); drawAll(); fit(); updAura();

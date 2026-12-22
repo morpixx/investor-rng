@@ -165,7 +165,7 @@ function pullOpen() { // the case bursts open
 }
 function pullLit() { // light on: here is your new worker
   const { T: t, lv, av, r, u } = PU, m = r.best.m, TT = TIERS[t]; silhouette(av, false); PU.ph = 'hero'; PU.t = 0; PU.land = false; PU.y0 = av.g.position.y; PU.imp = 0; PU.boom = false; if (lv === 2) { $('#pword').classList.remove('slow'); PU.fl = RM ? .15 : .4; PU.kick = PU.wow ? 1 : .5; PU.ringT = 0; PU.stop = RM ? 0 : .09; SFX.fan(); if (t !== 11) app.classList.remove('glitch'); PB.fx.hit(new T.Vector3(0, 1.1, -.4), PWC[t], PU.wow ? 1.7 : 1.1, { smoke: 0 }); if (PU.wow) { const at = new T.Vector3(0, 1.1, -.6); PB.fx.ring(at, '#FFFFFF', 5.5, { d: .06, l: .6 }); PB.fx.ring(new T.Vector3(0, .05, 0), PWC[t], 7, { o: 2, l: .8 }); if (t === 9) ['#B7A6FF', '#FFB36B', '#FFFFFF'].forEach((c, i) => PB.fx.ring(at, c, 6 + i, { d: .06 * i, l: .8 })) } if (t === 8) PB.beams.visible = true; if (t === 11) { app.classList.add('glitch'); SFX.glitch() } } SFX.pling(t); pullConfetti(lv);
-  pullWord(TT.n, PWC[t], true); const odds = t >= 3 ? '1 in ' + fmt(DEN[t]) : '';
+  pullWord(TT.n, PWC[t], true); const odds = u.season === 99 ? 'Fusion' : t >= 3 ? '1 in ' + fmt(DEN[t]) : '';
   $('#pinfo').innerHTML = `<strong>${esc(u.name)}</strong><span class="ln"><b>+$${fmt(u.inc * MUT[m].m)}/s</b>${m ? `<i class="mu m${m}">${MUT[m].n} ×${MUT[m].m}</i>` : ''}${r.best.isNew ? '<i class="nw">NEW</i>' : ''}${r.best.sold ? '<i class="mu">Sold +$' + fmt(r.best.sold) + '</i>' : ''}${odds ? `<em>${odds}</em>` : ''}</span>`; $('#pull').classList.add('lit');
   if (t === 10) { app.classList.add('timestop'); PU.frz = .9 }
   // more workers from the same deal line up on both sides

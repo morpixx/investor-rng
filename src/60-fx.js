@@ -203,7 +203,7 @@ function ipoCinematic(o) {
   anim((tt, dt) => {
     if (!cine) return false; cine.t = tt;
     ev('ring', .5, () => { playAct(pAv, 'interact', { full: true, sp: 1.3 }); ringBell(); SFX.bell() }); ev('joy', 1.5, () => { playAct(pAv, 'cheer', { full: true }); pAv.mood = 'happy'; pAv.moodT = 2.5 });
-    ev('shares', 1.1, () => { showBanText('IPO ' + o.n + '! +' + o.n + ' share' + (o.n > 1 ? 's' : '') + ' for share upgrades'); const [sx, sy] = toScreen(new T.Vector3(BELL.x, 3.4, BELL.z)); for (let i = 0; i < Math.min(12, 2 + o.n * 2); i++) hudFly('share', 'IR', sx + rnd(-30, 30), sy + rnd(-20, 20), $('[data-open=upgrades]'), i * 70, .4) });
+    ev('shares', 1.1, () => { if (o.hold) { showBanText('Holding ' + o.hold + ' founded! Income ×3, luck +50%'); confetti(); return } showBanText('IPO ' + o.n + '! +' + o.n + ' share' + (o.n > 1 ? 's' : '') + ' for share upgrades'); const [sx, sy] = toScreen(new T.Vector3(BELL.x, 3.4, BELL.z)); for (let i = 0; i < Math.min(12, 2 + o.n * 2); i++) hudFly('share', 'IR', sx + rnd(-30, 30), sy + rnd(-20, 20), $('[data-open=upgrades]'), i * 70, .4) });
     ev('cut', 2.7, () => { teleport(myHome(), true); fadeFlash(); const [cx, cz] = toW(myPlot, 15, 9), [lx, lz] = toW(myPlot, 0, -20); shot(cx, 14 + floorsFor(st.ipo) * 1.2, cz, lx, 5 + floorsFor(st.ipo) * 1.8, lz, .3) });
     if (o.moved) {
       ev('truck', 3.0, () => { truck = buildTruck(); truck.position.set(-80, 0, PLOT_Z - 3.6); truck.rotation.y = Math.PI / 2; SFX.horn() });
